@@ -4,6 +4,7 @@
  * is analysed only, never sent to the speakers (no feedback).
  */
 import { ListeningAnalyzer, type ListenEvent, type ListenSnapshot } from '@shared/ai/listen'
+import { ChordFollower, chromaFromSpectrum, type HeardChord, type KeyEstimate } from '@shared/band/coordination'
 import type { InputChannel } from '@shared/ai/settings'
 import { createTickSource, type TickSource } from '../audio/timer'
 
@@ -41,6 +42,9 @@ export class ListeningEngine {
   private eventListeners = new Set<(e: ListenEvent) => void>()
   private lastEmit = 0
   private token = 0
+  /** Chords and key heard on the input, for a band that follows a live player (Phase 11E). */
+  readonly chords = new ChordFollower()
+  private chordListeners = new Set<(c: HeardChord) => void>()
 
   subscribe = (l: () => void): (() => void) => {
     this.listeners.add(l)
@@ -52,6 +56,13 @@ export class ListeningEngine {
     this.eventListeners.add(l)
     return () => this.eventListeners.delete(l)
   }
+  /** Called when the input settles on a new chord. */
+  onChord(l: (c: HeardChord) => void): () => void {
+    this.chordListeners.add(l)
+    return () => this.chordListeners.delete(l)
+  }
+  getHeard = (): { chord: HeardChord | null; key: KeyEstimate | null } => ({ chord: this.chords.current, key: this.chords.key() })
+
   private emit(): void {
     for (const l of this.listeners) l()
   }
@@ -95,6 +106,7 @@ export class ListeningEngine {
       this.freq = new Float32Array(analyser.frequencyBinCount)
       this.mags = new Float32Array(analyser.frequencyBinCount)
       this.analyzer.reset()
+      this.chords.reset()
       const label = stream.getAudioTracks()[0]?.label || 'Input'
       this.status = { state: 'listening', label }
       stream.getAudioTracks()[0]?.addEventListener('ended', () => {
@@ -127,9 +139,12 @@ export class ListeningEngine {
     for (let i = 0; i < this.freq.length; i++) this.mags[i] = Number.isFinite(this.freq[i]) ? 10 ** (this.freq[i] / 20) : 0
     const events = this.analyzer.process({ time: performance.now() / 1000, rms: Math.sqrt(sum / this.time.length), spectrum: this.mags })
     for (const e of events) for (const l of this.eventListeners) l(e)
+    const sampleRate = this.ctx?.sampleRate ?? 48000
+    const changed = this.chords.process(chromaFromSpectrum(this.mags, sampleRate), performance.now() / 1000, this.analyzer.snapshot().active)
+    if (changed) for (const l of this.chordListeners) l(changed)
     // The screen needs ~15 updates a second, not 50.
     const now = performance.now()
-    if (now - this.lastEmit > 66 || events.length) {
+    if (now - this.lastEmit > 66 || events.length || changed) {
       this.lastEmit = now
       this.snap = this.analyzer.snapshot()
       this.emit()

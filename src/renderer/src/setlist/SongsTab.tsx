@@ -1,4 +1,5 @@
-import { badChords } from '@shared/band/harmony'
+import { detectKey } from '@shared/band/coordination'
+import { badChords, keyDistance, parseChordLine, transposeKey, transposeLine } from '@shared/band/harmony'
 import { useState } from 'react'
 import {
   MAX_SECTION_BARS,
@@ -230,6 +231,16 @@ function SongEditor({ song, onRehearse, onDeleted }: { song: Song; onRehearse():
             {draft.sections.some((s) => s.hold) ? ' + held sections' : ''}
           </span>
         </div>
+        <SongChords
+          song={draft}
+          onTranspose={(semis) =>
+            change((d) => {
+              const key = d.key.trim() ? transposeKey(d.key, semis) : ''
+              return { ...d, key, sections: d.sections.map((x) => ({ ...x, chords: x.chords ? transposeLine(x.chords, semis, key || (semis < 0 ? 'F' : '')) : x.chords })) }
+            })
+          }
+          onUseKey={(key) => set({ key })}
+        />
         <div className="mt-3">
           <ReorderList
             items={draft.sections}
@@ -379,6 +390,38 @@ function SectionRow({
             Remove
           </button>
         )}
+      </span>
+    </div>
+  )
+}
+
+/** The key the song's chords are in, and moving the whole song to another key. */
+function SongChords({ song, onTranspose, onUseKey }: { song: Song; onTranspose(semis: number): void; onUseKey(key: string): void }) {
+  const chords = song.sections.flatMap((s) => parseChordLine(s.chords).flat())
+  if (!chords.length) return null
+  const key = detectKey(chords)
+  const differs = key && song.key.trim() && keyDistance(song.key, key.name) !== 0
+  return (
+    <div role="group" aria-label="Song chords" className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-raised px-3 py-2 text-sm">
+      {key && (
+        <span aria-label="Key from the chords">
+          The chords are in <strong className="text-text">{key.name}</strong>
+          {differs ? ` (the song says ${song.key})` : ''}
+        </span>
+      )}
+      {key && (!song.key.trim() || differs) && (
+        <button type="button" className="min-h-8 rounded-lg border border-line px-2.5 font-semibold hover:bg-bg" onClick={() => onUseKey(key.name)}>
+          Use {key.name}
+        </button>
+      )}
+      <span className="ml-auto flex items-center gap-1">
+        <span className="text-muted">Transpose song</span>
+        <button type="button" aria-label="Transpose song down a semitone" onClick={() => onTranspose(-1)} className="min-h-8 rounded-lg border border-line px-2.5 font-semibold hover:bg-bg">
+          −½
+        </button>
+        <button type="button" aria-label="Transpose song up a semitone" onClick={() => onTranspose(1)} className="min-h-8 rounded-lg border border-line px-2.5 font-semibold hover:bg-bg">
+          +½
+        </button>
       </span>
     </div>
   )

@@ -29,6 +29,8 @@ export interface PerformanceOutput {
   setRotary?(speed: 'slow' | 'fast' | 'off', time: number): void
   /** The virtual percussionist's hand drums. */
   playPerc?(hit: PercHitSpec, time: number): void
+  /** Fades out one musician's sounds at once. */
+  silence?(group: string): void
 }
 
 export interface PerformanceStats {
@@ -90,6 +92,7 @@ export class PerformanceController {
   ) {
     this.state = initialLiveState(init)
     this.display = this.state
+    this.band.onSilence = (m) => output.silence?.(m === 'percussion' ? 'hand' : m)
     this.scheduler = new BeatScheduler({
       now: () => output.now(),
       ticks,

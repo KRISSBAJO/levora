@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_BAND } from '../../src/shared/band/settings'
+import { parseChord } from '../../src/shared/band/harmony'
 import type { BassNoteSpec } from '../../src/renderer/src/audio/bassVoice'
 import type { KeysNoteSpec } from '../../src/renderer/src/audio/keysVoice'
 import type { OrganNoteSpec } from '../../src/renderer/src/audio/organVoice'
@@ -48,6 +49,10 @@ class FakeOutput implements PerformanceOutput {
   }
   playPerc(hit: PercHitSpec, time: number): void {
     this.perc.push({ hit, time })
+  }
+  silenced: string[] = []
+  silence(group: string): void {
+    this.silenced.push(group)
   }
   setRotary(speed: string, time: number): void {
     this.rotary.push({ speed, time })
@@ -186,5 +191,37 @@ describe('virtual band on the shared clock', () => {
     const count = out.perc.length
     await advance(2)
     expect(out.perc.length).toBe(count)
+  })
+
+  it('transposes the band, lets the operator take a musician out, and follows a live chord', async () => {
+    const { out, pc, advance } = await setup(true, true)
+    pc.band.settings = { ...pc.band.settings, transpose: 2 }
+    pc.dispatch({ type: 'play' })
+    await advance(0.1)
+    await advance(1.0)
+    const t0 = out.hits.find((h) => h.sound === 'kick')!.time
+    // G + 2 = A: the bass plays A (33), the keys an A chord.
+    expect(out.bass.find((b) => Math.abs(b.time - t0) < 1e-6)?.note.midi).toBe(33)
+    expect([...new Set(out.keys.filter((k) => Math.abs(k.time - t0) < 1e-6).map((k) => k.note.midi % 12))].sort((a, b) => a - b)).toEqual([1, 4, 9])
+
+    pc.band.setMuted('bass', true)
+    expect(out.silenced).toContain('bass')
+    const bassCount = out.bass.length
+    await advance(1.5)
+    expect(out.bass.length).toBe(bassCount)
+    expect(out.keys.length).toBeGreaterThan(0)
+    pc.band.setMuted('bass', false)
+
+    pc.band.settings = { ...pc.band.settings, transpose: 1 }
+    expect(pc.band.chordsFor({ sections: [{ name: 'V', bars: 2, chords: 'G | C' }], sectionIndex: 0 }).flat().map((c) => c.symbol)).toEqual(['Ab', 'Db'])
+
+    pc.band.settings = { ...pc.band.settings, followLive: true, transpose: 0 }
+    pc.band.liveChord = parseChord('F')
+    const from = out.clock
+    await advance(1.2)
+    const later = out.keys.filter((k) => k.time > from + 0.3)
+    expect(later.length).toBeGreaterThan(0)
+    expect(later.every((k) => [0, 5, 9].includes(k.note.midi % 12))).toBe(true)
+    expect(pc.band.chordNow(pc.getState())?.symbol).toBe('F')
   })
 })

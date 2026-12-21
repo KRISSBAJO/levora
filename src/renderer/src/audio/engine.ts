@@ -526,6 +526,26 @@ export class AudioEngine {
     this.voices.add(voice)
   }
 
+  /** Fades out one musician's sounds now (the operator took them out of the band). */
+  silence(group: string): void {
+    const ctx = this.ctx
+    if (!ctx) return
+    const now = ctx.currentTime
+    for (const v of this.voices) {
+      if (v.group !== group) continue
+      try {
+        v.gain.gain.cancelScheduledValues(now)
+        v.gain.gain.setValueAtTime(v.gain.gain.value, now)
+        v.gain.gain.linearRampToValueAtTime(0, now + 0.08)
+        v.src.stop(now + 0.1)
+      } catch {
+        /* already stopped */
+      }
+      this.voices.delete(v)
+    }
+    for (const [key] of this.heldKeys) if (key.startsWith(group === 'keys' ? 'pad:' : `${group}:`) || (group === 'keys' && key.startsWith('strings:'))) this.heldKeys.delete(key)
+  }
+
   /** The organ's rotary speaker speed, from `time`. */
   setRotary(speed: 'slow' | 'fast' | 'off', time: number): void {
     this.rotarySpeed = speed

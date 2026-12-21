@@ -80,6 +80,25 @@ describe('Setlists', () => {
     expect(within(editor).getByText(/\+ held sections/)).toBeInTheDocument()
   })
 
+  it('finds a song’s key from its chords and transposes the whole song', async () => {
+    renderApp()
+    await addExampleSongs()
+    const editor = screen.getByRole('region', { name: /^Song: / })
+    const key = within(editor).getByRole('textbox', { name: 'Key' })
+    await userEvent.clear(key)
+    await userEvent.type(within(editor).getByLabelText('Section 1 chords'), 'G D | Em C')
+    await userEvent.type(within(editor).getByLabelText('Section 2 chords'), 'C | G')
+    const chords = within(editor).getByRole('group', { name: 'Song chords' })
+    expect(within(chords).getByLabelText('Key from the chords')).toHaveTextContent('in G')
+    await userEvent.click(within(chords).getByRole('button', { name: 'Use G' }))
+    expect(key).toHaveValue('G')
+    await userEvent.click(within(chords).getByRole('button', { name: 'Transpose song up a semitone' }))
+    await userEvent.click(within(chords).getByRole('button', { name: 'Transpose song up a semitone' }))
+    expect(key).toHaveValue('A')
+    expect(within(editor).getByLabelText('Section 1 chords')).toHaveValue('A E | F#m D')
+    expect(within(editor).getByLabelText('Section 2 chords')).toHaveValue('D | A')
+  })
+
   it('lists the built-in templates and starts a service from one', async () => {
     renderApp()
     await userEvent.click(await screen.findByRole('tab', { name: 'Templates' }))

@@ -21,6 +21,7 @@ import {
   type PercussionSettings
 } from '@shared/band/settings'
 import { usePerformance, useLiveState } from '../audio/PerformanceContext'
+import { CoordinationCard } from './BandControls'
 import type { PerformanceController } from '../audio/performance'
 import type { RouteId } from '../navigation'
 import { useSettings } from '../settings/SettingsContext'
@@ -38,9 +39,6 @@ const DEMO_KICK = [
   { step: 10, velocity: 0.8 }
 ]
 
-const COMING: Array<{ name: string; parts: string }> = [
-  { name: 'Band coordination', parts: 'Key detection and transposition, the keys and organ sharing space, arrangement by section' }
-]
 
 /** The virtual band: which musicians play, and how. */
 export function MusiciansPage({ onNavigate }: { onNavigate(id: RouteId): void }) {
@@ -80,19 +78,7 @@ export function MusiciansPage({ onNavigate }: { onNavigate(id: RouteId): void })
             <ChordLineField value={band.vamp} onChange={(vamp) => set({ vamp })} />
           </Card>
           <PercussionCard band={band} set={set} onNavigate={onNavigate} />
-          <Card title="Coming to the band">
-            <ul className="flex flex-col gap-3">
-              {COMING.map((c) => (
-                <li key={c.name} className="flex items-start justify-between gap-3 rounded-xl border border-dashed border-line p-3">
-                  <div>
-                    <div className="font-medium">{c.name}</div>
-                    <div className="text-sm text-muted">{c.parts}</div>
-                  </div>
-                  <span className="shrink-0 rounded-full bg-raised px-2.5 py-0.5 text-xs text-muted">Not yet</span>
-                </li>
-              ))}
-            </ul>
-          </Card>
+          <CoordinationCard />
         </div>
       </div>
     </div>

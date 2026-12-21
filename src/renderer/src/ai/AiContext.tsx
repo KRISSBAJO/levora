@@ -1,3 +1,4 @@
+import type { KeyEstimate } from '@shared/band/coordination'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { AdaptiveDirector, type AiAction, type DirectorSnapshot, type StageView } from '@shared/ai/director'
 import { DEFAULT_AI } from '@shared/ai/settings'
@@ -128,11 +129,29 @@ export function AiProvider({ children }: { children: ReactNode }) {
     [listening, director, run]
   )
 
-  // Listening on or off, or another input.
+  // Listening on or off, or another input. The band also listens when it follows a live player's chords.
+  const followLive = settings?.band.followLive ?? false
   useEffect(() => {
-    if (ai.listen && ai.mode !== 'off') void listening.start(ai.inputDeviceId, ai.inputChannel)
+    if ((ai.listen && ai.mode !== 'off') || followLive) void listening.start(ai.inputDeviceId, ai.inputChannel)
     else void listening.stop()
-  }, [listening, ai.listen, ai.mode, ai.inputDeviceId, ai.inputChannel])
+  }, [listening, ai.listen, ai.mode, ai.inputDeviceId, ai.inputChannel, followLive])
+
+  // The chords heard on the input go to the band (used only when it is set to follow them).
+  useEffect(() => {
+    const c = perf?.controller
+    if (!c) return
+    c.band.liveChord = null
+    const off = listening.onChord((h) => {
+      c.band.liveChord = h.chord
+    })
+    return () => {
+      off()
+      c.band.liveChord = null
+    }
+  }, [perf, listening])
+  useEffect(() => {
+    if (!followLive && perf) perf.controller.band.liveChord = null
+  }, [followLive, perf])
   useEffect(() => () => void listening.stop(), [listening])
 
   const hearText = useCallback(
@@ -203,3 +222,20 @@ const noop = (): (() => void) => () => {}
 const OFF: ListenStatus = { state: 'off' }
 const offStatus = (): ListenStatus => OFF
 const nullSnap = (): ListenSnapshot | null => null
+
+/** The chord and key heard on the live input (Phase 11E), updated as they change. */
+export function useHeard(): { chord: string | null; key: KeyEstimate | null } {
+  const ai = useAi()
+  const [heard, setHeard] = useState<{ chord: string | null; key: KeyEstimate | null }>({ chord: null, key: null })
+  useEffect(() => {
+    if (!ai) return
+    const read = (): void => {
+      const h = ai.listening.getHeard()
+      const chord = h.chord?.chord.symbol ?? null
+      setHeard((prev) => (prev.chord === chord && prev.key?.name === h.key?.name ? prev : { chord, key: h.key }))
+    }
+    read()
+    return ai.listening.subscribe(read)
+  }, [ai])
+  return heard
+}

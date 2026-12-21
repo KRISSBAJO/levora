@@ -102,6 +102,12 @@ export interface BandSettings {
   keys: KeysSettings
   organ: OrganSettings
   percussion: PercussionSettings
+  /** "build": the band grows with intensity (keys first, then bass, then percussion); "everyone": all selected musicians always play. */
+  arrangement: 'build' | 'everyone'
+  /** Semitones the whole band moves from the written chords (−11 to 11). */
+  transpose: number
+  /** Play the chords heard from the live input instead of the written ones. */
+  followLive: boolean
   /** Chords for free play (no song loaded), e.g. "G | C | Em | D". */
   vamp: string
 }
@@ -111,6 +117,9 @@ export const DEFAULT_BAND: BandSettings = {
   keys: { on: false, sound: 'follow', padUnder: false },
   organ: { on: false, style: 'follow', drawbars: [8, 8, 8, 0, 0, 0, 0, 0, 0], rotary: 'auto' },
   percussion: { on: false, ensemble: 'gospel', drums: drumsFor('gospel') },
+  arrangement: 'build',
+  transpose: 0,
+  followLive: false,
   vamp: ''
 }
 
@@ -148,6 +157,9 @@ export function sanitizeBand(input: unknown): BandSettings {
         ? (Object.fromEntries(HAND_DRUMS.map((d) => [d.id, drums[d.id] === true])) as Record<HandDrum, boolean>)
         : drumsFor(ensemble)
     },
+    arrangement: s.arrangement === 'everyone' ? 'everyone' : 'build',
+    transpose: typeof s.transpose === 'number' && Number.isFinite(s.transpose) ? Math.max(-11, Math.min(11, Math.round(s.transpose))) : 0,
+    followLive: s.followLive === true,
     vamp: typeof s.vamp === 'string' ? s.vamp.slice(0, 400) : ''
   }
 }

@@ -49,7 +49,7 @@ describe('Musicians screen', () => {
     await user.click(within(sounds).getByRole('radio', { name: /^Strings/ }))
     expect(screen.getByRole('switch', { name: 'Worship pad underneath' })).toBeDisabled()
     expect(screen.getByLabelText('Keys now')).toHaveTextContent('No chords yet')
-    expect(within(screen.getByRole('region', { name: 'Coming to the band' })).queryByText('Keyboardist')).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Coming to the band' })).toBeNull()
   })
 
   it('selects the organist, drawbars and rotary speaker', async () => {
@@ -81,6 +81,22 @@ describe('Musicians screen', () => {
     await waitFor(() => expect(saved().band.percussion.drums.bongos).toBe(true))
     for (const name of ['Talking drum', 'Congas', 'Bongos', 'Shekere', 'Djembe']) await user.click(screen.getByRole('switch', { name }))
     expect(screen.getByText(/No drums selected/)).toBeInTheDocument()
+  })
+
+  it('sets the arrangement, the band key and following a live player', async () => {
+    const user = userEvent.setup()
+    const card = await screen.findByRole('region', { name: 'Band coordination' })
+    expect(within(card).getByRole('radio', { name: /^Build with the song/ })).toHaveAttribute('aria-checked', 'true')
+    await user.click(within(card).getByRole('radio', { name: /^Everyone plays/ }))
+    await waitFor(() => expect(saved().band.arrangement).toBe('everyone'))
+    await user.type(screen.getByLabelText('Free-play chords'), 'G | D | Em | C')
+    await waitFor(() => expect(within(card).getByLabelText('Written key')).toHaveTextContent('in G'))
+    await user.click(within(card).getByRole('button', { name: 'Band up a semitone' }))
+    await user.click(within(card).getByRole('button', { name: 'Band up a semitone' }))
+    await waitFor(() => expect(saved().band.transpose).toBe(2))
+    expect(within(card).getByLabelText('Band transposition')).toHaveTextContent('+2 semitones (A)')
+    await user.click(within(card).getByRole('switch', { name: 'Follow the live chords' }))
+    await waitFor(() => expect(saved().band.followLive).toBe(true))
   })
 
   it('checks and transposes the free-play chords', async () => {
