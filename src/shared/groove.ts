@@ -2,8 +2,9 @@
  * Groove model: what the virtual drummer plays.
  *
  * A groove is a set of parts for one time signature: an optional intro, a
- * main pattern with an optional second variation, and one-bar fill, break
- * and ending. Each part is a step grid: one row (track) per instrument, one
+ * main pattern with an optional second variation, a one-bar short fill
+ * (groove, then a fill in the second half), an optional one-bar long fill
+ * (fill all bar), and one-bar break and ending. Each part is a step grid: one row (track) per instrument, one
  * velocity per step (0 = silent).
  *
  * Intensity (1–5, from Build / Bring Down) shapes a groove three ways:
@@ -16,16 +17,37 @@ import { TIME_SIGNATURES, type TimeSignature } from './types'
 export type Feel = 'worship' | 'praise'
 export const FEELS: readonly Feel[] = ['worship', 'praise']
 
-export type PartId = 'intro' | 'mainA' | 'mainB' | 'fill' | 'break' | 'ending'
-export const PART_IDS: readonly PartId[] = ['intro', 'mainA', 'mainB', 'fill', 'break', 'ending']
+export type PartId = 'intro' | 'mainA' | 'mainB' | 'fill' | 'fillLong' | 'break' | 'ending'
+export const PART_IDS: readonly PartId[] = ['intro', 'mainA', 'mainB', 'fill', 'fillLong', 'break', 'ending']
 export const PART_LABEL: Record<PartId, string> = {
   intro: 'Intro',
   mainA: 'Main A',
   mainB: 'Main B',
   fill: 'Fill',
+  fillLong: 'Long fill',
   break: 'Break',
   ending: 'Ending'
 }
+
+/* ---------- genres ---------- */
+
+export const GENRES = [
+  { id: 'contemporary', label: 'Contemporary worship', blurb: 'Soft, atmospheric and powerful worship' },
+  { id: 'nigerian', label: 'Nigerian praise', blurb: 'Fast, moderate and indigenous praise' },
+  { id: 'yoruba', label: 'Yoruba gospel', blurb: 'Juju-inspired praise and traditional rhythms' },
+  { id: 'igbo', label: 'Igbo gospel', blurb: 'Highlife praise and traditional celebration' },
+  { id: 'african', label: 'African gospel', blurb: 'Makossa, Afro-gospel and soukous' },
+  { id: 'ghanaian', label: 'Ghanaian gospel', blurb: 'Highlife and traditional praise' },
+  { id: 'southAfrican', label: 'South African gospel', blurb: 'Traditional gospel and contemporary praise' },
+  { id: 'american', label: 'American gospel', blurb: 'Church drive, shuffle and shout' },
+  { id: 'caribbean', label: 'Caribbean gospel', blurb: 'Reggae and calypso' },
+  { id: 'hymns', label: 'Hymns', blurb: 'March, ballad and traditional' },
+  { id: 'prophetic', label: 'Prophetic worship', blurb: 'Gentle builds and spontaneous worship' },
+  { id: 'celebration', label: 'Celebration', blurb: 'Thanksgiving and victory praise' }
+] as const
+export type GenreId = (typeof GENRES)[number]['id']
+export const GENRE_IDS: readonly GenreId[] = GENRES.map((g) => g.id)
+export const GENRE_LABEL = Object.fromEntries(GENRES.map((g) => [g.id, g.label])) as Record<GenreId, string>
 /** Parts a groove must have. The others may be missing. */
 export const REQUIRED_PARTS: readonly PartId[] = ['mainA', 'fill', 'break', 'ending']
 /** Parts that can be longer than one bar. */
@@ -55,6 +77,9 @@ export interface Groove {
   name: string
   timeSignature: TimeSignature
   feel: Feel
+  genre: GenreId
+  /** One line on where the groove comes from and when to use it. */
+  description: string
   /** Suggested tempo. The stage keeps its own tempo. */
   bpm: number
   stepsPerBeat: StepsPerBeat
@@ -95,6 +120,8 @@ export function createGroove(id: string, name: string, timeSignature: TimeSignat
     name,
     timeSignature,
     feel,
+    genre: 'contemporary',
+    description: '',
     bpm: feel === 'praise' ? 112 : 72,
     stepsPerBeat: (isCompound(timeSignature) ? 2 : 4) as StepsPerBeat,
     swing: 0,
@@ -141,6 +168,8 @@ export function sanitizeGroove(input: unknown): Groove {
     name: typeof src.name === 'string' && src.name.trim() ? src.name.trim().slice(0, 80) : 'Untitled groove',
     timeSignature,
     feel: src.feel === 'praise' ? 'praise' : 'worship',
+    genre: GENRE_IDS.includes(src.genre as GenreId) ? (src.genre as GenreId) : 'contemporary',
+    description: typeof src.description === 'string' ? src.description.trim().slice(0, 240) : '',
     bpm: Math.round(clamp(src.bpm, 30, 260, 90)),
     stepsPerBeat,
     swing: clamp(src.swing, 0, 0.5, 0),

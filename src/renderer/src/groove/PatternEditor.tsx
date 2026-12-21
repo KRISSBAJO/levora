@@ -3,7 +3,9 @@ import { INSTRUMENTS, type InstrumentId } from '@shared/kit'
 import {
   MAX_PART_BARS,
   MULTI_BAR_PARTS,
+  GENRES,
   PART_IDS,
+  type GenreId,
   PART_LABEL,
   REQUIRED_PARTS,
   STEPS_PER_BEAT,
@@ -110,17 +112,25 @@ function GrooveBar({ editor }: { editor: GrooveEditor }) {
           onChange={(e) => void editor.open(e.target.value)}
           className="h-10 max-w-80 rounded-xl border border-line bg-raised px-3 font-semibold"
         >
-          {TIME_SIGNATURES.map((sig) => (
-            <optgroup key={sig} label={sig}>
-              {grooves
-                .filter((g) => g.timeSignature === sig)
-                .map((g) => (
+          {/* Your grooves first, then the library by style. */}
+          {[
+            { key: 'mine', label: 'My grooves', list: grooves.filter((g) => !isBuiltInGroove(g)) },
+            ...GENRES.map((genre) => ({
+              key: genre.id,
+              label: genre.label,
+              list: grooves.filter((g) => isBuiltInGroove(g) && g.genre === genre.id)
+            }))
+          ]
+            .filter((group) => group.list.length > 0)
+            .map((group) => (
+              <optgroup key={group.key} label={group.label}>
+                {group.list.map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.name}
                   </option>
                 ))}
-            </optgroup>
-          ))}
+              </optgroup>
+            ))}
         </select>
       )}
       <span className="rounded-full border border-line px-2.5 py-1 text-xs font-semibold tabular-nums">{groove.timeSignature}</span>
@@ -205,8 +215,11 @@ function PartTabs({ groove, part, onPart, editor }: { groove: Groove; part: Part
               key={id}
               type="button"
               onClick={() => {
-                // A new optional part starts as a copy of Main A.
-                void editor.edit((g) => ({ ...g, parts: { ...g.parts, [id]: clonePattern(g.parts.mainA!) } }))
+                // A new optional part starts as a copy of Main A (a long fill, of the short fill).
+                void editor.edit((g) => ({
+                  ...g,
+                  parts: { ...g.parts, [id]: clonePattern((id === 'fillLong' ? g.parts.fill : g.parts.mainA) ?? g.parts.mainA!) }
+                }))
                 onPart(id)
               }}
               className="min-h-10 rounded-xl border border-dashed border-line px-3 text-sm text-muted hover:text-text"
@@ -744,6 +757,33 @@ function FeelPanel({ groove, editor }: { groove: Groove; editor: GrooveEditor })
           <option value="worship">Worship (gentle)</option>
           <option value="praise">Praise (energetic)</option>
         </select>
+      </Field>
+
+      <Field label="Style">
+        <select
+          aria-label="Style"
+          value={groove.genre}
+          onChange={(e) => set({ genre: e.target.value as GenreId })}
+          className="h-10 w-full rounded-xl border border-line bg-raised px-3 font-semibold"
+        >
+          {GENRES.map((g) => (
+            <option key={g.id} value={g.id}>
+              {g.label}
+            </option>
+          ))}
+        </select>
+      </Field>
+
+      <Field label="Description">
+        <textarea
+          aria-label="Description"
+          rows={3}
+          maxLength={240}
+          value={groove.description}
+          placeholder="Where it comes from, and when to use it"
+          onChange={(e) => set({ description: e.target.value })}
+          className="w-full resize-none rounded-xl border border-line bg-raised px-3 py-2 text-sm"
+        />
       </Field>
 
       <Field label="Suggested tempo">

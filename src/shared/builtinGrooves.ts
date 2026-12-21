@@ -1,14 +1,15 @@
 /**
- * Built-in grooves: a Worship and a Praise groove for every supported time
- * signature, so the drummer can play anything out of the box. Phase 6
- * replaces these with the curated, recorded library; these are written for
- * Levora and are free to use and edit.
+ * Built-in grooves: the groove library (see grooveLibrary.ts) turned into
+ * complete grooves. Each library entry gives the two main variations; the
+ * intro, short fill, long fill, break and ending are made from them here, so
+ * every groove has every part.
  *
  * Notation (see parseSteps): one character per step, '.' rest, '1'–'9'
  * velocity, 'X' full. Groups of characters are one counted beat.
  */
 import type { InstrumentId } from './kit'
 import type { TimeSignature } from './types'
+import { GROOVE_LIBRARY } from './grooveLibrary'
 import {
   BUILT_IN_PREFIX,
   beatsInBar,
@@ -16,13 +17,15 @@ import {
   parseSteps,
   stepsPerBar,
   type Feel,
+  type GenreId,
   type Groove,
   type Pattern,
   type StepsPerBeat,
   type Track
 } from './groove'
 
-type Row = [InstrumentId, string, number?, number?]
+/** One track: instrument, notes, and the intensity range it plays in (default 1–5). */
+export type Row = [InstrumentId, string, number?, number?]
 
 const t = (g: GrooveBase, [instrument, notes, min = 1, max = 5]: Row, bars: number): Track => {
   const steps = parseSteps(notes)
@@ -104,198 +107,80 @@ function makeEnding(g: GrooveBase): Pattern {
   ])
 }
 
-function groove(
-  sig: TimeSignature,
-  feel: Feel,
-  name: string,
-  bpm: number,
-  stepsPerBeat: StepsPerBeat,
-  mainA: Row[],
-  mainB: Row[],
-  opts: { mainABars?: number; swing?: number } = {}
-): Groove {
-  const base: GrooveBase = { timeSignature: sig, stepsPerBeat }
-  const a = pattern(base, mainA, opts.mainABars ?? 1)
+/** Long fill: the whole bar around the toms, getting louder, with the kick on every pulse. */
+function makeLongFill(g: GrooveBase): Pattern {
+  const per = stepsPerBar(g)
+  const pulse = pulseSteps(g)
+  const voices: InstrumentId[] = ['snare', 'tomHigh', 'tomMid', 'tomFloor']
+  const rows = Object.fromEntries(voices.map((v) => [v, new Array(per).fill(0)])) as Record<string, number[]>
+  const kick = new Array(per).fill(0)
+  // Eighths in compound meters written in sixteenths, sixteenths in the last pulse to drive into the next bar.
+  const sparse = isCompound(g.timeSignature) && g.stepsPerBeat === 2
+  for (let i = 0; i < per; i++) {
+    if (sparse && i % 2 === 1 && i < per - pulse) continue
+    const progress = i / per
+    const accent = i % g.stepsPerBeat === 0 ? 0.1 : 0
+    rows[voices[Math.min(3, Math.floor(progress * 4))]][i] = Math.round(Math.min(1, 0.5 + progress * 0.35 + accent) * 100) / 100
+  }
+  for (let i = 0; i < per; i += pulse) kick[i] = 0.65
   return {
-    id: builtInGrooveId(sig, feel),
-    name,
-    timeSignature: sig,
-    feel,
-    bpm,
-    stepsPerBeat,
-    swing: opts.swing ?? 0,
+    bars: 1,
+    tracks: [
+      ...voices.map((v) => ({ instrument: v, minIntensity: 1, maxIntensity: 5, steps: rows[v] })),
+      { instrument: 'kick' as InstrumentId, minIntensity: 1, maxIntensity: 5, steps: kick }
+    ]
+  }
+}
+
+/** A library entry: the main variations of one groove, and what it is. */
+export interface GrooveSpec {
+  /** Short stable name, part of the groove id. Never change one that has shipped. */
+  key: string
+  /** The default groove for its time signature and feel (keeps the original id). */
+  slotDefault?: boolean
+  name: string
+  genre: GenreId
+  timeSignature: TimeSignature
+  feel: Feel
+  bpm: number
+  stepsPerBeat: StepsPerBeat
+  description: string
+  swing?: number
+  mainABars?: number
+  mainA: Row[]
+  mainB: Row[]
+}
+
+export const builtInGrooveId = (sig: TimeSignature, feel: Feel): string => `${BUILT_IN_PREFIX}${sig.replace('/', '-')}-${feel}`
+
+export function grooveFromSpec(spec: GrooveSpec): Groove {
+  const base: GrooveBase = { timeSignature: spec.timeSignature, stepsPerBeat: spec.stepsPerBeat }
+  const a = pattern(base, spec.mainA, spec.mainABars ?? 1)
+  return {
+    id: spec.slotDefault ? builtInGrooveId(spec.timeSignature, spec.feel) : `${BUILT_IN_PREFIX}${spec.key}`,
+    name: spec.name,
+    timeSignature: spec.timeSignature,
+    feel: spec.feel,
+    genre: spec.genre,
+    description: spec.description,
+    bpm: spec.bpm,
+    stepsPerBeat: spec.stepsPerBeat,
+    swing: spec.swing ?? 0,
     humanizeMs: 6,
     humanizeVelocity: 0.06,
     parts: {
       intro: makeIntro(base, a),
       mainA: a,
-      mainB: pattern(base, mainB),
+      mainB: pattern(base, spec.mainB),
       fill: makeFill(base, a),
+      fillLong: makeLongFill(base),
       break: makeBreak(base),
       ending: makeEnding(base)
     }
   }
 }
 
-export const builtInGrooveId = (sig: TimeSignature, feel: Feel): string => `${BUILT_IN_PREFIX}${sig.replace('/', '-')}-${feel}`
-
+/** Every built-in groove, made fresh (callers may change their copy). */
 export function builtInGrooves(): Groove[] {
-  return [
-    // 4/4 — contemporary worship and praise
-    groove('4/4', 'worship', 'Soft Worship 4/4', 68, 4,
-      [
-        ['hatClosed', '6... 6... 6... 6...'],
-        ['hatClosed', '..4. ..4. ..4. ..4.', 2],
-        ['kick', '8... .... 7... ....'],
-        ['kick', '.... .... ..5. ....', 3],
-        ['rim', '.... 6... .... 6...', 1, 2],
-        ['snare', '.... 7... .... 7...', 3]
-      ],
-      [
-        ['ride', '7.4. 6.4. 7.4. 6.4.'],
-        ['hatPedal', '.... 5... .... 5...'],
-        ['kick', '9... ..5. 8... ....'],
-        ['snare', '.... 8... .... 8...'],
-        ['snare', '.... .... .... ..3.', 5]
-      ]),
-    groove('4/4', 'praise', 'Driving Praise 4/4', 118, 4,
-      [
-        ['hatClosed', '7.5. 7.5. 7.5. 7.5.'],
-        ['hatClosed', '.3.3 .3.3 .3.3 .3.3', 3],
-        ['kick', '9... ..7. 9... ....'],
-        ['kick', '.... .... .... ..6.', 2],
-        ['snare', '.... 9... .... 9...'],
-        ['snare', '.... .... .3.. ....', 4]
-      ],
-      [
-        ['hatPedal', '6... 6... 6... 6...'],
-        ['hatOpen', '..7. ..7. ..7. ..7.'],
-        ['kick', '9... 8... 9... 8...'],
-        ['snare', '.... X... .... X...'],
-        ['snare', '.... .... .... ..5.', 5],
-        ['tambourine', '.... 7... .... 7...', 4]
-      ]),
-
-    // 3/4 — hymns and traditional worship
-    groove('3/4', 'worship', 'Hymn 3/4', 76, 4,
-      [
-        ['hatClosed', '6... 4... 4...'],
-        ['hatClosed', '..3. ..3. ..3.', 2],
-        ['kick', '8... .... ....'],
-        ['kick', '.... .... ..4.', 3],
-        ['rim', '.... 5... 5...', 1, 2],
-        ['snare', '.... 6... 6...', 3]
-      ],
-      [
-        ['ride', '7.4. 6.4. 6.4.'],
-        ['hatPedal', '.... 5... 5...'],
-        ['kick', '9... .... 5...'],
-        ['snare', '.... 7... 7...']
-      ]),
-    groove('3/4', 'praise', 'Celebration 3/4', 132, 4,
-      [
-        ['hatClosed', '7.5. 7.5. 7.5.'],
-        ['kick', '9... .... ....'],
-        ['kick', '.... .... 6...', 2],
-        ['snare', '.... 8... 8...']
-      ],
-      [
-        ['hatPedal', '6... 6... 6...'],
-        ['hatOpen', '..6. ..6. ..6.'],
-        ['kick', '9... ..5. 7...'],
-        ['snare', '.... 9... 9...'],
-        ['tambourine', '.... 7... 7...', 4]
-      ]),
-
-    // 2/4 — march and traditional praise
-    groove('2/4', 'worship', 'Hymn March 2/4', 96, 4,
-      [
-        ['hatClosed', '6.4. 6.4.'],
-        ['kick', '8... ....'],
-        ['kick', '.... ..4.', 3],
-        ['snare', '.... 6...']
-      ],
-      [
-        ['ride', '7.5. 7.5.'],
-        ['kick', '9... 6...'],
-        ['snare', '.... 8.4.']
-      ]),
-    groove('2/4', 'praise', 'Praise March 2/4', 120, 4,
-      [
-        ['hatClosed', '7.5. 7.5.'],
-        ['hatClosed', '.3.3 .3.3', 3],
-        ['kick', '9... ..6.'],
-        ['snare', '.... 9...']
-      ],
-      [
-        ['hatPedal', '6... 6...'],
-        ['hatOpen', '..7. ..7.'],
-        ['kick', '9... 8...'],
-        ['snare', '.... X.5.'],
-        ['tambourine', '.... 7...', 4]
-      ]),
-
-    // 6/8 — African worship and gospel. Each character group is one eighth note.
-    groove('6/8', 'worship', 'African Worship 6/8', 56, 2,
-      [
-        ['hatClosed', '6. 4. 4. 6. 4. 4.'],
-        ['kick', '8. .. .. .. .. ..'],
-        ['kick', '.. .. .. .. .. 4.', 3],
-        ['rim', '.. .. .. 6. .. ..', 1, 2],
-        ['snare', '.. .. .. 7. .. ..', 3]
-      ],
-      [
-        ['ride', '7. 4. 5. 6. 4. 5.'],
-        ['hatPedal', '.. .. .. 5. .. ..'],
-        ['kick', '9. .. 5. .. .. ..'],
-        ['snare', '.. .. .. 8. .. ..'],
-        ['shaker', '43 43 43 43 43 43', 4]
-      ]),
-    groove('6/8', 'praise', 'Afro-Gospel 6/8', 100, 2,
-      [
-        ['hatClosed', '7. 5. 5. 7. 5. 5.'],
-        ['kick', '9. .. 6. 8. .. ..'],
-        ['snare', '.. .. .. 9. .. ..'],
-        // The two-bar bell pattern heard all over West African gospel.
-        ['cowbell', '7. .. 6. .. 6. 7.  .. 6. .. 6. .. 6.', 3]
-      ],
-      [
-        ['ride', '8. 6. 6. 8. 6. 6.'],
-        ['kick', '9. .. 6. 9. .. 6.'],
-        ['snare', '.. .. .. X. .. 5.'],
-        ['tambourine', '.. .. .. 8. .. ..', 4],
-        ['shaker', '54 54 54 54 54 54']
-      ],
-      { mainABars: 2 }),
-
-    // 12/8 — gospel ballads and blues. Each character group is one eighth note.
-    groove('12/8', 'worship', 'Gospel Ballad 12/8', 58, 2,
-      [
-        ['hatClosed', '6. 4. 4. 6. 4. 4. 6. 4. 4. 6. 4. 4.'],
-        ['kick', '8. .. .. .. .. .. 7. .. .. .. .. ..'],
-        ['kick', '.. .. .. .. .. 4. .. .. .. .. .. ..', 3],
-        ['rim', '.. .. .. 6. .. .. .. .. .. 6. .. ..', 1, 2],
-        ['snare', '.. .. .. 7. .. .. .. .. .. 7. .. ..', 3]
-      ],
-      [
-        ['ride', '7. 4. 5. 6. 4. 5. 7. 4. 5. 6. 4. 5.'],
-        ['hatPedal', '.. .. .. 5. .. .. .. .. .. 5. .. ..'],
-        ['kick', '9. .. .. .. .. 5. 8. .. .. .. .. ..'],
-        ['snare', '.. .. .. 8. .. .. .. .. .. 8. .. ..'],
-        ['snare', '.. .. .. .. .. .. .. .. .. .. .. 3.', 5]
-      ]),
-    groove('12/8', 'praise', 'Gospel Shuffle 12/8', 96, 2,
-      [
-        ['hatClosed', '7. 5. 6. 7. 5. 6. 7. 5. 6. 7. 5. 6.'],
-        ['kick', '9. .. 6. .. .. .. 9. .. 6. .. .. ..'],
-        ['snare', '.. .. .. 9. .. .. .. .. .. 9. .. ..'],
-        ['snare', '.. .. .. .. .. 3. .. .. .. .. .. 3.', 4]
-      ],
-      [
-        ['ride', '8. 5. 6. 8. 5. 6. 8. 5. 6. 8. 5. 6.'],
-        ['kick', '9. .. 7. 8. .. .. 9. .. 7. 8. .. ..'],
-        ['snare', '.. .. .. X. .. .. .. .. .. X. .. 6.'],
-        ['tambourine', '.. .. .. 8. .. .. .. .. .. 8. .. ..', 4]
-      ])
-  ]
+  return GROOVE_LIBRARY.map(grooveFromSpec)
 }

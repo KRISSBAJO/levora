@@ -13,7 +13,7 @@ import type { PartId } from '@shared/groove'
 
 export type Feel = 'worship' | 'praise'
 export type Transport = 'stopped' | 'count-in' | 'playing'
-export type BarEvent = 'fill' | 'break' | 'ending'
+export type BarEvent = 'fill' | 'fillLong' | 'break' | 'ending'
 
 export interface Section {
   name: string
@@ -167,7 +167,10 @@ export function liveReducer(state: LiveState, action: LiveAction): LiveState {
 
     case 'event':
       if (state.transport === 'stopped') return state
-      // Pressing the queued event again cancels it.
+      // Fill, pressed again, becomes a long fill; a third press cancels it.
+      if (action.event === 'fill' && state.queuedEvent === 'fill') return { ...state, queuedEvent: 'fillLong' }
+      if (action.event === 'fill' && state.queuedEvent === 'fillLong') return { ...state, queuedEvent: null }
+      // Pressing any other queued event again cancels it.
       return { ...state, queuedEvent: state.queuedEvent === action.event ? null : action.event }
 
     case 'build':
@@ -273,4 +276,4 @@ export function describeNext(state: LiveState): string {
   return next ? `${next.name} in ${left} ${left === 1 ? 'bar' : 'bars'}` : `Last section: ${left} ${left === 1 ? 'bar' : 'bars'} left`
 }
 
-export const EVENT_LABEL: Record<BarEvent, string> = { fill: 'Fill', break: 'Break', ending: 'Ending' }
+export const EVENT_LABEL: Record<BarEvent, string> = { fill: 'Fill', fillLong: 'Long fill', break: 'Break', ending: 'Ending' }

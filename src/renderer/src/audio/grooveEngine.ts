@@ -73,6 +73,7 @@ export function partHits(
 
 /** Which part plays in the bar `state` is on. */
 export function choosePart(g: Groove, state: LiveState, playIntro: boolean): PartId {
+  if (state.activeEvent === 'fillLong' && !g.parts.fillLong?.tracks.length) return 'fill'
   if (state.activeEvent && g.parts[state.activeEvent]) return state.activeEvent
   const intro = g.parts.intro
   if (playIntro && intro && intro.tracks.length > 0 && state.bar <= intro.bars) return 'intro'
@@ -154,8 +155,9 @@ export class GroovePlayer {
       this.part = part
       crashIn =
         prev?.transport === 'playing' &&
-        (prevPart === 'fill' || prevPart === 'break' || prevPart === 'intro') &&
+        (prevPart === 'fill' || prevPart === 'fillLong' || prevPart === 'break' || prevPart === 'intro') &&
         part !== 'fill' &&
+        part !== 'fillLong' &&
         part !== 'break' &&
         part !== 'ending'
     }

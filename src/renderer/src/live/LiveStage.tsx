@@ -509,14 +509,21 @@ function EventButton({
   state: LiveState
   dispatch(a: LiveAction): void
 }) {
-  const look: ButtonState =
-    state.activeEvent === event ? 'active' : state.queuedEvent === event ? 'queued' : 'idle'
-  const subs: Record<BarEvent, string> = { fill: 'One-bar transition', break: 'One bar of space', ending: 'Finish together' }
+  // The Fill button also carries the long fill (press Fill twice).
+  const owns = (e: BarEvent | null): boolean => e === event || (event === 'fill' && e === 'fillLong')
+  const look: ButtonState = owns(state.activeEvent) ? 'active' : owns(state.queuedEvent) ? 'queued' : 'idle'
+  const long = event === 'fill' && (state.queuedEvent === 'fillLong' || state.activeEvent === 'fillLong')
+  const subs: Record<BarEvent, string> = {
+    fill: 'Press twice: long fill',
+    fillLong: 'Whole-bar fill',
+    break: 'One bar of space',
+    ending: 'Finish together'
+  }
   return (
     <StageButton
       icon={icon}
-      label={EVENT_LABEL[event]}
-      sub={look === 'active' ? 'Now' : subs[event]}
+      label={long ? EVENT_LABEL.fillLong : EVENT_LABEL[event]}
+      sub={look === 'active' ? 'Now' : look === 'queued' && event === 'fill' ? (long ? 'Press again: cancel' : 'Press again: long fill') : subs[event]}
       shortcut={shortcut}
       state={look}
       disabled={state.locked || state.transport === 'stopped'}

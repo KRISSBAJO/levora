@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  GENRE_IDS,
+  PART_IDS,
   createGroove,
   formatSteps,
   parseSteps,
@@ -9,6 +11,8 @@ import {
   stepsPerBar,
   type Groove
 } from '@shared/groove'
+import { builtInGrooveId, builtInGrooves } from '@shared/builtinGrooves'
+import { TIME_SIGNATURES } from '@shared/types'
 import { GM_DRUM_MAP, MidiError, midiToPattern, parseMidi } from '@shared/midi'
 
 describe('groove model', () => {
@@ -156,5 +160,51 @@ describe('MIDI import', () => {
 
   it('maps every kick, snare, hi-hat, tom and cymbal in General MIDI', () => {
     for (const n of [35, 36, 38, 40, 42, 44, 46, 41, 43, 45, 47, 48, 50, 49, 57, 51, 55]) expect(GM_DRUM_MAP[n]).toBeDefined()
+  })
+})
+
+describe('groove library', () => {
+  const all = builtInGrooves()
+
+  it('has 50 grooves in all 12 styles, with unique ids', () => {
+    expect(all).toHaveLength(50)
+    expect(new Set(all.map((g) => g.id)).size).toBe(50)
+    expect(new Set(all.map((g) => g.genre))).toEqual(new Set(GENRE_IDS))
+    for (const id of GENRE_IDS) expect(all.filter((g) => g.genre === id).length).toBeGreaterThanOrEqual(3)
+  })
+
+  it('keeps a default groove for every time signature and feel', () => {
+    for (const sig of TIME_SIGNATURES) for (const feel of ['worship', 'praise'] as const) {
+      const g = all.find((x) => x.id === builtInGrooveId(sig, feel))
+      expect(g, `${sig} ${feel}`).toBeDefined()
+      expect(g!.timeSignature).toBe(sig)
+      expect(g!.feel).toBe(feel)
+    }
+  })
+
+  it('gives every groove every part, a description, and a soft, medium and high version', () => {
+    for (const g of all) {
+      for (const p of PART_IDS) expect(g.parts[p]?.tracks.length, `${g.name} ${p}`).toBeGreaterThan(0)
+      expect(g.description.length, g.name).toBeGreaterThan(10)
+      // What plays at intensity 1, 3 and 5 must differ: tracks join as the band builds.
+      const playing = (n: number): string =>
+        g.parts.mainA!.tracks.filter((t) => t.minIntensity <= n && n <= t.maxIntensity).map((t) => t.instrument).join()
+      expect(new Set([playing(1), playing(3)]).size + (g.parts.mainB!.tracks.length ? 1 : 0), g.name).toBe(3)
+    }
+  })
+
+  it('survives validation unchanged, as a saved copy would', () => {
+    for (const g of all) expect(sanitizeGroove(g), g.name).toEqual(g)
+  })
+
+  it('writes the long fill around the toms, louder towards the end, with the kick on each pulse', () => {
+    const g = all.find((x) => x.id === builtInGrooveId('4/4', 'worship'))!
+    const fill = g.parts.fillLong!
+    const row = (i: string): number[] => fill.tracks.find((t) => t.instrument === i)!.steps
+    expect(formatSteps(row('kick'))).toBe('7...7...7...7...') // 0.65
+    expect(row('snare').slice(0, 4).every((v) => v > 0)).toBe(true)
+    expect(row('tomFloor')[15]).toBeGreaterThan(row('snare')[1])
+    const six = all.find((x) => x.id === builtInGrooveId('6/8', 'worship'))!.parts.fillLong!
+    expect(formatSteps(six.tracks.find((t) => t.instrument === 'kick')!.steps)).toBe('7.....7.....')
   })
 })

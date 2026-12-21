@@ -59,14 +59,49 @@ describe('Pattern Editor', () => {
 })
 
 describe('Groove Library', () => {
-  it('lists grooves for every time signature and puts one on stage', async () => {
+  it('shelves grooves by style and puts one on stage', async () => {
     renderAt('groove-library')
     expect(await screen.findByText('Gospel Shuffle 12/8')).toBeInTheDocument()
-    for (const sig of ['4/4', '3/4', '6/8', '12/8', '2/4']) expect(screen.getAllByText(sig).length).toBeGreaterThan(0)
+    expect(screen.getByText(/50 grooves in 12 styles/)).toBeInTheDocument()
+    for (const style of ['Nigerian praise', 'Yoruba gospel', 'Caribbean gospel', 'Prophetic worship']) {
+      expect(screen.getByRole('region', { name: style })).toBeInTheDocument()
+    }
     const card = screen.getByText('Afro-Gospel 6/8').closest('li')!
-    await userEvent.click(within(card).getByRole('button', { name: 'Use for Worship' }))
-    await waitFor(() => expect(within(card).getByRole('button', { name: '✓ Worship' })).toBeInTheDocument())
+    await userEvent.click(within(card).getByRole('button', { name: 'Use Afro-Gospel 6/8 for Worship' }))
+    await waitFor(() => expect(within(card).getByRole('button', { name: 'Afro-Gospel 6/8 is on stage for Worship' })).toBeInTheDocument())
     const african = screen.getByText('African Worship 6/8').closest('li')!
-    expect(within(african).getByRole('button', { name: 'Use for Worship' })).toBeInTheDocument()
+    expect(within(african).getByRole('button', { name: 'Use African Worship 6/8 for Worship' })).toBeInTheDocument()
+  })
+
+  it('searches and filters by style, time signature and feel', async () => {
+    renderAt('groove-library')
+    await screen.findByText('Gospel Shuffle 12/8')
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search grooves' }), 'highlife')
+    expect(screen.getByText('Igbo Highlife Praise 4/4')).toBeInTheDocument()
+    expect(screen.getByText('Ghana Highlife Praise 4/4')).toBeInTheDocument()
+    expect(screen.queryByText('Soft Worship 4/4')).not.toBeInTheDocument()
+
+    await userEvent.clear(screen.getByRole('searchbox', { name: 'Search grooves' }))
+    const styles = screen.getByRole('navigation', { name: 'Styles' })
+    await userEvent.click(within(styles).getByRole('button', { name: /Hymns/ }))
+    await userEvent.click(within(screen.getByRole('group', { name: 'Time signature' })).getByRole('button', { name: '12/8' }))
+    expect(screen.getAllByRole('button', { name: /^Preview / }).map((b) => b.getAttribute('aria-label'))).toEqual(['Preview Hymn Ballad 12/8'])
+
+    await userEvent.click(within(screen.getByRole('group', { name: 'Feel' })).getByRole('button', { name: 'Praise' }))
+    expect(screen.getByText('No grooves match.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+    // Every built-in groove is back (an earlier test may have saved a copy of one).
+    expect(screen.getAllByRole('button', { name: /^Preview (?!.*my version)/ })).toHaveLength(50)
+  })
+})
+
+describe('Pattern Editor: style and long fill', () => {
+  it('shows the long fill, and the style of a groove', async () => {
+    renderAt('pattern-editor')
+    await screen.findByRole('table', { name: 'Step grid' })
+    expect(screen.getByRole('combobox', { name: 'Style' })).toHaveValue('contemporary')
+    await userEvent.click(screen.getByRole('tab', { name: /Long fill/ }))
+    const grid = screen.getByRole('table', { name: 'Step grid' })
+    expect(within(grid).getByRole('button', { name: /^Floor tom, bar 1, step 16, velocity/ })).toBeInTheDocument()
   })
 })

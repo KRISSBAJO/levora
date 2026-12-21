@@ -5,8 +5,8 @@ import { App } from '../../src/renderer/src/App'
 import { createBrowserBridge } from '../../src/renderer/src/bridge'
 import { SettingsProvider } from '../../src/renderer/src/settings/SettingsContext'
 import { PerformanceProvider } from '../../src/renderer/src/audio/PerformanceContext'
-import { builtInSource, nextBarState, upcoming } from '../../src/renderer/src/audio/grooveEngine'
-import { initialLiveState, type LiveState } from '../../src/renderer/src/live/stageLogic'
+import { builtInSource, choosePart, nextBarState, upcoming } from '../../src/renderer/src/audio/grooveEngine'
+import { describeNext, initialLiveState, liveReducer, type LiveState } from '../../src/renderer/src/live/stageLogic'
 import { readiness } from '../../src/renderer/src/live/readiness'
 import type { EngineStatus } from '../../src/renderer/src/audio/engine'
 
@@ -144,5 +144,36 @@ describe('Live Stage (Phase 5)', () => {
     expect(requestFullscreen).toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: /^Play/ }))
     await waitFor(() => expect(request).toHaveBeenCalledWith('screen'))
+  })
+})
+
+describe('long fill', () => {
+  const playing = (patch: Partial<LiveState> = {}): LiveState => ({
+    ...initialLiveState({ bpm: 72, timeSignature: '4/4' }),
+    transport: 'playing',
+    ...patch
+  })
+
+  it('Fill pressed twice becomes a long fill, a third press cancels', () => {
+    let s = liveReducer(playing(), { type: 'event', event: 'fill' })
+    expect(s.queuedEvent).toBe('fill')
+    s = liveReducer(s, { type: 'event', event: 'fill' })
+    expect(s.queuedEvent).toBe('fillLong')
+    expect(describeNext(s)).toBe('Next bar: Long fill')
+    expect(liveReducer(s, { type: 'event', event: 'fill' }).queuedEvent).toBeNull()
+  })
+
+  it('plays the long fill, or the short fill if a groove has none', () => {
+    const g = builtInSource('4/4', 'worship')
+    expect(choosePart(g, playing({ activeEvent: 'fillLong' }), false)).toBe('fillLong')
+    const noLong = { ...g, parts: { ...g.parts, fillLong: undefined } }
+    expect(choosePart(noLong, playing({ activeEvent: 'fillLong' }), false)).toBe('fill')
+  })
+
+  it('shows Long fill on the Fill button', async () => {
+    renderStage()
+    await userEvent.click(await screen.findByRole('button', { name: /^Play/ }))
+    await userEvent.keyboard('ff')
+    expect(screen.getByRole('button', { name: /Long fill/ })).toHaveTextContent('Press again: cancel')
   })
 })

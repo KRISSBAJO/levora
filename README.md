@@ -6,7 +6,7 @@ Desktop app (Electron + React + TypeScript + Tailwind CSS) for Windows and macOS
 
 ## Status
 
-**Phases 1–5 of 12 complete** (Foundation, Audio Engine, Virtual Acoustic Drum Kit, Groove and Rhythm Engine, Live Performance Stage): the first MVP milestone, a virtual drummer ready for controlled church rehearsals.
+**Phases 1–6 of 12 complete** (Foundation, Audio Engine, Virtual Acoustic Drum Kit, Groove and Rhythm Engine, Live Performance Stage, African and International Groove Library). Phase 5 was the first MVP milestone, a virtual drummer ready for controlled church rehearsals.
 
 | Area | What's in place |
 |---|---|
@@ -27,12 +27,13 @@ Desktop app (Electron + React + TypeScript + Tailwind CSS) for Windows and macOS
 | Drum Studio | Interactive kit with 16 pieces (kick, snare, cross-stick, three hi-hat sounds, three toms, two crashes, ride, splash, cowbell, tambourine, shaker): click, tap or keyboard to play. Per piece: tune ±12 semitones, volume, pan, decay, velocity layers with round-robin samples. Hi-hat choke. Drag WAV files onto a drum |
 | Kits | Built-in kit (read-only; first edit makes a copy), New, Duplicate, Rename, Delete, Import/Export as a single `.levorakit` file with its samples, checked by SHA-256 |
 | My Library | Every kit and sample on this computer, with length, format, size, which kits use it; unused samples can be removed |
-| Groove engine | Grooves made of parts: Intro, Main A, Main B, Fill, Break, Ending. Changes land on the next downbeat (bar sync); a new part starts from its first bar; crash after a fill, break or intro. Intensity 1–5 picks Main B at 4–5, mutes rows outside their range and scales velocity. Swing, humanized timing and velocity |
+| Groove engine | Grooves made of parts: Intro, Main A, Main B, Fill, Long fill, Break, Ending. Fill pressed twice on stage plays the long fill. Changes land on the next downbeat (bar sync); a new part starts from its first bar; crash after a fill, break or intro. Intensity 1–5 picks Main B at 4–5, mutes rows outside their range and scales velocity. Swing, humanized timing and velocity |
 | Time signatures | 4/4, 3/4, 6/8, 12/8 and 2/4, with a built-in Worship and Praise groove for each (written for Levora) |
 | Pattern Editor | Step sequencer with per-note velocity (click, drag, right-click), rows per instrument with an intensity range, 1–4 bar parts, copy between parts, grid resolution, loop preview with playhead, MIDI import (General MIDI drums, format 0 and 1) |
-| Groove Library | Every groove by time signature: preview, choose for Worship or Praise on the stage, edit. Built-in grooves are read-only; the first edit makes a copy |
+| Groove library | 50 built-in grooves in 12 styles: contemporary worship, Nigerian praise, Yoruba, Igbo, African, Ghanaian, South African, American and Caribbean gospel, hymns, prophetic worship, celebration. Each has an intro, Main A and B, short and long fills, a break, an ending, and a soft, medium and high version |
+| Groove Library screen | Shelved by style, with search and time signature and feel filters. Preview at soft, medium or high intensity; choose for Worship or Praise on the stage; edit. Built-in grooves are read-only; the first edit makes a copy |
 | Sounds | The built-in kit is synthesized. Levora ships no recorded samples yet: real drums come from WAV files you are licensed to use |
-| Tests | Vitest, 121 tests: upcoming groove, readiness, press-to-act Panic, full screen and keep-awake, groove model, MIDI import, groove storage, groove engine (intro, fills, breaks, intensity, bar-synced switching, swing), Pattern Editor and Groove Library UI, WAV parsing, kit model, sample store, kit storage, `.levorakit` round-trip and tamper detection, Drum Studio UI, storage and recovery, settings, stage rules, scheduler (including a simulated 4-hour service with timer jitter), sample memory, grooves, performance controller, UI |
+| Tests | Vitest, 131 tests: groove library (every part, every style, intensity levels, long fill), library search and filters, upcoming groove, readiness, press-to-act Panic, full screen and keep-awake, groove model, MIDI import, groove storage, groove engine (intro, fills, breaks, intensity, bar-synced switching, swing), Pattern Editor and Groove Library UI, WAV parsing, kit model, sample store, kit storage, `.levorakit` round-trip and tamper detection, Drum Studio UI, storage and recovery, settings, stage rules, scheduler (including a simulated 4-hour service with timer jitter), sample memory, grooves, performance controller, UI |
 
 ## Commands
 
@@ -87,3 +88,9 @@ tests/         Vitest suites (main, shared, renderer)
 ## Database migrations
 
 Migrations live in `src/main/db/migrations.ts` and are append-only. To change the schema, add a new entry with the next version number. Never edit one that has shipped.
+
+## About the groove library
+
+The built-in grooves are programmed patterns written for Levora in the spirit of each style. They are not recordings, and they
+are not yet reviewed by drummers from each tradition. Before release, each style should be checked (and corrected in the Pattern
+Editor) by church drummers who play it. Names say "-inspired" where a style is only suggested.
