@@ -1,0 +1,239 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  MidiMatcher,
+  actionFor,
+  applyCurve,
+  describeTrigger,
+  padFor,
+  parseMidi,
+  type HardwareAction,
+  type MidiEvent,
+  type Trigger
+} from '@shared/hardware'
+import { usePerformance } from '../audio/PerformanceContext'
+import { useLibrary } from '../setlist/LibraryContext'
+import { useSettings } from '../settings/SettingsContext'
+
+export type MidiStatus = 'off' | 'unsupported' | 'starting' | 'ready' | 'denied'
+
+export interface MidiDevice {
+  id: string
+  name: string
+  connected: boolean
+}
+
+export interface Activity {
+  device: string
+  text: string
+  at: number
+}
+
+interface HardwareValue {
+  status: MidiStatus
+  devices: MidiDevice[]
+  /** The last message any device sent (for the activity light). */
+  activity: Activity | null
+  /** While set, the next control pressed (MIDI or key) is captured instead of acting. */
+  learning: string | null
+  learn(id: string): Promise<Trigger | null>
+  cancelLearn(): void
+  perform(action: HardwareAction): void
+  /** For the stage's key handler: true if a key mapping handled the key. */
+  handleKey(e: KeyboardEvent): boolean
+}
+
+const Ctx = createContext<HardwareValue | null>(null)
+
+/** Keys never captured by Learn: they would make the stage unusable. */
+const RESERVED_KEYS = new Set(['Escape', 'Tab', 'Shift', 'Control', 'Alt', 'Meta', 'F11', 'CapsLock'])
+
+/**
+ * MIDI keyboards, drum pads and foot pedals, and key mappings (USB page-turner
+ * pedals type keys). Panic and Stop act at once, like the on-screen buttons;
+ * everything else goes through the stage, so the lock still protects it.
+ */
+export function HardwareProvider({ children }: { children: ReactNode }) {
+  const perf = usePerformance()
+  const lib = useLibrary()
+  const { settings, update } = useSettings()
+  const hw = settings?.hardware
+  const [status, setStatus] = useState<MidiStatus>('off')
+  const [devices, setDevices] = useState<MidiDevice[]>([])
+  const [activity, setActivity] = useState<Activity | null>(null)
+  const [learning, setLearning] = useState<string | null>(null)
+  const learnResolve = useRef<((t: Trigger | null) => void) | null>(null)
+  const matcher = useRef(new MidiMatcher())
+
+  // Everything a message handler needs, read at the moment the message arrives.
+  const live = useRef({ perf, lib, settings, update })
+  live.current = { perf, lib, settings, update }
+
+  const perform = useCallback((action: HardwareAction) => {
+    const { perf, lib, settings, update } = live.current
+    if (!perf) return
+    const c = perf.controller
+    const state = c.getSnapshot()
+    const stopped = state.transport === 'stopped' && !state.locked
+    const step = (d: number): void => {
+      const to = lib.stageIndex + d
+      if (stopped && lib.stageSetlist && to >= 0 && to < lib.stageSlots.length) lib.setStage(lib.stageSetlist.id, to)
+    }
+    switch (action) {
+      case 'play':
+        return c.dispatch({ type: 'play' })
+      case 'stop':
+        return c.dispatch({ type: 'stop' })
+      case 'panic':
+        return c.dispatch({ type: 'panic' })
+      case 'count-in':
+        return c.dispatch({ type: 'count-in' })
+      case 'worship':
+      case 'praise':
+        return c.dispatch({ type: 'feel', feel: action })
+      case 'fill':
+      case 'break':
+      case 'ending':
+        return c.dispatch({ type: 'event', event: action })
+      case 'repeat':
+        return c.dispatch({ type: 'repeat' })
+      case 'build':
+        return c.dispatch({ type: 'build' })
+      case 'bring-down':
+        return c.dispatch({ type: 'bring-down' })
+      case 'tap':
+        return c.dispatch({ type: 'tap', at: performance.now() })
+      case 'next-song':
+        return step(1)
+      case 'previous-song':
+        return step(-1)
+      case 'metronome':
+        if (!state.locked && settings) void update({ metronome: !settings.metronome })
+    }
+  }, [])
+
+  const finishLearn = useCallback((t: Trigger | null) => {
+    const resolve = learnResolve.current
+    learnResolve.current = null
+    setLearning(null)
+    resolve?.(t)
+  }, [])
+
+  const onMessage = useCallback(
+    (device: string, data: ArrayLike<number>) => {
+      const e: MidiEvent | null = parseMidi(data)
+      if (!e) return
+      const fired = matcher.current.fire(e, device)
+      if (e.type !== 'noteoff') {
+        setActivity({ device, text: fired ? describeTrigger(fired) : e.type === 'cc' ? `CC ${e.number} = ${e.value}` : '', at: Date.now() })
+      }
+      if (learnResolve.current) {
+        if (fired) finishLearn(fired)
+        return
+      }
+      const h = live.current.settings?.hardware
+      if (!h) return
+      const action = fired ? actionFor(h.mappings, fired) : null
+      if (action) return perform(action)
+      const pad = padFor(h, e)
+      const engine = live.current.perf?.engine
+      if (pad && engine) engine.trigger(pad, engine.now() + 0.002, { velocity: applyCurve(e.value, h.velocityCurve), bus: 'drums' })
+    },
+    [finishLearn, perform]
+  )
+
+  // Connect to MIDI when it is turned on; follow devices being plugged in and out.
+  useEffect(() => {
+    if (!hw?.midiEnabled) {
+      setStatus('off')
+      setDevices([])
+      return
+    }
+    const nav = navigator as Navigator & { requestMIDIAccess?: Navigator['requestMIDIAccess'] }
+    if (typeof nav.requestMIDIAccess !== 'function') {
+      setStatus('unsupported')
+      return
+    }
+    let access: MIDIAccess | null = null
+    let alive = true
+    const attach = (): void => {
+      if (!access) return
+      const list: MidiDevice[] = []
+      for (const input of access.inputs.values()) {
+        const name = input.name || 'MIDI device'
+        input.onmidimessage = (ev) => ev.data && onMessage(name, ev.data)
+        list.push({ id: input.id, name, connected: input.state !== 'disconnected' })
+      }
+      setDevices(list)
+    }
+    setStatus('starting')
+    nav.requestMIDIAccess({ sysex: false }).then(
+      (a) => {
+        if (!alive) return
+        access = a
+        a.onstatechange = attach
+        attach()
+        setStatus('ready')
+        // Pads should sound on the first hit: have the audio device ready.
+        void live.current.perf?.engine.ensureRunning(false)
+      },
+      () => alive && setStatus('denied')
+    )
+    return () => {
+      alive = false
+      if (access) {
+        access.onstatechange = null
+        for (const input of access.inputs.values()) input.onmidimessage = null
+      }
+    }
+  }, [hw?.midiEnabled, onMessage])
+
+  const learn = useCallback(
+    (id: string) => {
+      learnResolve.current?.(null)
+      setLearning(id)
+      return new Promise<Trigger | null>((resolve) => {
+        learnResolve.current = resolve
+      })
+    },
+    []
+  )
+
+  // While learning, a key press is captured too (USB pedals that type keys).
+  useEffect(() => {
+    if (!learning) return
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') return finishLearn(null)
+      if (RESERVED_KEYS.has(e.key) || e.ctrlKey || e.metaKey || e.altKey) return
+      e.preventDefault()
+      e.stopPropagation()
+      finishLearn({ source: 'key', key: e.key })
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [learning, finishLearn])
+
+  const handleKey = useCallback(
+    (e: KeyboardEvent): boolean => {
+      const h = live.current.settings?.hardware
+      if (!h || learnResolve.current || e.repeat) return false
+      const action = actionFor(h.mappings, { source: 'key', key: e.key })
+      if (!action) return false
+      e.preventDefault()
+      perform(action)
+      return true
+    },
+    [perform]
+  )
+
+  const value = useMemo<HardwareValue>(
+    () => ({ status, devices, activity, learning, learn, cancelLearn: () => finishLearn(null), perform, handleKey }),
+    [status, devices, activity, learning, learn, finishLearn, perform, handleKey]
+  )
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+}
+
+export function useHardware(): HardwareValue {
+  const v = useContext(Ctx)
+  if (!v) throw new Error('useHardware needs HardwareProvider')
+  return v
+}

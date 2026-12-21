@@ -68,6 +68,8 @@ describe('stage readiness', () => {
     kitName: 'Levora Studio',
     kitLoading: false,
     kitErrors: 0,
+    outputChannels: 2,
+    outputs: null,
     ...patch
   })
 

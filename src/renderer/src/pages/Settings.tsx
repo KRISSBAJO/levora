@@ -290,7 +290,7 @@ function AudioSettings() {
           onChange={(latencyMode) => void update({ latencyMode })}
         />
       </Field>
-      <Field label="Master volume">
+      <Field label="Master volume" hint="Channel levels, EQ and effects, a separate click output and MIDI pedals are on the Mixer screen.">
         <VolumeSlider label="Master volume" value={settings.masterVolume} onChange={(masterVolume) => void update({ masterVolume })} />
       </Field>
       <Field label="Click volume" hint="Count-in and metronome.">

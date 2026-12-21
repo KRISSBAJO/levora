@@ -6,7 +6,7 @@ Desktop app (Electron + React + TypeScript + Tailwind CSS) for Windows and macOS
 
 ## Status
 
-**Phases 1–7 of 12 complete** (Foundation, Audio Engine, Virtual Acoustic Drum Kit, Groove and Rhythm Engine, Live Performance Stage, African and International Groove Library, Worship Setlist and Arrangement). Phase 5 was the first MVP milestone, a virtual drummer ready for controlled church rehearsals. Phase 7 adds full service preparation.
+**Phases 1–8 of 12 complete** (Foundation, Audio Engine, Virtual Acoustic Drum Kit, Groove and Rhythm Engine, Live Performance Stage, African and International Groove Library, Worship Setlist and Arrangement, Professional Mixer and Hardware Integration). Release 2 (Phases 6–8) is code-complete; it still needs checking on a real church system (see below). Phase 5 was the first MVP milestone, a virtual drummer ready for controlled church rehearsals. Phase 7 adds full service preparation.
 
 | Area | What's in place |
 |---|---|
@@ -38,8 +38,12 @@ Desktop app (Electron + React + TypeScript + Tailwind CSS) for Windows and macOS
 | Service on stage | The stage plays the arrangement: each section's feel, intensity and saved transition land on the downbeat, held sections loop until Repeat is released, and the song ends by itself. Previous and next song (buttons or `[` `]`) only while stopped, so a song is never cut off. The operator's own Fill, Break, Ending, Stop and Panic always win over the arrangement |
 | Rehearsal mode | Practice at 70, 80, 90 or 100 % of the tempo; one song or the whole service. Rehearsals are not written to the history |
 | Performance history | Each song played: when, service, length, tempo, and whether it ended, was stopped or hit Panic. Most played songs |
+| Mixer | Six channels (kick, snare, hi-hat, toms, cymbals, percussion) plus click and master. Each channel: fader (−∞ to +6 dB, type a value or double-click for 0), pan, mute, solo, 3-band EQ with sweepable mid, compressor with automatic make-up gain, reverb and delay sends. Reverb (room size, tone) and delay (tempo-synced or fixed, repeats). Master limiter with adjustable ceiling and a gain-reduction meter. Peak meters with hold and clip lamps on every channel and output |
+| Mixer presets | Natural, Large sanctuary, Small room (dry), Mono house and Praise punch built in; save your own. A preset sets channels and effects, never the outputs or master level |
+| Outputs | Stereo; Split (house in mono on output 1, click and some drums on output 2 for in-ears, with any stereo output); or a USB audio interface with the house and the musicians on separate output pairs. House in mono, click kept out of the house, drums level in the musicians' mix. Test buttons for each output. One device and one clock, so the click cannot drift from the drums. Panic silences every output at once |
+| Controllers | Web MIDI, no driver: drum pads, keyboards and MIDI foot switches, hot-plugged. Learn any note, controller (pedals fire once per press) or program change, or a computer key (USB page-turner pedals), for 16 stage actions including Panic, Stop, Fill, next and previous song and tap tempo. Pads play the kit through the mixer with an editable note map (General MIDI by default), MIDI channel and velocity curve |
 | Sounds | The built-in kit is synthesized. Levora ships no recorded samples yet: real drums come from WAV files you are licensed to use |
-| Tests | Vitest, 156 tests: setlist model and `.levoraset` round-trip, arrangement on stage (saved transitions, held sections, auto ending, song start on stop), service slots, library storage, Setlists UI, groove library (every part, every style, intensity levels, long fill), library search and filters, upcoming groove, readiness, press-to-act Panic, full screen and keep-awake, groove model, MIDI import, groove storage, groove engine (intro, fills, breaks, intensity, bar-synced switching, swing), Pattern Editor and Groove Library UI, WAV parsing, kit model, sample store, kit storage, `.levorakit` round-trip and tamper detection, Drum Studio UI, storage and recovery, settings, stage rules, scheduler (including a simulated 4-hour service with timer jitter), sample memory, grooves, performance controller, UI |
+| Tests | Vitest, 181 tests: output routing plans, fader taper, mixer and hardware validation, MIDI parsing and pedal edges, pad and key mappings, Mixer, Outputs and Controllers UI with a simulated MIDI device, setlist model and `.levoraset` round-trip, arrangement on stage (saved transitions, held sections, auto ending, song start on stop), service slots, library storage, Setlists UI, groove library (every part, every style, intensity levels, long fill), library search and filters, upcoming groove, readiness, press-to-act Panic, full screen and keep-awake, groove model, MIDI import, groove storage, groove engine (intro, fills, breaks, intensity, bar-synced switching, swing), Pattern Editor and Groove Library UI, WAV parsing, kit model, sample store, kit storage, `.levorakit` round-trip and tamper detection, Drum Studio UI, storage and recovery, settings, stage rules, scheduler (including a simulated 4-hour service with timer jitter), sample memory, grooves, performance controller, UI |
 
 ## Commands
 
@@ -94,6 +98,20 @@ tests/         Vitest suites (main, shared, renderer)
 ## Database migrations
 
 Migrations live in `src/main/db/migrations.ts` and are append-only. To change the schema, add a new entry with the next version number. Never edit one that has shipped.
+
+## Before a service on a real system
+
+The mixer and controllers were checked in Chromium with the built-in audio output and a simulated MIDI device, not yet with a
+church desk, an audio interface with more than two outputs, or physical pads and pedals. Before relying on them:
+
+1. Outputs: choose the routing, press each Test button, and confirm on the desk which channel each one arrives on.
+2. Click: with Split or an interface, confirm the congregation never hears the count-in (Stop, Count In, listen in the room).
+3. Pedals: learn each pedal, then press Stop and Panic from the pedal while a groove plays.
+4. Pads: hit each pad soft and hard and adjust the note map and velocity curve.
+5. Run a full set at service volume and watch the master meter: the limiter should only touch the loudest hits.
+
+Some interfaces appear in Windows as several stereo devices instead of one multichannel device. Levora plays the house and the
+musicians from one device so the click can never drift; on those interfaces use Split, or the driver's multichannel mode.
 
 ## About the example songs
 

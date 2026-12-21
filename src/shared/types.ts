@@ -1,3 +1,5 @@
+import { DEFAULT_ROUTING, defaultMixer, type MixerPreset, type MixerSettings, type RoutingSettings } from './mixer'
+import { DEFAULT_HARDWARE, type HardwareSettings } from './hardware'
 /**
  * Types shared by the main process, the preload bridge and the renderer.
  * Nothing in this file may import Electron or Node APIs.
@@ -34,6 +36,14 @@ export interface AppSettings {
   /** The service loaded on the Live Stage and the slot it is on; '' = none (free play). Survives a restart. */
   stageSetlistId: string
   stageSetlistIndex: number
+  /** Channel strips, effects and master limiter. The master fader is masterVolume; the click fader is clickVolume. */
+  mixer: MixerSettings
+  /** Which outputs the house and the musicians' click go to. */
+  routing: RoutingSettings
+  /** Mixes saved by the user (built-in presets are not stored). */
+  mixerPresets: MixerPreset[]
+  /** MIDI pads, keyboards, foot pedals and key mappings. */
+  hardware: HardwareSettings
 }
 
 export type GrooveSlots = Record<TimeSignature, { worship: string; praise: string }>
@@ -68,7 +78,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   },
   playIntro: true,
   stageSetlistId: '',
-  stageSetlistIndex: 0
+  stageSetlistIndex: 0,
+  mixer: defaultMixer(),
+  routing: DEFAULT_ROUTING,
+  mixerPresets: [],
+  hardware: DEFAULT_HARDWARE
 }
 
 export interface AppInfo {

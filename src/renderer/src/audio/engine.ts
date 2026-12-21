@@ -1,5 +1,7 @@
 import type { LatencyMode } from '@shared/types'
 import { SampleBank } from './sampleBank'
+import { MixerGraph, type MixerLevels } from './mixerGraph'
+import { channelOf, defaultMixer, DEFAULT_ROUTING, type MixerSettings, type OutputPlan, type RoutingSettings } from '@shared/mixer'
 import { DRUM_SOUNDS, isClick, renderSound, type DrumSound } from './synthKit'
 import {
   CHOKE_GROUPS,
@@ -36,6 +38,10 @@ export interface EngineStatus {
   kitLoading: boolean
   /** Samples of the active kit that could not be loaded (the built-in sound plays instead). */
   kitErrors: number
+  /** Output channels the device offers (2 for most; more for audio interfaces). */
+  outputChannels: number
+  /** Where the house and musicians' mixes go on this device. */
+  outputs: OutputPlan | null
 }
 
 export interface OutputDevice {
@@ -55,8 +61,9 @@ type SinkContext = AudioContext & { setSinkId?(id: string): Promise<void>; sinkI
 /**
  * Levora's audio output.
  *
- * Signal path: voices → drum bus / click bus → master gain → limiter → device.
- * The limiter is a safety net against sudden overloads in a PA system.
+ * Signal path: voices → mixer channels (or the click) → master → limiter →
+ * outputs → panic gate → device. See MixerGraph. The limiter is a safety net
+ * against sudden overloads in a PA system.
  *
  * Timing: everything is scheduled on AudioContext.currentTime, the sound
  * card's own clock. The engine never plays "now"; it plays "at time t",
@@ -73,9 +80,10 @@ type SinkContext = AudioContext & { setSinkId?(id: string): Promise<void>; sinkI
  */
 export class AudioEngine {
   private ctx: SinkContext | null = null
-  private master: GainNode | null = null
-  private drumsBus: GainNode | null = null
-  private clickBus: GainNode | null = null
+  private graph: MixerGraph | null = null
+  private mixer: MixerSettings = defaultMixer()
+  private routing: RoutingSettings = DEFAULT_ROUTING
+  private bpm = 72
   private voices = new Set<Voice>()
   private listeners = new Set<(s: EngineStatus) => void>()
   private resetListeners = new Set<(now: number) => void>()
@@ -100,7 +108,9 @@ export class AudioEngine {
     message: null,
     kitName: builtInKit().name,
     kitLoading: false,
-    kitErrors: 0
+    kitErrors: 0,
+    outputChannels: 0,
+    outputs: null
   }
   private kit: Kit = builtInKit()
   private roundRobin = new Map<string, number>()
@@ -186,28 +196,14 @@ export class AudioEngine {
 
   private build(): void {
     const ctx = new AudioContext({ latencyHint: this.latencyMode }) as SinkContext
-    const limiter = ctx.createDynamicsCompressor()
-    limiter.threshold.value = -3
-    limiter.knee.value = 0
-    limiter.ratio.value = 20
-    limiter.attack.value = 0.001
-    limiter.release.value = 0.1
-
-    const master = ctx.createGain()
-    master.gain.value = this.masterVolume
-    const drums = ctx.createGain()
-    const click = ctx.createGain()
-    click.gain.value = this.clickVolume
-    drums.connect(master)
-    click.connect(master)
-    master.connect(limiter)
-    limiter.connect(ctx.destination)
+    const graph = new MixerGraph(ctx, { master: this.masterVolume, click: this.clickVolume })
+    graph.applyMixer(this.mixer)
+    graph.applyRouting(this.routing)
+    graph.setTempo(this.bpm)
 
     ctx.onstatechange = () => this.onStateChange()
     this.ctx = ctx
-    this.master = master
-    this.drumsBus = drums
-    this.clickBus = click
+    this.graph = graph
     this.lastClock = { audio: -1, wall: performance.now() }
 
     if (!this.bank.has(synthKey('kick'))) {
@@ -288,8 +284,11 @@ export class AudioEngine {
     if (!ctx) return this.setStatus({})
     const state: EngineState =
       ctx.state === 'running' ? 'running' : ctx.state === 'suspended' ? (this.wantRunning ? 'recovering' : 'suspended') : 'idle'
+    this.graph?.refreshDevice()
     this.setStatus({
       state,
+      outputChannels: ctx.destination.maxChannelCount || 2,
+      outputs: this.graph?.plan ?? null,
       sampleRate: ctx.sampleRate,
       outputLatencyMs: Math.round(this.outputLatency * 1000),
       message: state === 'running' ? null : this.status.message
@@ -361,7 +360,8 @@ export class AudioEngine {
       gain.connect(panner)
       out = panner
     }
-    out.connect(opts.bus === 'click' ? this.clickBus! : this.drumsBus!)
+    const graph = this.graph!
+    out.connect(opts.bus === 'click' || isClick(sound) ? graph.click : graph.strips[channelOf(sound)].input)
 
     src.start(start)
     let length = buffer.duration / rate
@@ -450,10 +450,12 @@ export class AudioEngine {
   /** Emergency: silence on the very next audio block, no fade. */
   panic(): void {
     const ctx = this.ctx
-    if (!ctx || !this.master) return
+    const gate = this.graph?.gate.gain
+    if (!ctx || !gate) return
     const now = ctx.currentTime
-    this.master.gain.cancelScheduledValues(now)
-    this.master.gain.setValueAtTime(0, now)
+    // The gate is after every output, so the house and the musicians go silent together.
+    gate.cancelScheduledValues(now)
+    gate.setValueAtTime(0, now)
     for (const v of this.voices) {
       try {
         v.src.stop()
@@ -464,8 +466,8 @@ export class AudioEngine {
     }
     this.voices.clear()
     // Bring the master back once everything has gone, ready for the next Play.
-    this.master.gain.setValueAtTime(0, now + 0.05)
-    this.master.gain.linearRampToValueAtTime(this.masterVolume, now + 0.08)
+    gate.setValueAtTime(0, now + 0.05)
+    gate.linearRampToValueAtTime(1, now + 0.08)
     this.setStatus({})
   }
 
@@ -479,12 +481,47 @@ export class AudioEngine {
 
   setMasterVolume(v: number): void {
     this.masterVolume = v
-    if (this.ctx && this.master) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02)
+    this.graph?.setMaster(v)
   }
 
   setClickVolume(v: number): void {
     this.clickVolume = v
-    if (this.ctx && this.clickBus) this.clickBus.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02)
+    this.graph?.setClick(v)
+  }
+
+  /** Channel strips, effects, limiter ceiling and click mute. */
+  setMixer(m: MixerSettings): void {
+    this.mixer = m
+    this.graph?.applyMixer(m)
+  }
+
+  setRouting(r: RoutingSettings): void {
+    this.routing = r
+    if (!this.graph) return
+    this.graph.applyRouting(r)
+    this.refreshStatus()
+  }
+
+  /** The stage tempo, for tempo-synced delay. */
+  setTempo(bpm: number): void {
+    this.bpm = bpm
+    this.graph?.setTempo(bpm)
+  }
+
+  /** Peak levels since the last call, for meters. Null before the engine starts. */
+  levels(): MixerLevels | null {
+    return this.ctx && this.graph ? this.graph.levels() : null
+  }
+
+  /** Plays a short phrase on one output only, to find it on the desk: drums on the house, click for the musicians. */
+  async testOutput(which: 'main' | 'monitor'): Promise<void> {
+    await this.ensureRunning(false)
+    const t = this.now() + 0.05
+    if (which === 'main') {
+      for (let i = 0; i < 4; i++) this.trigger(i % 2 ? 'snare' : 'kick', t + i * 0.3, { velocity: 0.85, bus: 'drums' })
+    } else {
+      for (let i = 0; i < 4; i++) this.trigger(i ? 'click' : 'clickAccent', t + i * 0.3, { velocity: 0.9, bus: 'click' })
+    }
   }
 
   /** Latency is fixed when the context is created: applies now if idle, else after the next Stop. */

@@ -9,6 +9,8 @@ import {
   type ThemePreference,
   type TimeSignature
 } from './types'
+import { sanitizeMixer, sanitizePresets, sanitizeRouting } from './mixer'
+import { sanitizeHardware } from './hardware'
 
 const THEMES: readonly ThemePreference[] = ['dark', 'light', 'system']
 
@@ -56,6 +58,10 @@ export function sanitizeSettings(input: unknown, base: AppSettings = DEFAULT_SET
     }
     out.grooveSlots = next
   }
+  if ('mixer' in src) out.mixer = sanitizeMixer(src.mixer, out.mixer)
+  if ('routing' in src) out.routing = sanitizeRouting(src.routing, out.routing)
+  if ('mixerPresets' in src) out.mixerPresets = sanitizePresets(src.mixerPresets)
+  if ('hardware' in src) out.hardware = sanitizeHardware(src.hardware, out.hardware)
   return out
 }
 

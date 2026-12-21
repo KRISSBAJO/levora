@@ -7,6 +7,7 @@ import { useSettings } from '../settings/SettingsContext'
 import { useOnline } from '../useOnline'
 import { readiness, type Readiness } from './readiness'
 import { useLibrary } from '../setlist/LibraryContext'
+import { useHardware } from '../hardware/HardwareContext'
 import { useEngineStatus, useLiveState, usePerformance } from '../audio/PerformanceContext'
 import type { EngineStatus } from '../audio/engine'
 import type { PerformanceController } from '../audio/performance'
@@ -58,7 +59,8 @@ function LiveStageView({
     const to = lib.stageIndex + delta
     if (lib.stageSetlist && to >= 0 && to < lib.stageSlots.length) lib.setStage(lib.stageSetlist.id, to)
   }
-  useStageKeys(state, dispatch, () => onStageModeChange(!stageMode), toggleMetronome, stepSong)
+  const hardware = useHardware()
+  useStageKeys(state, dispatch, () => onStageModeChange(!stageMode), toggleMetronome, stepSong, hardware.handleKey)
 
   const section = state.sections[state.sectionIndex]
   const playing = state.transport === 'playing'
@@ -999,7 +1001,8 @@ function useStageKeys(
   dispatch: (a: LiveAction) => void,
   toggleStageMode: () => void,
   toggleMetronome: () => void,
-  stepSong: (delta: number) => void
+  stepSong: (delta: number) => void,
+  mappedKey: (e: KeyboardEvent) => boolean
 ): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -1007,6 +1010,8 @@ function useStageKeys(
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return
       if (e.key === 'F11') return void (e.preventDefault(), toggleStageMode())
       if (e.ctrlKey || e.metaKey || e.altKey) return
+      // Pedals and keys mapped under Mixer › Controllers come first.
+      if (mappedKey(e)) return
 
       // Silence first: these work even when locked.
       if (e.key === 'Escape') return void (e.preventDefault(), dispatch({ type: 'panic' }))
@@ -1043,6 +1048,6 @@ function useStageKeys(
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [state.locked, state.transport, dispatch, toggleStageMode, toggleMetronome, stepSong])
+  }, [state.locked, state.transport, dispatch, toggleStageMode, toggleMetronome, stepSong, mappedKey])
 }
 

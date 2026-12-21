@@ -41,10 +41,10 @@ describe('App shell', () => {
 
   it('navigates to a planned screen and shows its phase', async () => {
     renderApp()
-    await userEvent.click(await navButton('Mixer'))
-    expect(screen.getByRole('heading', { name: 'Mixer', level: 1 })).toBeInTheDocument()
-    expect(screen.getByText('Coming in Phase 8')).toBeInTheDocument()
-    expect(window.location.hash).toBe('#/mixer')
+    await userEvent.click(await navButton('Marketplace'))
+    expect(screen.getByRole('heading', { name: 'Marketplace', level: 1 })).toBeInTheDocument()
+    expect(screen.getByText('Coming in Phase 12')).toBeInTheDocument()
+    expect(window.location.hash).toBe('#/marketplace')
   })
 
   it('switches theme and saves it', async () => {

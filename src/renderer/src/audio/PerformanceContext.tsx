@@ -1,3 +1,5 @@
+import { MixerProvider } from '../mixer/MixerContext'
+import { HardwareProvider } from '../hardware/HardwareContext'
 import { LibraryProvider, songGroove } from '../setlist/LibraryContext'
 import type { SongGrooves } from '../live/songStage'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
@@ -121,8 +123,7 @@ export function PerformanceProvider({ children }: { children: ReactNode }) {
   // Keep the engine in step with saved audio settings.
   useEffect(() => {
     if (!value || !settings) return
-    value.engine.setMasterVolume(settings.masterVolume)
-    value.engine.setClickVolume(settings.clickVolume)
+    // Master, click and mixer levels are applied by MixerProvider.
     value.engine.setLatencyMode(settings.latencyMode)
     value.controller.setMetronome(settings.metronome)
   }, [value, settings])
@@ -149,12 +150,27 @@ export function PerformanceProvider({ children }: { children: ReactNode }) {
     void value.engine.setOutputDevice(settings.outputDeviceId)
   }, [value, settings?.outputDeviceId]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    if (!value || !settings) return
+    value.engine.setRouting(settings.routing)
+  }, [value, settings?.routing]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Tempo-synced delay follows the stage tempo.
+  useEffect(() => {
+    if (!value) return
+    const sync = (): void => value.engine.setTempo(value.controller.getSnapshot().bpm)
+    sync()
+    return value.controller.subscribe(sync)
+  }, [value])
+
   // Same tree shape before and after the engine exists, so the app never remounts.
   return (
     <Ctx.Provider value={value}>
       <GrooveCtx.Provider value={{ grooves, refreshGrooves }}>
         <LibraryProvider controller={value?.controller ?? null} songGroovesRef={songGroovesRef}>
-          {children}
+          <MixerProvider engine={value?.engine ?? null}>
+            <HardwareProvider>{children}</HardwareProvider>
+          </MixerProvider>
         </LibraryProvider>
       </GrooveCtx.Provider>
     </Ctx.Provider>

@@ -1,3 +1,4 @@
+import { MixerPage } from './mixer/MixerPage'
 import { SetlistsPage } from './setlist/SetlistsPage'
 import { bridge } from './bridge'
 import { useCallback, useEffect, useState } from 'react'
@@ -76,6 +77,8 @@ export function App() {
             <Home onNavigate={navigate} />
           ) : route === 'live-stage' ? (
             settings && <LiveStage settings={settings} stageMode={stageMode} onStageModeChange={setStageMode} />
+          ) : route === 'mixer' ? (
+            <MixerPage />
           ) : route === 'setlists' ? (
             <SetlistsPage onNavigate={navigate} />
           ) : route === 'groove-library' ? (
