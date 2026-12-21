@@ -1,5 +1,7 @@
 import { DEFAULT_SETTINGS, type AppSettings, type LevoraBridge } from '@shared/types'
 import { sanitizeSettings } from '@shared/settings'
+import { builtInGrooves } from '@shared/builtinGrooves'
+import { isBuiltInGroove, sanitizeGroove, type Groove } from '@shared/groove'
 import { builtInKit, isBuiltIn, kitSampleIds, sanitizeKit, type Kit, type SampleInfo } from '@shared/kit'
 import { parseWav } from '@shared/wav'
 
@@ -28,6 +30,7 @@ export function createBrowserBridge(storage: Storage = window.localStorage): Lev
   // Samples and kits live in memory here: the browser preview is for UI work.
   const sampleData = new Map<string, { info: SampleInfo; bytes: ArrayBuffer }>()
   const kits = new Map<string, Kit>()
+  const grooves = new Map<string, Groove>()
   const sha256 = async (data: ArrayBuffer): Promise<string> =>
     Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)))
       .map((b) => b.toString(16).padStart(2, '0'))
@@ -60,6 +63,19 @@ export function createBrowserBridge(storage: Storage = window.localStorage): Lev
       const users = [...kits.values()].filter((k) => kitSampleIds(k).includes(id)).map((k) => k.name)
       if (users.length) throw new Error(`Still used by: ${users.join(', ')}`)
       sampleData.delete(id)
+    },
+    async listGrooves() {
+      return [...builtInGrooves(), ...[...grooves.values()].sort((a, b) => a.name.localeCompare(b.name))]
+    },
+    async saveGroove(groove) {
+      const id = !groove.id || isBuiltInGroove(groove) ? crypto.randomUUID() : groove.id
+      const saved = { ...sanitizeGroove({ ...groove, id }), updatedAt: new Date().toISOString() }
+      grooves.set(id, saved)
+      return saved
+    },
+    async deleteGroove(id) {
+      if (isBuiltInGroove(id)) throw new Error('Built-in grooves cannot be deleted.')
+      grooves.delete(id)
     },
     async listKits() {
       return [builtInKit(), ...[...kits.values()].sort((a, b) => a.name.localeCompare(b.name))]

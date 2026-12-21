@@ -7,6 +7,8 @@ import { Planned } from './pages/Planned'
 import { Settings } from './pages/Settings'
 import { LiveStage } from './live/LiveStage'
 import { DrumStudio } from './drum/DrumStudio'
+import { GrooveLibrary } from './groove/GrooveLibrary'
+import { PatternEditor } from './groove/PatternEditor'
 import { MyLibrary } from './pages/MyLibrary'
 import { useSettings } from './settings/SettingsContext'
 
@@ -65,6 +67,10 @@ export function App() {
             <Home onNavigate={navigate} />
           ) : route === 'live-stage' ? (
             settings && <LiveStage settings={settings} stageMode={stageMode} onStageModeChange={setStageMode} />
+          ) : route === 'groove-library' ? (
+            <GrooveLibrary onNavigate={navigate} />
+          ) : route === 'pattern-editor' ? (
+            <PatternEditor />
           ) : route === 'drum-studio' ? (
             <DrumStudio />
           ) : route === 'my-library' ? (

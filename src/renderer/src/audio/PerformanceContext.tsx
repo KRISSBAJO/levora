@@ -1,17 +1,32 @@
-import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useSettings } from '../settings/SettingsContext'
 import type { LiveState } from '../live/stageLogic'
 import { AudioEngine, type EngineStatus, type KitLoadResult } from './engine'
 import { BUILT_IN_KIT_ID, builtInKit, type Kit } from '@shared/kit'
 import { bridge } from '../bridge'
 import { PerformanceController } from './performance'
+import { PatternPreview } from './patternPreview'
+import { builtInSource } from './grooveEngine'
+import type { Groove } from '@shared/groove'
+import type { GrooveSlots } from '@shared/types'
 
 interface PerformanceValue {
   engine: AudioEngine
   controller: PerformanceController
   /** Makes `kit` the playing kit (after it is edited in Drum Studio, say). */
   loadKit(kit: Kit): Promise<KitLoadResult>
+  /** Loops one groove part for editing. Stops when the stage starts playing. */
+  preview: PatternPreview
 }
+
+interface GrooveValue {
+  /** Built-in grooves first, then saved ones. */
+  grooves: Groove[]
+  /** Re-reads grooves after one is saved or deleted; the stage uses the new version from the next bar. */
+  refreshGrooves(): Promise<Groove[]>
+}
+
+const GrooveCtx = createContext<GrooveValue>({ grooves: [], refreshGrooves: async () => [] })
 
 const Ctx = createContext<PerformanceValue | null>(null)
 
@@ -32,12 +47,63 @@ export function PerformanceProvider({ children }: { children: ReactNode }) {
       timeSignature: settings.defaultTimeSignature
     })
     const loadKit = (kit: Kit): Promise<KitLoadResult> => engine.setKit(kit, (id) => bridge.readSample(id))
-    setValue({ engine, controller, loadKit })
+    const preview = new PatternPreview(engine)
+    // The stage always wins: starting a song stops any preview loop.
+    controller.subscribe(() => {
+      if (controller.getState().transport !== 'stopped') preview.stop()
+    })
+    setValue({ engine, controller, loadKit, preview })
     // Development builds only: lets the engine be inspected from devtools.
     if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__levora = { engine, controller }
   }, [settings, value])
 
-  useEffect(() => () => value?.controller.dispose(), [value])
+  useEffect(
+    () => () => {
+      value?.preview.dispose()
+      value?.controller.dispose()
+    },
+    [value]
+  )
+
+  /* ---------- grooves ---------- */
+
+  const [grooves, setGrooves] = useState<Groove[]>([])
+  const groovesRef = useRef<Map<string, Groove>>(new Map())
+  const slotsRef = useRef<GrooveSlots | null>(null)
+  slotsRef.current = settings?.grooveSlots ?? null
+
+  const refreshGrooves = useCallback(async () => {
+    const list = await bridge.listGrooves()
+    groovesRef.current = new Map(list.map((g) => [g.id, g]))
+    setGrooves(list)
+    return list
+  }, [])
+
+  useEffect(() => {
+    void refreshGrooves().catch(() => undefined)
+  }, [refreshGrooves])
+
+  // The stage asks for a groove on every downbeat: the chosen one for this
+  // meter and feel, or the built-in one if it is missing or in another meter.
+  useEffect(() => {
+    if (!value) return
+    value.controller.setGrooveSource((sig, feel) => {
+      const id = slotsRef.current?.[sig]?.[feel]
+      const g = id ? groovesRef.current.get(id) : undefined
+      return g && g.timeSignature === sig ? g : builtInSource(sig, feel)
+    })
+  }, [value])
+
+  useEffect(() => {
+    if (!value || !settings) return
+    value.controller.setPlayIntro(settings.playIntro)
+  }, [value, settings?.playIntro]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The default meter applies to the stage whenever it is stopped.
+  useEffect(() => {
+    if (!value || !settings) return
+    value.controller.dispatch({ type: 'set-time-signature', timeSignature: settings.defaultTimeSignature })
+  }, [value, settings?.defaultTimeSignature]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Keep the engine in step with saved audio settings.
   useEffect(() => {
@@ -71,8 +137,28 @@ export function PerformanceProvider({ children }: { children: ReactNode }) {
   }, [value, settings?.outputDeviceId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Same tree shape before and after the engine exists, so the app never remounts.
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+  return (
+    <Ctx.Provider value={value}>
+      <GrooveCtx.Provider value={{ grooves, refreshGrooves }}>{children}</GrooveCtx.Provider>
+    </Ctx.Provider>
+  )
 }
+
+export function useGrooves(): GrooveValue {
+  return useContext(GrooveCtx)
+}
+
+/** True while the pattern preview loop is playing. */
+export function usePreviewPlaying(): boolean {
+  const perf = useContext(Ctx)
+  return useSyncExternalStore(
+    perf?.preview.subscribe ?? noopSubscribe,
+    perf?.preview.getSnapshot ?? falseSnapshot,
+    falseSnapshot
+  )
+}
+const noopSubscribe = (): (() => void) => () => undefined
+const falseSnapshot = (): boolean => false
 
 export function usePerformance(): PerformanceValue | null {
   return useContext(Ctx)
@@ -88,5 +174,17 @@ export function useEngineStatus(engine: AudioEngine | undefined): EngineStatus |
   return useSyncExternalStore(
     engine ? (l) => engine.subscribe(l) : noop,
     () => engine?.getStatus() ?? null
+  )
+}
+
+const stoppedSnapshot = (): 'stopped' => 'stopped'
+
+/** The stage transport, for screens that must defer to a live performance. */
+export function useStageTransport(): LiveState['transport'] {
+  const perf = useContext(Ctx)
+  return useSyncExternalStore(
+    perf?.controller.subscribe ?? noopSubscribe,
+    perf ? () => perf.controller.getSnapshot().transport : stoppedSnapshot,
+    stoppedSnapshot
   )
 }

@@ -1,3 +1,5 @@
+import { PART_LABEL } from '@shared/groove'
+import { TIME_SIGNATURES, type TimeSignature } from '@shared/types'
 import { useEffect, type ReactNode } from 'react'
 import type { AppSettings } from '@shared/types'
 import { Icon, type IconName } from '../components/Icon'
@@ -61,7 +63,21 @@ function LiveStageView({
       <header className="grid grid-cols-[1fr_auto_auto] items-stretch gap-4">
         <div className="flex min-w-0 flex-col justify-center rounded-2xl border border-line bg-surface px-5 py-3">
           <div className="truncate text-xs font-semibold uppercase tracking-[0.14em] text-muted">
-            Demo song · {state.timeSignature}
+            Demo song ·{' '}
+            {state.transport === 'stopped' && !state.locked ? (
+              <select
+                aria-label="Time signature"
+                value={state.timeSignature}
+                onChange={(e) => void update({ defaultTimeSignature: e.target.value as TimeSignature })}
+                className="rounded-md bg-transparent font-semibold text-text"
+              >
+                {TIME_SIGNATURES.map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </select>
+            ) : (
+              state.timeSignature
+            )}
           </div>
           <div className="mt-1 flex items-baseline gap-3">
             <span className="truncate text-3xl font-semibold tracking-tight">{section.name}</span>
@@ -128,6 +144,19 @@ function LiveStageView({
                 ))}
               </div>
             </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.playIntro}
+              disabled={state.locked}
+              onClick={() => void update({ playIntro: !settings.playIntro })}
+              className={`flex min-h-11 items-center justify-between rounded-2xl border px-3 text-sm font-semibold ${
+                settings.playIntro ? 'border-accent/50 text-text' : 'border-line text-muted'
+              }`}
+            >
+              <span>Start with intro</span>
+              <span className={settings.playIntro ? 'text-accent' : ''}>{settings.playIntro ? 'On' : 'Off'}</span>
+            </button>
           </div>
         </Panel>
 
@@ -563,17 +592,29 @@ function StageToggle({
 }
 
 function NowSummary({ state }: { state: LiveState }) {
+  const status = state.activeEvent
+    ? EVENT_LABEL[state.activeEvent]
+    : state.transport === 'playing'
+      ? state.part
+        ? PART_LABEL[state.part]
+        : 'Groove'
+      : state.transport === 'count-in'
+        ? 'Count in'
+        : 'Stopped'
+  // The feel is shown large in the Feel panel; here: which groove, how strong, which part.
   const rows: [string, string][] = [
-    ['Feel', state.feel === 'praise' ? 'Praise' : 'Worship'],
+    ['Groove', state.grooveName || '—'],
     ['Intensity', `${state.intensity} of ${MAX_INTENSITY}`],
-    ['Status', state.activeEvent ? EVENT_LABEL[state.activeEvent] : state.transport === 'playing' ? 'Groove' : state.transport === 'count-in' ? 'Count in' : 'Stopped']
+    ['Playing', status]
   ]
   return (
     <dl className="space-y-1.5 text-sm">
       {rows.map(([k, v]) => (
-        <div key={k} className="flex justify-between">
-          <dt className="text-muted">{k}</dt>
-          <dd className="font-semibold">{v}</dd>
+        <div key={k} className="flex min-w-0 justify-between gap-3">
+          <dt className="shrink-0 text-muted">{k}</dt>
+          <dd className="truncate font-semibold" title={v}>
+            {v}
+          </dd>
         </div>
       ))}
     </dl>

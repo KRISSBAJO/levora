@@ -37,3 +37,22 @@ describe('audio settings', () => {
     expect(bad).toEqual(DEFAULT_SETTINGS)
   })
 })
+
+describe('groove settings', () => {
+  it('keeps valid groove choices per time signature and ignores the rest', () => {
+    const s = sanitizeSettings({
+      playIntro: false,
+      grooveSlots: { '6/8': { worship: 'abc', praise: 42 }, '5/4': { worship: 'x' }, '4/4': 'nope' }
+    })
+    expect(s.playIntro).toBe(false)
+    expect(s.grooveSlots['6/8']).toEqual({ worship: 'abc', praise: '' })
+    expect(s.grooveSlots['4/4']).toEqual({ worship: '', praise: '' })
+    expect(s.grooveSlots).not.toHaveProperty('5/4')
+  })
+
+  it('does not share the default slots object between results', () => {
+    const a = sanitizeSettings({ grooveSlots: { '3/4': { worship: 'a', praise: '' } } })
+    expect(a.grooveSlots['3/4'].worship).toBe('a')
+    expect(DEFAULT_SETTINGS.grooveSlots['3/4'].worship).toBe('')
+  })
+})

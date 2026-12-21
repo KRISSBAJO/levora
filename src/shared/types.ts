@@ -27,7 +27,13 @@ export interface AppSettings {
   metronome: boolean
   /** The drum kit the band plays; '' means the built-in kit. */
   activeKitId: string
+  /** The groove the stage plays for each time signature and feel; '' means the built-in one. */
+  grooveSlots: GrooveSlots
+  /** Start songs with the groove's intro (if it has one). */
+  playIntro: boolean
 }
+
+export type GrooveSlots = Record<TimeSignature, { worship: string; praise: string }>
 
 export type TimeSignature = '4/4' | '3/4' | '6/8' | '12/8' | '2/4'
 export type LatencyMode = 'interactive' | 'balanced' | 'playback'
@@ -49,7 +55,15 @@ export const DEFAULT_SETTINGS: AppSettings = {
   masterVolume: 0.8,
   clickVolume: 0.7,
   metronome: false,
-  activeKitId: ''
+  activeKitId: '',
+  grooveSlots: {
+    '4/4': { worship: '', praise: '' },
+    '3/4': { worship: '', praise: '' },
+    '6/8': { worship: '', praise: '' },
+    '12/8': { worship: '', praise: '' },
+    '2/4': { worship: '', praise: '' }
+  },
+  playIntro: true
 }
 
 export interface AppInfo {
@@ -74,6 +88,7 @@ export interface ErrorReport {
 }
 
 import type { Kit, SampleInfo } from './kit'
+import type { Groove } from './groove'
 
 export type ExportResult = { saved: true; path: string } | { saved: false }
 
@@ -92,6 +107,11 @@ export interface LevoraBridge {
   exportKit(id: string): Promise<ExportResult>
   /** Opens a file dialog and imports a .levorakit file; null if cancelled. */
   importKit(): Promise<Kit | null>
+  /** Built-in grooves first, then saved ones. */
+  listGrooves(): Promise<Groove[]>
+  /** Saves a groove; one without an id, or a built-in one, is saved as a new groove. */
+  saveGroove(groove: Groove): Promise<Groove>
+  deleteGroove(id: string): Promise<void>
   getInfo(): Promise<AppInfo>
   getSettings(): Promise<AppSettings>
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>
@@ -120,5 +140,8 @@ export const IPC = {
   saveKit: 'levora:kits:save',
   deleteKit: 'levora:kits:delete',
   exportKit: 'levora:kits:export',
-  importKit: 'levora:kits:import'
+  importKit: 'levora:kits:import',
+  listGrooves: 'levora:grooves:list',
+  saveGroove: 'levora:grooves:save',
+  deleteGroove: 'levora:grooves:delete'
 } as const

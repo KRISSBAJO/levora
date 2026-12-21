@@ -1,6 +1,6 @@
 import type { TimeSignature } from '@shared/types'
 import { beatMs, initialLiveState, liveReducer, type LiveAction, type LiveState } from '../live/stageLogic'
-import { hitsForBeat } from './groove'
+import { GroovePlayer, type GrooveSource } from './grooveEngine'
 import { BeatScheduler } from './scheduler'
 import type { DrumSound } from './synthKit'
 import { createTickSource, type TickSource } from './timer'
@@ -62,6 +62,8 @@ export class PerformanceController {
   private prevBeatState: LiveState | null = null
   private startToken = 0
   private metronome = false
+  /** The drummer. Its groove source and randomness can be replaced (tests, the groove library). */
+  readonly groove = new GroovePlayer()
   private offReset: () => void
   readonly stats: PerformanceStats = { beats: 0, lateBeats: 0, startedAt: null }
 
@@ -106,6 +108,15 @@ export class PerformanceController {
     this.metronome = on
   }
 
+  /** Where grooves come from. A change is heard from the next downbeat. */
+  setGrooveSource(source: GrooveSource): void {
+    this.groove.source = source
+  }
+
+  setPlayIntro(on: boolean): void {
+    this.groove.playIntro = on
+  }
+
   /* ---------- operator actions ---------- */
 
   dispatch = (action: LiveAction): void => {
@@ -141,6 +152,7 @@ export class PerformanceController {
     const token = ++this.startToken
     this.firstBeat = true
     this.prevBeatState = null
+    this.groove.reset()
     this.stats.startedAt = Date.now()
     void this.output.ensureRunning().then(() => {
       // Stopped again while the device was starting.
@@ -178,17 +190,26 @@ export class PerformanceController {
       return null
     }
 
+    // Worked out even for a late beat, so the drummer keeps its place in the bar.
+    const hits = this.groove.hitsForBeat(this.prevBeatState, state, { metronome: this.metronome })
+    const now = this.groove.current
+    const shown: LiveState = now
+      ? { ...state, grooveName: now.groove.name, part: now.part }
+      : state.transport === 'count-in'
+        ? { ...state, part: null }
+        : state
+    this.state = shown
     if (late) {
       this.stats.lateBeats++
     } else {
       this.stats.beats++
       const length = beatMs(state) / 1000
-      for (const hit of hitsForBeat(this.prevBeatState, state, { metronome: this.metronome })) {
-        this.output.trigger(hit.sound, time + hit.at * length, { velocity: hit.velocity, bus: hit.bus })
+      for (const hit of hits) {
+        this.output.trigger(hit.sound, time + hit.at * length + (hit.shift ?? 0), { velocity: hit.velocity, bus: hit.bus })
       }
     }
-    this.prevBeatState = state
-    this.showAt(time, state)
+    this.prevBeatState = shown
+    this.showAt(time, shown)
     return beatMs(state) / 1000
   }
 

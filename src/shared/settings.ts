@@ -40,6 +40,18 @@ export function sanitizeSettings(input: unknown, base: AppSettings = DEFAULT_SET
   if (isUnit(src.clickVolume)) out.clickVolume = src.clickVolume
   if (typeof src.metronome === 'boolean') out.metronome = src.metronome
   if (typeof src.activeKitId === 'string' && src.activeKitId.length <= 100) out.activeKitId = src.activeKitId
+  if (typeof src.playIntro === 'boolean') out.playIntro = src.playIntro
+  if (src.grooveSlots && typeof src.grooveSlots === 'object') {
+    const slots = src.grooveSlots as Record<string, unknown>
+    const next = { ...out.grooveSlots }
+    for (const sig of TIME_SIGNATURES) {
+      const slot = slots[sig] as Record<string, unknown> | undefined
+      if (!slot || typeof slot !== 'object') continue
+      const id = (v: unknown, keep: string): string => (typeof v === 'string' && v.length <= 100 ? v : keep)
+      next[sig] = { worship: id(slot.worship, next[sig].worship), praise: id(slot.praise, next[sig].praise) }
+    }
+    out.grooveSlots = next
+  }
   return out
 }
 

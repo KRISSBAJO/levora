@@ -21,6 +21,9 @@ const bridge: LevoraBridge = {
   deleteKit: (id) => ipcRenderer.invoke(IPC.deleteKit, id),
   exportKit: (id) => ipcRenderer.invoke(IPC.exportKit, id),
   importKit: () => ipcRenderer.invoke(IPC.importKit),
+  listGrooves: () => ipcRenderer.invoke(IPC.listGrooves),
+  saveGroove: (groove) => ipcRenderer.invoke(IPC.saveGroove, groove),
+  deleteGroove: (id) => ipcRenderer.invoke(IPC.deleteGroove, id),
   onSystemThemeChange: (listener) => {
     const handler = (_e: Electron.IpcRendererEvent, isDark: boolean): void => listener(isDark)
     ipcRenderer.on(IPC.systemTheme, handler)

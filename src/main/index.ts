@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { Kit } from '@shared/kit'
 import { SampleStore } from './kits/sampleStore'
 import { KitRepository } from './kits/kitRepository'
+import { GrooveRepository } from './grooves/grooveRepository'
 import { buildKitPackage, MAX_PACKAGE_BYTES, parseKitPackage } from './kits/kitPackage'
 import { IPC, type AppInfo, type AppSettings, type ErrorReport } from '@shared/types'
 import { sanitizeSettings } from '@shared/settings'
@@ -16,6 +17,7 @@ let settingsRepo: SettingsRepository | null = null
 let errorRepo: ErrorLogRepository | null = null
 let samples: SampleStore | null = null
 let kits: KitRepository | null = null
+let grooves: GrooveRepository | null = null
 let recoveredFromBackup = false
 
 const databasePath = (): string => join(app.getPath('userData'), 'levora.db')
@@ -125,6 +127,9 @@ function registerIpc(): void {
     if (users.length) throw new Error(`Still used by: ${users.join(', ')}`)
     samples!.delete(id)
   })
+  ipcMain.handle(IPC.listGrooves, () => grooves!.list())
+  ipcMain.handle(IPC.saveGroove, (_e, groove: unknown) => grooves!.save(groove))
+  ipcMain.handle(IPC.deleteGroove, (_e, id: string) => grooves!.delete(id))
   ipcMain.handle(IPC.listKits, () => kits!.list())
   ipcMain.handle(IPC.saveKit, (_e, kit: unknown) => kits!.save(kit))
   ipcMain.handle(IPC.deleteKit, (_e, id: string) => kits!.delete(id))
@@ -189,6 +194,7 @@ if (!app.requestSingleInstanceLock()) {
     errorRepo = new ErrorLogRepository(database)
     samples = new SampleStore(database, join(app.getPath('userData'), 'samples'))
     kits = new KitRepository(database)
+    grooves = new GrooveRepository(database)
     if (recoveredFromBackup) {
       logError({ source: 'main', message: 'Database restored from backup after a failed load' })
     }

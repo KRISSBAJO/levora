@@ -8,7 +8,8 @@
  * - Stop and Panic act immediately and are never blocked by the performance lock.
  * - Panic also clears everything queued: nothing can play after it.
  */
-import { MAX_TEMPO, MIN_TEMPO, type TimeSignature } from '@shared/types'
+import { MAX_TEMPO, MIN_TEMPO, TIME_SIGNATURES, type TimeSignature } from '@shared/types'
+import type { PartId } from '@shared/groove'
 
 export type Feel = 'worship' | 'praise'
 export type Transport = 'stopped' | 'count-in' | 'playing'
@@ -47,6 +48,9 @@ export interface LiveState {
   locked: boolean
   /** Tap tempo timestamps, ms. */
   taps: number[]
+  /** Groove and part playing in this bar (set by the performance, for display). */
+  grooveName: string
+  part: PartId | null
 }
 
 export const MIN_INTENSITY = 1
@@ -93,7 +97,9 @@ export function initialLiveState(opts: { bpm: number; timeSignature: TimeSignatu
     activeEvent: null,
     repeat: false,
     locked: false,
-    taps: []
+    taps: [],
+    grooveName: '',
+    part: null
   }
 }
 
@@ -113,6 +119,7 @@ export type LiveAction =
   | { type: 'set-bpm'; bpm: number }
   | { type: 'jump-section'; index: number }
   | { type: 'lock'; locked: boolean }
+  | { type: 'set-time-signature'; timeSignature: TimeSignature }
 
 /** Actions the performance lock never blocks. */
 const ALWAYS_ALLOWED = new Set<LiveAction['type']>(['stop', 'panic', 'tick', 'lock'])
@@ -185,6 +192,12 @@ export function liveReducer(state: LiveState, action: LiveAction): LiveState {
     case 'lock':
       return { ...state, locked: action.locked }
 
+    case 'set-time-signature':
+      // Changing meter mid-song would throw the band; only while stopped.
+      if (state.transport !== 'stopped' || !TIME_SIGNATURES.includes(action.timeSignature)) return state
+      if (state.timeSignature === action.timeSignature) return state
+      return { ...state, timeSignature: action.timeSignature }
+
     case 'tap': {
       const recent = state.taps.filter((t) => action.at - t < 2000).slice(-3)
       const taps = [...recent, action.at]
@@ -209,7 +222,7 @@ function tick(state: LiveState): LiveState {
 
   // Downbeat of a new bar: the moment queued changes take effect.
   if (state.activeEvent === 'ending') {
-    return { ...atTop(state), transport: 'stopped', activeEvent: null, queuedEvent: null, nextFeel: null }
+    return { ...atTop(state), transport: 'stopped', activeEvent: null, queuedEvent: null, nextFeel: null, part: null }
   }
 
   let { sectionIndex, barInSection } = state

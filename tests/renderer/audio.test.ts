@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { BeatScheduler } from '../../src/renderer/src/audio/scheduler'
 import { SampleBank, type BufferLike } from '../../src/renderer/src/audio/sampleBank'
-import { hitsForBeat } from '../../src/renderer/src/audio/groove'
+import { GroovePlayer, builtInSource, partHits, type Hit } from '../../src/renderer/src/audio/grooveEngine'
+import { builtInGrooves } from '../../src/shared/builtinGrooves'
+import { PART_IDS, sanitizeGroove, stepsPerBar } from '../../src/shared/groove'
+import { TIME_SIGNATURES } from '../../src/shared/types'
 import { PerformanceController, type PerformanceOutput } from '../../src/renderer/src/audio/performance'
 import { DRUM_SOUNDS, renderSound } from '../../src/renderer/src/audio/synthKit'
 import { initialLiveState, liveReducer, type LiveState } from '../../src/renderer/src/live/stageLogic'
@@ -200,54 +203,124 @@ describe('synth kit', () => {
   })
 })
 
-/* ---------- groove ---------- */
+/* ---------- groove engine ---------- */
 
-describe('placeholder groove', () => {
+describe('groove engine', () => {
   const playing = (patch: Partial<LiveState> = {}): LiveState => ({
     ...initialLiveState({ bpm: 72, timeSignature: '4/4' }),
     transport: 'playing',
     ...patch
   })
+  /** A drummer with no randomness and no intro, unless asked. */
+  const player = (intro = false) => {
+    const p = new GroovePlayer(builtInSource, () => 0.5)
+    p.playIntro = intro
+    return p
+  }
+  const sounds = (hits: Hit[]) => hits.map((h) => h.sound)
+
+  it('has a worship and a praise groove for every time signature, all complete', () => {
+    const all = builtInGrooves()
+    for (const sig of TIME_SIGNATURES) {
+      for (const feel of ['worship', 'praise'] as const) {
+        const g = all.find((x) => x.timeSignature === sig && x.feel === feel)
+        expect(g, `${sig} ${feel}`).toBeDefined()
+        for (const part of PART_IDS) {
+          const pattern = g!.parts[part]!
+          expect(pattern, `${g!.name} ${part}`).toBeDefined()
+          for (const t of pattern.tracks) expect(t.steps).toHaveLength(pattern.bars * stepsPerBar(g!))
+          // Survives validation unchanged.
+          expect({ ...sanitizeGroove(g), updatedAt: undefined }).toEqual({ ...g, updatedAt: undefined })
+        }
+      }
+    }
+  })
 
   it('clicks during the count-in with an accent on one', () => {
     const s = { ...initialLiveState({ bpm: 72, timeSignature: '4/4' }), transport: 'count-in' as const, countInLeft: 4 }
-    expect(hitsForBeat(null, s, { metronome: false })).toEqual([{ sound: 'clickAccent', at: 0, velocity: 1, bus: 'click' }])
+    expect(player().hitsForBeat(null, s, { metronome: false })).toEqual([{ sound: 'clickAccent', at: 0, velocity: 1, bus: 'click' }])
   })
 
-  it('plays kick on one and a backbeat on two and four', () => {
-    const sounds = (beat: number) => hitsForBeat(null, playing({ beat, intensity: 3 }), { metronome: false }).map((h) => h.sound)
-    expect(sounds(1)).toContain('kick')
-    expect(sounds(2)).toContain('snare')
-    expect(sounds(4)).toContain('snare')
-    expect(sounds(3)).not.toContain('snare')
+  it('plays kick on one and the backbeat on two and four', () => {
+    const p = player()
+    const beat = (b: number) => sounds(p.hitsForBeat(null, playing({ beat: b, intensity: 3 }), { metronome: false }))
+    expect(beat(1)).toContain('kick')
+    expect(beat(2)).toContain('snare')
+    expect(beat(3)).not.toContain('snare')
+    expect(beat(4)).toContain('snare')
   })
 
-  it('uses a cross-stick at low worship intensity', () => {
-    const hits = hitsForBeat(null, playing({ beat: 2, intensity: 1 }), { metronome: false })
-    expect(hits.map((h) => h.sound)).toContain('rim')
+  it('shapes the groove by intensity: cross-stick when soft, Main B with ride when strong', () => {
+    const soft2 = sounds(player().hitsForBeat(null, playing({ beat: 2, intensity: 1 }), { metronome: false }))
+    expect(soft2).toContain('rim')
+    expect(soft2).not.toContain('snare')
+    const p = player()
+    const hits = p.hitsForBeat(null, playing({ beat: 1, intensity: 5 }), { metronome: false })
+    expect(p.current?.part).toBe('mainB')
+    expect(sounds(hits)).toContain('ride')
+    const soft = player().hitsForBeat(null, playing({ beat: 1, intensity: 1 }), { metronome: false })
+    const loud = player().hitsForBeat(null, playing({ beat: 1, intensity: 3 }), { metronome: false })
+    expect(loud.find((h) => h.sound === 'kick')!.velocity).toBeGreaterThan(soft.find((h) => h.sound === 'kick')!.velocity)
   })
 
-  it('is silent during a break and crashes back in on the next bar', () => {
-    expect(hitsForBeat(null, playing({ beat: 2, activeEvent: 'break' }), { metronome: false })).toEqual([])
+  it('plays the intro first, then crashes into the groove', () => {
+    const p = player(true)
+    p.hitsForBeat(null, playing({ bar: 1, beat: 1 }), { metronome: false })
+    expect(p.current?.part).toBe('intro')
+    const last = playing({ bar: 1, beat: 4 })
+    const pickup = p.hitsForBeat(null, last, { metronome: false })
+    expect(sounds(pickup).filter((s) => s === 'snare').length).toBe(4)
+    const next = p.hitsForBeat(last, playing({ bar: 2, beat: 1 }), { metronome: false })
+    expect(p.current?.part).toBe('mainA')
+    expect(sounds(next)).toContain('crash')
+    // The crash replaces the hi-hat on one.
+    expect(next.some((h) => h.sound === 'hatClosed' && h.at === 0)).toBe(false)
+  })
+
+  it('stops for a break and crashes back in on the next bar', () => {
+    const p = player()
+    p.hitsForBeat(null, playing({ beat: 1, activeEvent: 'break' }), { metronome: false })
+    expect(p.hitsForBeat(null, playing({ beat: 2, activeEvent: 'break' }), { metronome: false })).toEqual([])
     const prev = playing({ beat: 4, activeEvent: 'break' })
-    expect(hitsForBeat(prev, playing({ beat: 1 }), { metronome: false }).map((h) => h.sound)).toContain('crash')
+    expect(sounds(p.hitsForBeat(prev, playing({ bar: 2, beat: 1 }), { metronome: false }))).toContain('crash')
   })
 
-  it('plays toms in the second half of a fill bar', () => {
-    const hits = hitsForBeat(null, playing({ beat: 4, activeEvent: 'fill' }), { metronome: false })
-    expect(hits.some((h) => h.sound.startsWith('tom'))).toBe(true)
-    expect(hits.length).toBe(4)
+  it('plays the groove then toms in a fill bar', () => {
+    const p = player()
+    const b1 = p.hitsForBeat(null, playing({ beat: 1, activeEvent: 'fill', intensity: 3 }), { metronome: false })
+    expect(sounds(b1)).toContain('kick')
+    const b4 = p.hitsForBeat(null, playing({ beat: 4, activeEvent: 'fill', intensity: 3 }), { metronome: false })
+    expect(b4.filter((h) => h.sound.startsWith('tom')).length).toBe(4)
+  })
+
+  it('switches grooves only on the downbeat', () => {
+    const custom = { ...builtInSource('4/4', 'worship'), id: 'mine', name: 'Mine' }
+    const p = player()
+    p.hitsForBeat(null, playing({ beat: 1 }), { metronome: false })
+    p.source = () => custom
+    p.hitsForBeat(null, playing({ beat: 3 }), { metronome: false })
+    expect(p.current?.groove.name).toBe('Soft Worship 4/4')
+    p.hitsForBeat(null, playing({ bar: 2, beat: 1 }), { metronome: false })
+    expect(p.current?.groove.name).toBe('Mine')
+  })
+
+  it('swings off-beat steps and keeps humanization within its range', () => {
+    const g = { ...builtInSource('4/4', 'praise'), swing: 0.3, humanizeMs: 10, humanizeVelocity: 0 }
+    const hits = partHits(g, 'mainA', 0, 0, 3, Math.random)
+    expect(hits.find((h) => h.sound === 'hatClosed' && h.at > 0.25 && h.at < 0.5)?.at).toBeCloseTo((1 + 0.3) / 4)
+    for (const h of hits) expect(Math.abs(h.shift ?? 0)).toBeLessThanOrEqual(0.01)
   })
 
   it('backbeats on the fourth eighth in 6/8', () => {
-    const s = (beat: number) =>
-      hitsForBeat(null, { ...playing({ beat, intensity: 3 }), timeSignature: '6/8' }, { metronome: false }).map((h) => h.sound)
-    expect(s(1)).toContain('kick')
-    expect(s(4)).toContain('snare')
+    const p = player()
+    const at = (beat: number) =>
+      sounds(p.hitsForBeat(null, { ...playing({ beat, intensity: 3 }), timeSignature: '6/8' }, { metronome: false }))
+    expect(at(1)).toContain('kick')
+    expect(at(4)).toContain('snare')
   })
 
   it('adds the metronome click when asked', () => {
-    const hits = hitsForBeat(null, playing({ beat: 1 }), { metronome: true })
+    const hits = player().hitsForBeat(null, playing({ beat: 1 }), { metronome: true })
     expect(hits.filter((h) => h.bus === 'click')).toHaveLength(1)
   })
 })
@@ -259,6 +332,8 @@ describe('PerformanceController', () => {
     const out = new FakeOutput()
     const ticks = manualTicks()
     const pc = new PerformanceController(out, { bpm, timeSignature: '4/4' }, ticks)
+    pc.groove.rand = () => 0.5 // no humanization: exact times
+    pc.setPlayIntro(false)
     const advance = async (seconds: number) => {
       const end = out.clock + seconds
       while (out.clock < end) {

@@ -6,7 +6,7 @@ Desktop app (Electron + React + TypeScript + Tailwind CSS) for Windows and macOS
 
 ## Status
 
-**Phases 1–3 of 12 complete** (Foundation, Audio Engine, Virtual Acoustic Drum Kit), plus the Live Stage screen from Phase 5.
+**Phases 1–4 of 12 complete** (Foundation, Audio Engine, Virtual Acoustic Drum Kit, Groove and Rhythm Engine), plus the Live Stage screen from Phase 5.
 
 | Area | What's in place |
 |---|---|
@@ -18,14 +18,18 @@ Desktop app (Electron + React + TypeScript + Tailwind CSS) for Windows and macOS
 | Settings | Theme, navigation labels, default tempo and time signature, quit confirmation, data folder, reset |
 | Error handling | Per-screen error boundaries, global error capture, local error log, renderer crash auto-reload, single-instance lock |
 | Audio engine | Web Audio on the sound card's clock; lookahead scheduler woken by a Web Worker; anchor-based beat grid (no drift); limiter on the master; separate click bus |
-| Live Stage | Play, Stop, Count In (1–2 bars), Worship/Praise, Fill, Repeat, Build, Bring Down, Break, Ending, Tap tempo, Lock, Stage mode, Panic. Changes land on the next downbeat; Stop and Panic are never blocked |
+| Live Stage | Play, Stop, Count In (1–2 bars), Worship/Praise, Fill, Repeat, Build, Bring Down, Break, Ending, Tap tempo, Lock, Stage mode, Panic, time signature, start with intro. Shows the playing groove and part. Changes land on the next downbeat; Stop and Panic are never blocked |
 | Audio settings | Output device, latency mode, master and click volume, metronome, test sound |
 | Recovery | Resumes after the OS takes the device, rebuilds a frozen or lost audio context and keeps the musical position, falls back to the default output if the chosen device is unplugged |
 | Drum Studio | Interactive kit with 16 pieces (kick, snare, cross-stick, three hi-hat sounds, three toms, two crashes, ride, splash, cowbell, tambourine, shaker): click, tap or keyboard to play. Per piece: tune ±12 semitones, volume, pan, decay, velocity layers with round-robin samples. Hi-hat choke. Drag WAV files onto a drum |
 | Kits | Built-in kit (read-only; first edit makes a copy), New, Duplicate, Rename, Delete, Import/Export as a single `.levorakit` file with its samples, checked by SHA-256 |
 | My Library | Every kit and sample on this computer, with length, format, size, which kits use it; unused samples can be removed |
-| Sounds | The built-in kit is synthesized. Levora ships no recorded samples yet: real drums come from WAV files you are licensed to use. Grooves are placeholders until Phase 4 |
-| Tests | Vitest, 84 tests: WAV parsing, kit model, sample store, kit storage, `.levorakit` round-trip and tamper detection, Drum Studio UI, storage and recovery, settings, stage rules, scheduler (including a simulated 4-hour service with timer jitter), sample memory, grooves, performance controller, UI |
+| Groove engine | Grooves made of parts: Intro, Main A, Main B, Fill, Break, Ending. Changes land on the next downbeat (bar sync); a new part starts from its first bar; crash after a fill, break or intro. Intensity 1–5 picks Main B at 4–5, mutes rows outside their range and scales velocity. Swing, humanized timing and velocity |
+| Time signatures | 4/4, 3/4, 6/8, 12/8 and 2/4, with a built-in Worship and Praise groove for each (written for Levora) |
+| Pattern Editor | Step sequencer with per-note velocity (click, drag, right-click), rows per instrument with an intensity range, 1–4 bar parts, copy between parts, grid resolution, loop preview with playhead, MIDI import (General MIDI drums, format 0 and 1) |
+| Groove Library | Every groove by time signature: preview, choose for Worship or Praise on the stage, edit. Built-in grooves are read-only; the first edit makes a copy |
+| Sounds | The built-in kit is synthesized. Levora ships no recorded samples yet: real drums come from WAV files you are licensed to use |
+| Tests | Vitest, 109 tests: groove model, MIDI import, groove storage, groove engine (intro, fills, breaks, intensity, bar-synced switching, swing), Pattern Editor and Groove Library UI, WAV parsing, kit model, sample store, kit storage, `.levorakit` round-trip and tamper detection, Drum Studio UI, storage and recovery, settings, stage rules, scheduler (including a simulated 4-hour service with timer jitter), sample memory, grooves, performance controller, UI |
 
 ## Commands
 
