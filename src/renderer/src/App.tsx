@@ -1,3 +1,4 @@
+import { AiPage } from './ai/AiPage'
 import { MixerPage } from './mixer/MixerPage'
 import { SetlistsPage } from './setlist/SetlistsPage'
 import { bridge } from './bridge'
@@ -77,6 +78,8 @@ export function App() {
             <Home onNavigate={navigate} />
           ) : route === 'live-stage' ? (
             settings && <LiveStage settings={settings} stageMode={stageMode} onStageModeChange={setStageMode} />
+          ) : route === 'ai-assistant' ? (
+            <AiPage />
           ) : route === 'mixer' ? (
             <MixerPage />
           ) : route === 'setlists' ? (

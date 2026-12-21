@@ -9,8 +9,12 @@ Desktop app (Electron + React + TypeScript + Tailwind CSS) for Windows and macOS
 **Phases 1–8 of 12 complete** (Foundation, Audio Engine, Virtual Acoustic Drum Kit, Groove and Rhythm Engine, Live Performance Stage, African and International Groove Library, Worship Setlist and Arrangement, Professional Mixer and Hardware Integration). Release 2 (Phases 6–8) is code-complete; it still needs checking on a real church system (see below). Phase 5 was the first MVP milestone, a virtual drummer ready for controlled church rehearsals. Phase 7 adds full service preparation.
 
 **Phase 9 (Cloud Platform and Mobile Remote) is in progress.** The local Wi-Fi phone remote is built. The cloud half (accounts, church
-workspaces, invitations, roles, backup, sync, groove downloads, kit sharing, subscriptions) is not started: it needs hosting, database,
-storage and email providers chosen and accounts created.
+workspaces, invitations, roles, backup, sync, groove downloads, kit sharing, subscriptions) is being built separately.
+
+**Phase 10 (AI-Powered Virtual Drummer) is built and needs testing with a real band.** All four levels run offline on this computer,
+with no trained model and nothing sent anywhere, except spoken cues (see below). Everything is off until the operator turns it on.
+As the roadmap says, this is the highest-risk phase: it has been tested with generated audio and simulated performances, not yet in a
+church.
 
 | Area | What's in place |
 |---|---|
@@ -47,8 +51,12 @@ storage and email providers chosen and accounts created.
 | Outputs | Stereo; Split (house in mono on output 1, click and some drums on output 2 for in-ears, with any stereo output); or a USB audio interface with the house and the musicians on separate output pairs. House in mono, click kept out of the house, drums level in the musicians' mix. Test buttons for each output. One device and one clock, so the click cannot drift from the drums. Panic silences every output at once |
 | Controllers | Web MIDI, no driver: drum pads, keyboards and MIDI foot switches, hot-plugged. Learn any note, controller (pedals fire once per press) or program change, or a computer key (USB page-turner pedals), for 16 stage actions including Panic, Stop, Fill, next and previous song and tap tempo. Pads play the kit through the mixer with an editable note map (General MIDI by default), MIDI channel and velocity curve |
 | Phone remote | Any phone or tablet on the same Wi-Fi opens a page Levora serves (no app store, no internet) and controls the stage: Play, Count in, Worship/Praise, Fill, Repeat, Break, Ending, Build, Bring down, previous and next song, Tap, Click, Stop and Panic. Shows the song, section, bar and beat, tempo, feel, intensity and what comes next, live. Paired with a 6-digit code shown on the computer (open 5 minutes, closes after 5 wrong codes); each phone can be set to Control or Watch only, and forgotten at once. Commands go through the same path as pedals, so the stage lock applies and Stop and Panic always work. If the Wi-Fi drops, the drummer keeps playing and the phone reconnects |
+| AI: musical assistance | Groove recommendations for the stage's meter, feel and tempo, with reasons. Fill suggestions from the arrangement (a fill into the chorus, a long fill into the bridge, a break before a much softer section). Pattern variations (ghost notes, kick, hi-hat colour) and new fills built from any groove, keeping the kick on one and the backbeat; listen, try another, save as a new groove. Musical humanization: kick on the grid, backbeat laid back in worship and on top in praise, hi-hat hand accents, slow timing drift. Song tempo from a recording, with half and double alternatives |
+| AI: live listening | A microphone or a keyboard's line input (any input device and channel), analysed only, never played. Note onsets, tempo tracking (follows the stage tempo's octave), musical energy 1–5 learned from this band's soft and loud playing, and section changes: louder, softer, the band stopping and starting again |
+| AI: worship-leader cues | “One more time” (hold the section for one more pass), “Take it higher”, “Bring it down”, “Everybody clap” (praise), “Let's worship”, “Hold it” (break), “Let's finish” (ending), plus common variants, found anywhere in a sentence and tolerant of small mishearings. Stop and Panic are never voice cues. A box to try any phrase by typing |
+| AI: adaptive performance | Off, Suggest (the operator taps “Do it”) or Auto (acts when its confidence is above a threshold the operator sets, suggests the rest). Follows the band's tempo by at most 2 BPM a bar and never past a set drift from the song's tempo. Builds or brings down with the band, suggests the other feel at the extremes, offers a fill where the arrangement has none. A strip on the Live Stage shows what it hears, its suggestions and what it did, with an AI off button. Anything the operator presses wins (the AI keeps out of that kind of change for 10 s); it never stops the music, never presses Panic, never unlocks the stage, and after Stop or Panic it stays quiet until the operator plays again |
 | Sounds | The built-in kit is synthesized. Levora ships no recorded samples yet: real drums come from WAV files you are licensed to use |
-| Tests | Vitest, 193 tests: phone remote over real HTTP (pairing, wrong-code lockout, expiry, roles, live events, revoke, rate limit, busy port), paired-phone storage, output routing plans, fader taper, mixer and hardware validation, MIDI parsing and pedal edges, pad and key mappings, Mixer, Outputs and Controllers UI with a simulated MIDI device, setlist model and `.levoraset` round-trip, arrangement on stage (saved transitions, held sections, auto ending, song start on stop), service slots, library storage, Setlists UI, groove library (every part, every style, intensity levels, long fill), library search and filters, upcoming groove, readiness, press-to-act Panic, full screen and keep-awake, groove model, MIDI import, groove storage, groove engine (intro, fills, breaks, intensity, bar-synced switching, swing), Pattern Editor and Groove Library UI, WAV parsing, kit model, sample store, kit storage, `.levorakit` round-trip and tamper detection, Drum Studio UI, storage and recovery, settings, stage rules, scheduler (including a simulated 4-hour service with timer jitter), sample memory, grooves, performance controller, UI |
+| Tests | Vitest, 221 tests: AI (groove recommendations, fill and variation rules, tempo from generated recordings, live listening on a simulated band, every roadmap cue, Auto and Suggest, manual override, sleep after Stop and Panic, tempo drift limit, “one more time”, musical humanization, AI changes through the stage lock, AI Assistant screens), phone remote over real HTTP (pairing, wrong-code lockout, expiry, roles, live events, revoke, rate limit, busy port), paired-phone storage, output routing plans, fader taper, mixer and hardware validation, MIDI parsing and pedal edges, pad and key mappings, Mixer, Outputs and Controllers UI with a simulated MIDI device, setlist model and `.levoraset` round-trip, arrangement on stage (saved transitions, held sections, auto ending, song start on stop), service slots, library storage, Setlists UI, groove library (every part, every style, intensity levels, long fill), library search and filters, upcoming groove, readiness, press-to-act Panic, full screen and keep-awake, groove model, MIDI import, groove storage, groove engine (intro, fills, breaks, intensity, bar-synced switching, swing), Pattern Editor and Groove Library UI, WAV parsing, kit model, sample store, kit storage, `.levorakit` round-trip and tamper detection, Drum Studio UI, storage and recovery, settings, stage rules, scheduler (including a simulated 4-hour service with timer jitter), sample memory, grooves, performance controller, UI |
 
 ## Commands
 
@@ -119,6 +127,17 @@ church desk, an audio interface with more than two outputs, or physical pads and
    ("client isolation"); use the staff network, or a small router of your own on stage.
 
 The phone remote was checked in a browser at phone size against the real server, not yet on real phones on a church network.
+
+## Before trusting the AI drummer
+
+The AI was tested with generated audio and simulated performances. At a rehearsal, before using it in a service:
+
+1. Listening: choose the input (a room microphone, or the keyboard's channel on the interface). Play a song and check on
+   AI Assistant › Listening that the tempo it hears matches, and that energy moves from 1 to 5 between soft and loud passages.
+2. Start with **Suggest**. Watch its suggestions on the stage for a few songs and accept only the good ones.
+3. Only then try **Auto**, with the confidence at 85 % or more and the tempo drift small (± 5 %). Keep a hand near AI off.
+4. Spoken cues need a speech recognizer. Levora has no offline one yet: in the desktop app spoken cues do not work, and in a
+   browser the recognizer sends speech to an online service. The cue responses can be tried by typing.
 
 Some interfaces appear in Windows as several stereo devices instead of one multichannel device. Levora plays the house and the
 musicians from one device so the click can never drift; on those interfaces use Split, or the driver's multichannel mode.

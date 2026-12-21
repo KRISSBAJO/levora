@@ -1,3 +1,4 @@
+import { sanitizeAi } from './ai/settings'
 import {
   DEFAULT_SETTINGS,
   LATENCY_MODES,
@@ -64,6 +65,7 @@ export function sanitizeSettings(input: unknown, base: AppSettings = DEFAULT_SET
   if ('mixerPresets' in src) out.mixerPresets = sanitizePresets(src.mixerPresets)
   if ('hardware' in src) out.hardware = sanitizeHardware(src.hardware, out.hardware)
   if ('remote' in src) out.remote = sanitizeRemote(src.remote, out.remote)
+  if ('ai' in src) out.ai = sanitizeAi(src.ai, out.ai)
   return out
 }
 

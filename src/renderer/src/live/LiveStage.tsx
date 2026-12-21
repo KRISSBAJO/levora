@@ -9,6 +9,7 @@ import { readiness, type Readiness } from './readiness'
 import { useLibrary } from '../setlist/LibraryContext'
 import { useHardware } from '../hardware/HardwareContext'
 import { useRemote } from '../remote/RemoteContext'
+import { AiStrip } from '../ai/AiStrip'
 import { useEngineStatus, useLiveState, usePerformance } from '../audio/PerformanceContext'
 import type { EngineStatus } from '../audio/engine'
 import type { PerformanceController } from '../audio/performance'
@@ -111,6 +112,8 @@ function LiveStageView({
       </header>
 
       <SectionStrip state={state} dispatch={dispatch} />
+
+      <AiStrip />
 
       {/* Controls */}
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(190px,0.8fr)_minmax(0,2.4fr)_minmax(210px,0.9fr)] gap-4 short:gap-3">

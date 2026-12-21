@@ -127,10 +127,31 @@ export class PerformanceController {
 
   /* ---------- operator actions ---------- */
 
+  private actionListeners = new Set<(action: LiveAction, by: 'operator' | 'ai') => void>()
+  private by: 'operator' | 'ai' = 'operator'
+
+  /** Every action that changed the stage, and who made it. */
+  onAction(listener: (action: LiveAction, by: 'operator' | 'ai') => void): () => void {
+    this.actionListeners.add(listener)
+    return () => this.actionListeners.delete(listener)
+  }
+
+  /** The AI drummer's own changes go through here, so they are never mistaken for the operator's. */
+  dispatchAsAi(action: LiveAction): void {
+    this.by = 'ai'
+    try {
+      this.dispatch(action)
+    } finally {
+      this.by = 'operator'
+    }
+  }
+
   dispatch = (action: LiveAction): void => {
     const before = this.state
     this.state = liveReducer(this.state, action)
     if (this.state === before) return
+    const by = this.by
+    for (const l of this.actionListeners) l(action, by)
 
     switch (action.type) {
       case 'play':

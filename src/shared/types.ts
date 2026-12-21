@@ -1,3 +1,4 @@
+import { DEFAULT_AI, type AiSettings } from './ai/settings'
 import { DEFAULT_REMOTE, type RemoteRole, type RemoteSettings, type RemoteState, type RemoteStatus } from './remote'
 import type { HardwareAction } from './hardware'
 import { DEFAULT_ROUTING, defaultMixer, type MixerPreset, type MixerSettings, type RoutingSettings } from './mixer'
@@ -48,6 +49,8 @@ export interface AppSettings {
   hardware: HardwareSettings
   /** Phones on the local network as remote controls. */
   remote: RemoteSettings
+  /** The AI drummer (Phase 10). */
+  ai: AiSettings
 }
 
 export type GrooveSlots = Record<TimeSignature, { worship: string; praise: string }>
@@ -87,7 +90,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   routing: DEFAULT_ROUTING,
   mixerPresets: [],
   hardware: DEFAULT_HARDWARE,
-  remote: DEFAULT_REMOTE
+  remote: DEFAULT_REMOTE,
+  ai: DEFAULT_AI
 }
 
 export interface AppInfo {

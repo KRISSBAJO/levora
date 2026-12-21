@@ -15,6 +15,7 @@ import { builtInGrooveId, builtInGrooves } from '@shared/builtinGrooves'
 import type { TimeSignature } from '@shared/types'
 import { liveReducer, type Feel, type LiveState } from '../live/stageLogic'
 import type { DrumSound } from './synthKit'
+import type { SmartHumanizer } from './humanize'
 
 export interface Hit {
   sound: DrumSound
@@ -46,7 +47,9 @@ export function partHits(
   patternBar: number,
   beatIndex: number,
   intensity: number,
-  rand: Rand = Math.random
+  rand: Rand = Math.random,
+  /** Leave timing and velocity exact (a musical humanizer is applied afterwards). */
+  exact = false
 ): Hit[] {
   const pattern = g.parts[part]
   if (!pattern) return []
@@ -62,9 +65,9 @@ export function partHits(
       const v = track.steps[bar * per + beatIndex * spb + s]
       if (!v) continue
       const at = (s + (swingable && s % 2 === 1 ? g.swing : 0)) / spb
-      const jitter = g.humanizeVelocity ? (rand() * 2 - 1) * g.humanizeVelocity : 0
+      const jitter = g.humanizeVelocity && !exact ? (rand() * 2 - 1) * g.humanizeVelocity : 0
       const hit: Hit = { sound: track.instrument, at, velocity: clamp01(v * gain + jitter), bus: 'drums' }
-      if (g.humanizeMs) hit.shift = ((rand() * 2 - 1) * g.humanizeMs) / 1000
+      if (g.humanizeMs && !exact) hit.shift = ((rand() * 2 - 1) * g.humanizeMs) / 1000
       out.push(hit)
     }
   }
@@ -110,6 +113,8 @@ export function upcoming(state: LiveState, source: GrooveSource, playIntro: bool
 
 /** Follows the performance bar by bar and says what to play on each beat. */
 export class GroovePlayer {
+  /** Set to play with musical humanization instead of the groove's random spread. */
+  humanizer: SmartHumanizer | null = null
   private groove: Groove | null = null
   private part: PartId | null = null
   private startBar = 1
@@ -123,6 +128,7 @@ export class GroovePlayer {
   reset(): void {
     this.groove = null
     this.part = null
+    this.humanizer?.reset()
   }
 
   /** Groove and part of the bar most recently scheduled. */
@@ -162,7 +168,10 @@ export class GroovePlayer {
         part !== 'ending'
     }
 
-    const drums = partHits(this.groove, this.part!, state.bar - this.startBar, state.beat - 1, state.intensity, this.rand)
+    let drums = partHits(this.groove, this.part!, state.bar - this.startBar, state.beat - 1, state.intensity, this.rand, !!this.humanizer)
+    if (this.humanizer && (this.groove.humanizeMs > 0 || this.groove.humanizeVelocity > 0)) {
+      drums = this.humanizer.apply(drums, { feel: state.feel, intensity: state.intensity, beatIndex: state.beat - 1, beatsPerBar: perBar })
+    }
     if (crashIn && !drums.some((h) => h.sound.startsWith('crash') && h.at === 0)) {
       // A crash on "one" takes the place of the hi-hat or ride under it.
       const kept = drums.filter((h) => !(h.at === 0 && (h.sound.startsWith('hat') || h.sound === 'ride')))

@@ -1,3 +1,4 @@
+import { AiProvider } from '../ai/AiContext'
 import { RemoteProvider } from '../remote/RemoteContext'
 import { MixerProvider } from '../mixer/MixerContext'
 import { HardwareProvider } from '../hardware/HardwareContext'
@@ -12,6 +13,7 @@ import { bridge } from '../bridge'
 import { PerformanceController } from './performance'
 import { PatternPreview } from './patternPreview'
 import { builtInSource } from './grooveEngine'
+import { SmartHumanizer } from './humanize'
 import type { Groove } from '@shared/groove'
 import type { GrooveSlots } from '@shared/types'
 
@@ -127,6 +129,7 @@ export function PerformanceProvider({ children }: { children: ReactNode }) {
     // Master, click and mixer levels are applied by MixerProvider.
     value.engine.setLatencyMode(settings.latencyMode)
     value.controller.setMetronome(settings.metronome)
+    value.controller.groove.humanizer = settings.ai.smartHumanize ? (value.controller.groove.humanizer ?? new SmartHumanizer()) : null
   }, [value, settings])
 
   // Load the chosen kit at startup and whenever another kit is chosen.
@@ -171,7 +174,9 @@ export function PerformanceProvider({ children }: { children: ReactNode }) {
         <LibraryProvider controller={value?.controller ?? null} songGroovesRef={songGroovesRef}>
           <MixerProvider engine={value?.engine ?? null}>
             <HardwareProvider>
-              <RemoteProvider>{children}</RemoteProvider>
+              <RemoteProvider>
+                <AiProvider>{children}</AiProvider>
+              </RemoteProvider>
             </HardwareProvider>
           </MixerProvider>
         </LibraryProvider>
