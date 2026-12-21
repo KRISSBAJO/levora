@@ -30,6 +30,7 @@ Phase 12 (accounts, subscriptions, marketplace) come with the cloud work.
 | Backup and recovery | Settings › Backup and recovery. A `.levorabackup` file holds the whole library: kits and their sounds, grooves, songs, services, history and settings. Automatic backups once a day when the library has changed, never while playing, keeping 5–30 (the oldest automatic ones go; backups saved by hand are never removed). Restore from a file or the backups folder: every part is checked against its SHA-256, and the library inside must open, before anything changes. A backup from a newer Levora is refused. The current library is saved to the folder first, so a restore can be undone; Levora then restarts on the restored files. Support report: version, setup and recent errors as text, with no song titles, device names, network or email addresses, and the home folder shown as ~ |
 | Installers and updates | Windows installer (choose the folder, desktop and Start menu shortcuts, the library is kept on uninstall), macOS dmg and zip for Apple silicon and Intel, Linux AppImage and deb, all with the Levora icon. A version tag builds and publishes them on GitHub (`RELEASING.md`). Settings › Updates: checks every six hours when online, downloads only when nothing is playing, installs when Levora closes or on "Restart and update", never during a performance; offline is normal and reported once. Stable and Beta channels, release notes before installing, no downgrades. Code signing is ready to switch on with repository secrets |
 | Help and tutorials | Help (F1, or Help at the foot of the navigation), offline: 12 guides in six groups (getting started, leading worship, preparing services, sound and hardware, the band and AI, looking after Levora), every Live Stage shortcut and spoken cue, troubleshooting and a before-every-service checklist. Search across all of it. Three hands-on tutorials (first rehearsal, preparing a service, adding the band) with "Open" buttons for each step and progress kept on the computer. The same text is generated as [docs/USER_GUIDE.md](docs/USER_GUIDE.md) by `npm run docs`, and a test fails if it falls out of step |
+| Website | A static landing page in [website/](website/) with real screens, a playable Worship/Praise groove demo and an FAQ. Links and contact details live in `website/config.js`; screenshots can be swapped by file name. Published to GitHub Pages by `.github/workflows/website.yml` once Pages is turned on |
 | Themes | Dark, light and follow-system |
 | Layout | Desktop and tablet; navigation collapses to icons under 1100 px |
 | Navigation | All 12 destinations from the roadmap; screens not yet built show their phase and planned features |
@@ -113,6 +114,7 @@ src/
   renderer/    React UI
   shared/      Types and validation shared by all three
 tests/         Vitest suites (main, shared, renderer)
+website/       Landing page (static, no build step)
 ```
 
 ## Engineering rules (from the roadmap)

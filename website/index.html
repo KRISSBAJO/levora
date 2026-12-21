@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Levora · the virtual worship drummer and band</title>
+    <meta
+      name="description"
+      content="Levora is a virtual worship drummer and band that follows your worship leader. Offline, operator-controlled, with African and international grooves."
+    />
+    <meta property="og:title" content="Levora · the virtual worship drummer and band" />
+    <meta property="og:description" content="A drummer that keeps time, follows the worship leader and stops the moment you need silence." />
+    <meta property="og:image" content="assets/band-stage.jpg" />
+    <meta name="theme-color" content="#f6f1e7" />
+    <link rel="icon" href="assets/favicon.png" />
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="config.js"></script>
+    <script src="site.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="nav" id="top">
+      <div class="wrap nav-row">
+        <a class="brand" href="#top" aria-label="Levora home">
+          <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+            <rect width="32" height="32" rx="9" fill="var(--accent)" />
+            <path d="M6 19h4l2.5-6 3.5 11 3-15 2.5 10H26" fill="none" stroke="var(--ink-on-accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>Levora</span>
+        </a>
+        <nav class="nav-links" aria-label="Sections">
+          <a href="#stage">The stage</a>
+          <a href="#grooves">Grooves</a>
+          <a href="#band">The band</a>
+          <a href="#reliable">Sunday-ready</a>
+          <a href="#faq">Questions</a>
+        </nav>
+        <a class="btn btn-small" data-link="downloadWindows" href="#download">Download</a>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- HERO -->
+      <section class="hero">
+        <div class="wrap hero-grid">
+          <div class="hero-copy">
+            <p class="eyebrow"><span class="pill" data-text="stage" data-hide-empty>Early access</span> Virtual worship drummer and band</p>
+            <h1>The drummer who watches the worship leader.</h1>
+            <p class="lead">
+              Levora keeps time, follows the flow of worship and builds with the room, from a gentle altar call to a full Nigerian praise.
+              Your operator leads it from one screen. Your choir and worship leader stay live.
+            </p>
+            <div class="cta-row">
+              <a class="btn" data-link="downloadWindows" href="#download">Download for Windows</a>
+              <a class="btn btn-ghost" href="#hear">Hear a groove</a>
+            </div>
+            <ul class="hero-facts" aria-label="At a glance">
+              <li>Works offline</li>
+              <li>Panic always wins</li>
+              <li>50 grooves, 12 styles</li>
+            </ul>
+          </div>
+          <figure class="hero-shot">
+            <div class="frame">
+              <img src="assets/band-stage.jpg" alt="The Levora Live Stage while playing: song and section, bar and beat, tempo, the band strip, feel, intensity, transitions and the Panic button." width="1024" height="768" />
+            </div>
+            <figcaption>The Live Stage, mid-song. Real screen, not a mock-up.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- PROMISES -->
+      <section class="promises" aria-label="Promises on stage">
+        <div class="wrap promise-grid">
+          <div>
+            <strong>Offline first</strong>
+            <span>Losing the internet never stops a service. Nothing on stage needs it.</span>
+          </div>
+          <div>
+            <strong>Silence in one press</strong>
+            <span>Panic cuts every sound at once, even when locked, even when the AI is driving.</span>
+          </div>
+          <div>
+            <strong>Steady for hours</strong>
+            <span>Timing runs on the audio clock, tested through a simulated four-hour service.</span>
+          </div>
+          <div>
+            <strong>Your library stays yours</strong>
+            <span>Kits, songs and services are saved as you go, backed up daily, and survive a power cut.</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- STAGE -->
+      <section class="section" id="stage">
+        <div class="wrap split">
+          <div>
+            <p class="kicker">The Live Stage</p>
+            <h2>Lead the music, not a computer.</h2>
+            <p>
+              Everything for a service on one screen, in big controls you can hit without looking twice. Change the feel between Worship and
+              Praise, build or bring down the energy one step at a time, and call fills, repeats, breaks and endings. Every change lands on
+              the beat.
+            </p>
+            <ul class="ticks">
+              <li>Count-in, tap tempo and a beat you can see from across the platform</li>
+              <li>Up Next tells you what happens at the next bar, before it happens</li>
+              <li>A keyboard shortcut for everything, and MIDI foot pedals you teach in seconds</li>
+              <li>Lock the stage for the service; Stop and Panic still work</li>
+            </ul>
+          </div>
+          <figure class="shot">
+            <img src="assets/stage-service.jpg" alt="The Live Stage with a service open: seven songs with their tempos and rehearsal mode." loading="lazy" width="1024" height="768" />
+            <figcaption>The whole service, in order, with each song's tempo.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- HEAR -->
+      <section class="section dark" id="hear">
+        <div class="wrap">
+          <p class="kicker">Try it here</p>
+          <h2>Hear the difference between Worship and Praise.</h2>
+          <p class="muted-on-dark">
+            A small taste, played by your browser. Choose a feel, press Play and build it up. In Levora these grooves come with intros,
+            variations, fills, breaks and endings.
+          </p>
+          <div class="demo" id="demo">
+            <div class="demo-controls">
+              <div class="seg" role="radiogroup" aria-label="Feel">
+                <button type="button" role="radio" aria-checked="true" data-feel="worship">Worship · 68</button>
+                <button type="button" role="radio" aria-checked="false" data-feel="praise">Praise · 118</button>
+              </div>
+              <button type="button" class="btn" id="demo-play">Play</button>
+              <div class="demo-intensity">
+                <button type="button" class="btn btn-ghost-dark" id="demo-down" aria-label="Bring down">↓</button>
+                <span id="demo-level" aria-live="polite">Intensity 2</span>
+                <button type="button" class="btn btn-ghost-dark" id="demo-up" aria-label="Build">↑</button>
+              </div>
+              <button type="button" class="btn btn-panic" id="demo-panic">Panic</button>
+            </div>
+            <div class="steps" id="demo-steps" aria-hidden="true"></div>
+            <p class="demo-note">Synthesized in the page. Turn your volume down before you press Play.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- GROOVES -->
+      <section class="section" id="grooves">
+        <div class="wrap split reverse">
+          <figure class="shot">
+            <img src="assets/groove-library.jpg" alt="The Groove Library: fifty grooves filtered by style, time signature and feel." loading="lazy" width="1024" height="768" />
+            <figcaption>Choose what plays for Worship and Praise in each time signature.</figcaption>
+          </figure>
+          <div>
+            <p class="kicker">Groove Library</p>
+            <h2>Grooves that sound like your church.</h2>
+            <p>
+              Fifty grooves written for Levora, each with an intro, two main patterns, short and long fills, a break and an ending, at soft,
+              medium and high intensity. In 4/4, 3/4, 6/8, 12/8 and 2/4.
+            </p>
+            <ul class="chips" aria-label="Styles">
+              <li>Contemporary worship</li>
+              <li>Nigerian praise</li>
+              <li>Yoruba gospel</li>
+              <li>Igbo gospel</li>
+              <li>African gospel</li>
+              <li>Ghanaian gospel</li>
+              <li>South African gospel</li>
+              <li>American gospel</li>
+              <li>Caribbean gospel</li>
+              <li>Hymns</li>
+              <li>Prophetic worship</li>
+              <li>Celebration</li>
+            </ul>
+            <p>Write your own in the step-sequencer Pattern Editor, or bring them in from MIDI.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- BAND -->
+      <section class="section tinted" id="band">
+        <div class="wrap">
+          <p class="kicker">The virtual band</p>
+          <h2>Add musicians when you need them.</h2>
+          <p class="narrow">
+            Every musician shares the drummer's clock and the song's chords, and comes in as the worship builds. Take any of them out with one
+            tap, or move the whole band to the worship leader's key.
+          </p>
+          <div class="cards four">
+            <article class="card">
+              <h3>Bass</h3>
+              <p>Fingerstyle, slap, gospel runs and African patterns, locked to the kick drum.</p>
+            </article>
+            <article class="card">
+              <h3>Keys</h3>
+              <p>Grand piano, electric piano, worship pads and strings, from held chords to comping.</p>
+            </article>
+            <article class="card">
+              <h3>Organ</h3>
+              <p>Drawbars and a rotary speaker, for worship swells or a gospel shout.</p>
+            </article>
+            <article class="card">
+              <h3>Percussion</h3>
+              <p>Talking drum, congas, bongos, shekere and djembe, in highlife, gospel and African ensembles.</p>
+            </article>
+          </div>
+          <figure class="shot wide">
+            <img src="assets/percussionist.jpg" alt="The Musicians screen with the percussionist's ensembles and drums." loading="lazy" width="1024" height="768" />
+            <figcaption>Each musician is off until you choose it. The choir and worship leader always stay live.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- AI -->
+      <section class="section" id="ai">
+        <div class="wrap split">
+          <div>
+            <p class="kicker">AI that follows, never takes over</p>
+            <h2>It listens. You decide.</h2>
+            <p>
+              With a line from the keyboard or desk, Levora follows the live tempo, the energy in the room and the chords a live player plays.
+              Choose how much it may do:
+            </p>
+            <dl class="modes">
+              <div><dt>Off</dt><dd>Nothing changes on its own. The default.</dd></div>
+              <div><dt>Suggest</dt><dd>Ideas appear on the stage; you tap "Do it".</dd></div>
+              <div><dt>Auto</dt><dd>It makes the change itself, inside the limits you set.</dd></div>
+            </dl>
+            <p class="small">
+              Whatever you press wins. It goes quiet after Stop or Panic, and every decision it makes is written in a log you can read. Spoken
+              cues such as "one more time" and "take it higher" need a speech recognizer, which may be online.
+            </p>
+          </div>
+          <figure class="shot">
+            <img src="assets/ai-stage.jpg" alt="The Live Stage with the AI assistant strip." loading="lazy" width="1024" height="768" />
+            <figcaption>The AI works from the Live Stage. In Suggest mode, nothing changes until you tap.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- PREPARE + REMOTE -->
+      <section class="section tinted">
+        <div class="wrap split reverse">
+          <figure class="shot phone">
+            <img src="assets/phone-remote.jpg" alt="The phone remote: song, section, tempo and the main controls, with Panic." loading="lazy" width="375" height="812" />
+          </figure>
+          <div>
+            <p class="kicker">Before and during the service</p>
+            <h2>Prepare on Saturday. Lead on Sunday.</h2>
+            <ul class="ticks">
+              <li><strong>Songs and arrangements.</strong> Tempo, key, sections, and sections that hold for spontaneous worship.</li>
+              <li><strong>Chords and keys.</strong> Type the chords; Levora finds the key and moves the whole song a semitone at a time.</li>
+              <li><strong>Services.</strong> Start from a template, fill the slots, rehearse slower, load it on stage.</li>
+              <li><strong>Phone remote.</strong> Pair phones on the church Wi-Fi to control the stage, or just to watch it.</li>
+              <li><strong>Mixer and outputs.</strong> A separate click for the musicians' in-ears, never in the house.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- RELIABLE -->
+      <section class="section dark" id="reliable">
+        <div class="wrap">
+          <p class="kicker">Sunday-ready</p>
+          <h2>Built for the moment nothing may go wrong.</h2>
+          <div class="cards three">
+            <article class="card dark-card">
+              <h3>Recovers on its own</h3>
+              <p>If the audio freezes or a device is unplugged, Levora rebuilds the sound and keeps the musical position.</p>
+            </article>
+            <article class="card dark-card">
+              <h3>Backed up every day</h3>
+              <p>The whole library, checked before any restore, and the current one saved first so a restore can be undone.</p>
+            </article>
+            <article class="card dark-card">
+              <h3>Updates wait for you</h3>
+              <p>New versions download when nothing is playing and install when you close Levora. Never during worship.</p>
+            </article>
+            <article class="card dark-card">
+              <h3>Help that works offline</h3>
+              <p>Guides, hands-on tutorials and a before-service checklist, inside the app. Press F1.</p>
+            </article>
+            <article class="card dark-card">
+              <h3>Your own sounds</h3>
+              <p>Load your licensed drum samples with velocity layers, and share whole kits with other churches.</p>
+            </article>
+            <article class="card dark-card">
+              <h3>Private by design</h3>
+              <p>Your songs and services stay on your computer. The phone remote only works on your own network.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- HOW -->
+      <section class="section" id="how">
+        <div class="wrap">
+          <p class="kicker">Getting started</p>
+          <h2>From the box to the first rehearsal.</h2>
+          <ol class="how">
+            <li>
+              <span class="num">01</span>
+              <h3>Connect</h3>
+              <p>Install Levora and run a cable, or better a USB audio interface, to the sound desk.</p>
+            </li>
+            <li>
+              <span class="num">02</span>
+              <h3>Prepare</h3>
+              <p>Add your songs and their tempos, choose grooves, and build Sunday's service.</p>
+            </li>
+            <li>
+              <span class="num">03</span>
+              <h3>Lead</h3>
+              <p>Rehearse with the team, lock the stage, and follow your worship leader.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- FAQ -->
+      <section class="section tinted" id="faq">
+        <div class="wrap narrow-wrap">
+          <p class="kicker">Questions</p>
+          <h2>What churches ask first.</h2>
+          <details>
+            <summary>Does Levora need the internet?</summary>
+            <p>No. Everything used during a service runs on the computer. The internet is only used to check for updates, and to recognise spoken cues if you turn them on.</p>
+          </details>
+          <details>
+            <summary>Which computers does it run on?</summary>
+            <p>Windows, macOS (Apple silicon and Intel) and Linux. A laptop is fine. For the best timing, use a USB audio interface rather than Bluetooth.</p>
+          </details>
+          <details>
+            <summary>Does it replace our musicians?</summary>
+            <p>
+              No. It fills the seats you cannot fill this week: a drummer, or a whole band. The choir and worship leader stay live, and every
+              musician can be switched off.
+            </p>
+          </details>
+          <details>
+            <summary>Do the drums sound real?</summary>
+            <p>
+              The built-in kit and band are synthesized, so they can be shared freely. For a recorded sound, load drum samples you are licensed
+              to use; Levora supports velocity layers and variations so hits never sound robotic.
+            </p>
+          </details>
+          <details>
+            <summary>Can a phone control it?</summary>
+            <p>Yes. Pair phones on the church Wi-Fi with a code. Each can control the stage or only watch it. It never works over the internet.</p>
+          </details>
+          <details>
+            <summary>What does it cost?</summary>
+            <p data-text="pricingNote">Pricing will be announced before general release.</p>
+          </details>
+          <details>
+            <summary>Is it ready for our church?</summary>
+            <p>
+              Levora is in early access. Start the way we recommend: one team, a rehearsal, then a service. Read the
+              <a data-link="guideUrl" href="#">user guide</a> to see everything it does.
+            </p>
+          </details>
+        </div>
+      </section>
+
+      <!-- CTA -->
+      <section class="section cta" id="download">
+        <div class="wrap cta-box">
+          <h2>Bring Levora to your next rehearsal.</h2>
+          <p data-text="pricingNote">Pricing will be announced before general release.</p>
+          <div class="cta-row center">
+            <a class="btn" data-link="downloadWindows" href="#">Windows</a>
+            <a class="btn btn-ghost" data-link="downloadMac" href="#">macOS</a>
+            <a class="btn btn-ghost" data-link="downloadLinux" href="#">Linux</a>
+          </div>
+          <p class="small" data-needs="pilot">
+            Planning a pilot for your church? <a data-link="pilot" href="#">Talk to us</a>.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap footer-row">
+        <span class="brand small-brand">
+          <svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true">
+            <rect width="32" height="32" rx="9" fill="var(--accent)" />
+            <path d="M6 19h4l2.5-6 3.5 11 3-15 2.5 10H26" fill="none" stroke="var(--ink-on-accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          Levora
+        </span>
+        <span>The virtual worship musician.</span>
+        <nav aria-label="Footer">
+          <a data-link="guideUrl" href="#">User guide</a>
+          <a data-link="email" data-needs="email" href="#">Contact</a>
+          <a href="#top">Back to top</a>
+        </nav>
+      </div>
+      <p class="wrap fine">Screens shown are the real app. Song titles are examples. © <span id="year">2026</span> Levora.</p>
+    </footer>
+  </body>
+</html>
