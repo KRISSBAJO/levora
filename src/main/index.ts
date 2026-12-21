@@ -12,6 +12,9 @@ import type { LibraryKind } from '@shared/setlist'
 import { sanitizeSettings } from '@shared/settings'
 import { LevoraDatabase } from './db/database'
 import { ErrorLogRepository, SettingsRepository } from './db/repositories'
+import { RemoteServer } from './remote/remoteServer'
+import { DeviceRepository } from './remote/deviceRepository'
+import type { RemoteRole, RemoteState } from '@shared/remote'
 
 let mainWindow: BrowserWindow | null = null
 let database: LevoraDatabase | null = null
@@ -21,6 +24,7 @@ let samples: SampleStore | null = null
 let kits: KitRepository | null = null
 let grooves: GrooveRepository | null = null
 let library: LibraryRepository | null = null
+let remote: RemoteServer | null = null
 let recoveredFromBackup = false
 /** A performance is running (reported by the renderer). */
 let performing = false
@@ -119,6 +123,13 @@ function createWindow(settings: AppSettings): void {
   }
 }
 
+/** Starts, moves or stops the phone remote to match the settings. */
+async function applyRemote(settings: AppSettings): Promise<void> {
+  if (!remote) return
+  if (settings.remote.enabled) await remote.start(settings.remote.port)
+  else await remote.stop()
+}
+
 function registerIpc(): void {
   ipcMain.handle(IPC.getInfo, (): AppInfo => ({
     name: app.getName(),
@@ -133,10 +144,25 @@ function registerIpc(): void {
     recoveredFromBackup
   }))
   ipcMain.handle(IPC.getSettings, () => settingsRepo!.get())
-  ipcMain.handle(IPC.updateSettings, (_e, patch: unknown) =>
-    settingsRepo!.update(sanitizeSettings(patch, settingsRepo!.get()))
-  )
-  ipcMain.handle(IPC.resetSettings, () => settingsRepo!.reset())
+  ipcMain.handle(IPC.updateSettings, (_e, patch: unknown) => {
+    const next = settingsRepo!.update(sanitizeSettings(patch, settingsRepo!.get()))
+    void applyRemote(next)
+    return next
+  })
+  ipcMain.handle(IPC.resetSettings, () => {
+    const next = settingsRepo!.reset()
+    void applyRemote(next)
+    return next
+  })
+  ipcMain.handle(IPC.remoteStatus, () => remote!.status())
+  ipcMain.handle(IPC.remoteOpenPairing, () => remote!.openPairing())
+  ipcMain.handle(IPC.remoteClosePairing, () => remote!.closePairing())
+  ipcMain.handle(IPC.remoteSetRole, (_e, id: unknown, role: unknown) => remote!.setRole(String(id), role as RemoteRole))
+  ipcMain.handle(IPC.remoteForget, (_e, id: unknown) => remote!.forget(String(id)))
+  ipcMain.on(IPC.remotePublish, (e, state: RemoteState) => {
+    // Only the app's own window may speak for the stage.
+    if (e.sender === mainWindow?.webContents && state && typeof state === 'object') remote!.setState(state)
+  })
   ipcMain.handle(IPC.reportError, (_e, report: ErrorReport) => logError({ ...report, source: 'renderer' }))
   ipcMain.handle(IPC.openDataFolder, () => shell.openPath(app.getPath('userData')))
   ipcMain.handle(IPC.setFullScreen, (_e, on: unknown) => {
@@ -265,12 +291,21 @@ if (!app.requestSingleInstanceLock()) {
     kits = new KitRepository(database)
     grooves = new GrooveRepository(database)
     library = new LibraryRepository(database)
+    remote = new RemoteServer({
+      store: new DeviceRepository(database),
+      newDeviceRole: () => settingsRepo!.get().remote.newDeviceRole,
+      onCommand: (action, device) => mainWindow?.webContents.send(IPC.remoteCommand, { action, device: device.name }),
+      onStatus: (status) => {
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(IPC.remoteStatusChanged, status)
+      }
+    })
     if (recoveredFromBackup) {
       logError({ source: 'main', message: 'Database restored from backup after a failed load' })
     }
 
     registerIpc()
     createWindow(settingsRepo.get())
+    void applyRemote(settingsRepo.get())
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0 && settingsRepo) createWindow(settingsRepo.get())
@@ -282,6 +317,7 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   app.on('before-quit', () => {
+    void remote?.stop()
     try {
       database?.close()
     } catch (err) {

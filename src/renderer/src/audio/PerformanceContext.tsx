@@ -1,3 +1,4 @@
+import { RemoteProvider } from '../remote/RemoteContext'
 import { MixerProvider } from '../mixer/MixerContext'
 import { HardwareProvider } from '../hardware/HardwareContext'
 import { LibraryProvider, songGroove } from '../setlist/LibraryContext'
@@ -169,7 +170,9 @@ export function PerformanceProvider({ children }: { children: ReactNode }) {
       <GrooveCtx.Provider value={{ grooves, refreshGrooves }}>
         <LibraryProvider controller={value?.controller ?? null} songGroovesRef={songGroovesRef}>
           <MixerProvider engine={value?.engine ?? null}>
-            <HardwareProvider>{children}</HardwareProvider>
+            <HardwareProvider>
+              <RemoteProvider>{children}</RemoteProvider>
+            </HardwareProvider>
           </MixerProvider>
         </LibraryProvider>
       </GrooveCtx.Provider>

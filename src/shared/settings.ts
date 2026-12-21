@@ -11,6 +11,7 @@ import {
 } from './types'
 import { sanitizeMixer, sanitizePresets, sanitizeRouting } from './mixer'
 import { sanitizeHardware } from './hardware'
+import { sanitizeRemote } from './remote'
 
 const THEMES: readonly ThemePreference[] = ['dark', 'light', 'system']
 
@@ -62,6 +63,7 @@ export function sanitizeSettings(input: unknown, base: AppSettings = DEFAULT_SET
   if ('routing' in src) out.routing = sanitizeRouting(src.routing, out.routing)
   if ('mixerPresets' in src) out.mixerPresets = sanitizePresets(src.mixerPresets)
   if ('hardware' in src) out.hardware = sanitizeHardware(src.hardware, out.hardware)
+  if ('remote' in src) out.remote = sanitizeRemote(src.remote, out.remote)
   return out
 }
 

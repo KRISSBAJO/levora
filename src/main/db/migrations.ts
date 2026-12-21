@@ -83,5 +83,19 @@ export const MIGRATIONS: Migration[] = [
       );
       CREATE INDEX performances_started_at ON performances (started_at);
     `
+  },
+  {
+    version: 5,
+    name: 'phone-remote',
+    sql: `
+      CREATE TABLE remote_devices (
+        id         TEXT PRIMARY KEY,
+        name       TEXT NOT NULL,
+        role       TEXT NOT NULL CHECK (role IN ('control', 'view')),
+        token_hash TEXT NOT NULL UNIQUE,
+        paired_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        last_seen  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      );
+    `
   }
 ]

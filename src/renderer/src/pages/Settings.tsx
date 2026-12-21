@@ -1,3 +1,4 @@
+import { RemoteSettings } from '../remote/RemoteSettings'
 import { useEffect, useState, type ReactNode } from 'react'
 import {
   MAX_TEMPO,
@@ -76,6 +77,10 @@ export function Settings() {
       </Section>
 
       <AudioSettings />
+
+      <Section title="Phone remote">
+        <RemoteSettings />
+      </Section>
 
       <Section title="Storage">
         <Field label="Library location" hint={info?.databasePath}>

@@ -8,6 +8,10 @@ Desktop app (Electron + React + TypeScript + Tailwind CSS) for Windows and macOS
 
 **Phases 1–8 of 12 complete** (Foundation, Audio Engine, Virtual Acoustic Drum Kit, Groove and Rhythm Engine, Live Performance Stage, African and International Groove Library, Worship Setlist and Arrangement, Professional Mixer and Hardware Integration). Release 2 (Phases 6–8) is code-complete; it still needs checking on a real church system (see below). Phase 5 was the first MVP milestone, a virtual drummer ready for controlled church rehearsals. Phase 7 adds full service preparation.
 
+**Phase 9 (Cloud Platform and Mobile Remote) is in progress.** The local Wi-Fi phone remote is built. The cloud half (accounts, church
+workspaces, invitations, roles, backup, sync, groove downloads, kit sharing, subscriptions) is not started: it needs hosting, database,
+storage and email providers chosen and accounts created.
+
 | Area | What's in place |
 |---|---|
 | App shell | Electron main, sandboxed preload bridge, React renderer |
@@ -42,8 +46,9 @@ Desktop app (Electron + React + TypeScript + Tailwind CSS) for Windows and macOS
 | Mixer presets | Natural, Large sanctuary, Small room (dry), Mono house and Praise punch built in; save your own. A preset sets channels and effects, never the outputs or master level |
 | Outputs | Stereo; Split (house in mono on output 1, click and some drums on output 2 for in-ears, with any stereo output); or a USB audio interface with the house and the musicians on separate output pairs. House in mono, click kept out of the house, drums level in the musicians' mix. Test buttons for each output. One device and one clock, so the click cannot drift from the drums. Panic silences every output at once |
 | Controllers | Web MIDI, no driver: drum pads, keyboards and MIDI foot switches, hot-plugged. Learn any note, controller (pedals fire once per press) or program change, or a computer key (USB page-turner pedals), for 16 stage actions including Panic, Stop, Fill, next and previous song and tap tempo. Pads play the kit through the mixer with an editable note map (General MIDI by default), MIDI channel and velocity curve |
+| Phone remote | Any phone or tablet on the same Wi-Fi opens a page Levora serves (no app store, no internet) and controls the stage: Play, Count in, Worship/Praise, Fill, Repeat, Break, Ending, Build, Bring down, previous and next song, Tap, Click, Stop and Panic. Shows the song, section, bar and beat, tempo, feel, intensity and what comes next, live. Paired with a 6-digit code shown on the computer (open 5 minutes, closes after 5 wrong codes); each phone can be set to Control or Watch only, and forgotten at once. Commands go through the same path as pedals, so the stage lock applies and Stop and Panic always work. If the Wi-Fi drops, the drummer keeps playing and the phone reconnects |
 | Sounds | The built-in kit is synthesized. Levora ships no recorded samples yet: real drums come from WAV files you are licensed to use |
-| Tests | Vitest, 181 tests: output routing plans, fader taper, mixer and hardware validation, MIDI parsing and pedal edges, pad and key mappings, Mixer, Outputs and Controllers UI with a simulated MIDI device, setlist model and `.levoraset` round-trip, arrangement on stage (saved transitions, held sections, auto ending, song start on stop), service slots, library storage, Setlists UI, groove library (every part, every style, intensity levels, long fill), library search and filters, upcoming groove, readiness, press-to-act Panic, full screen and keep-awake, groove model, MIDI import, groove storage, groove engine (intro, fills, breaks, intensity, bar-synced switching, swing), Pattern Editor and Groove Library UI, WAV parsing, kit model, sample store, kit storage, `.levorakit` round-trip and tamper detection, Drum Studio UI, storage and recovery, settings, stage rules, scheduler (including a simulated 4-hour service with timer jitter), sample memory, grooves, performance controller, UI |
+| Tests | Vitest, 193 tests: phone remote over real HTTP (pairing, wrong-code lockout, expiry, roles, live events, revoke, rate limit, busy port), paired-phone storage, output routing plans, fader taper, mixer and hardware validation, MIDI parsing and pedal edges, pad and key mappings, Mixer, Outputs and Controllers UI with a simulated MIDI device, setlist model and `.levoraset` round-trip, arrangement on stage (saved transitions, held sections, auto ending, song start on stop), service slots, library storage, Setlists UI, groove library (every part, every style, intensity levels, long fill), library search and filters, upcoming groove, readiness, press-to-act Panic, full screen and keep-awake, groove model, MIDI import, groove storage, groove engine (intro, fills, breaks, intensity, bar-synced switching, swing), Pattern Editor and Groove Library UI, WAV parsing, kit model, sample store, kit storage, `.levorakit` round-trip and tamper detection, Drum Studio UI, storage and recovery, settings, stage rules, scheduler (including a simulated 4-hour service with timer jitter), sample memory, grooves, performance controller, UI |
 
 ## Commands
 
@@ -109,6 +114,11 @@ church desk, an audio interface with more than two outputs, or physical pads and
 3. Pedals: learn each pedal, then press Stop and Panic from the pedal while a groove plays.
 4. Pads: hit each pad soft and hard and adjust the note map and velocity curve.
 5. Run a full set at service volume and watch the master meter: the limiter should only touch the loudest hits.
+6. Phone remote: turn it on in Settings, allow Levora on private networks when Windows asks, pair the leader's phone on the
+   church Wi-Fi, and press Stop from the phone while a groove plays. Some guest networks block phones from reaching each other
+   ("client isolation"); use the staff network, or a small router of your own on stage.
+
+The phone remote was checked in a browser at phone size against the real server, not yet on real phones on a church network.
 
 Some interfaces appear in Windows as several stereo devices instead of one multichannel device. Levora plays the house and the
 musicians from one device so the click can never drift; on those interfaces use Split, or the driver's multichannel mode.

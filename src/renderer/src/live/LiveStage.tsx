@@ -8,6 +8,7 @@ import { useOnline } from '../useOnline'
 import { readiness, type Readiness } from './readiness'
 import { useLibrary } from '../setlist/LibraryContext'
 import { useHardware } from '../hardware/HardwareContext'
+import { useRemote } from '../remote/RemoteContext'
 import { useEngineStatus, useLiveState, usePerformance } from '../audio/PerformanceContext'
 import type { EngineStatus } from '../audio/engine'
 import type { PerformanceController } from '../audio/performance'
@@ -728,6 +729,7 @@ function AudioStatus({ status, state: live, controller }: { status: EngineStatus
         {text[state]}
       </span>
       {status?.deviceWarning && <span className="text-accent">· {status.deviceWarning}</span>}
+      <PhonesBadge />
       <span className="ml-auto">
         Kit: <span className="text-text">{status?.kitName ?? '…'}</span>
         {status?.kitLoading && ' · loading samples…'}
@@ -840,6 +842,31 @@ function ReadinessBadge({ ready }: { ready: Readiness }) {
         </div>
       )}
     </>
+  )
+}
+
+/* ---------- phones ---------- */
+
+/** Connected phones, and what a phone just did (shown for a few seconds). */
+function PhonesBadge() {
+  const { status, last } = useRemote()
+  const [, tick] = useState(0)
+  const recent = last && Date.now() - last.at < 4000
+  useEffect(() => {
+    if (!last) return
+    const t = setTimeout(() => tick((n) => n + 1), 4100)
+    return () => clearTimeout(t)
+  }, [last])
+  const connected = status?.devices.filter((d) => d.connected).length ?? 0
+  if (!status?.running && !recent) return null
+  return (
+    <span className="flex items-center gap-1.5" aria-live="polite">
+      <span className="h-4 w-px bg-line" aria-hidden="true" />
+      <span className={connected ? 'text-text' : ''}>
+        {connected ? `${connected} phone${connected === 1 ? '' : 's'} connected` : 'Phone remote on'}
+      </span>
+      {recent && <span className="rounded bg-accent-soft px-1.5 font-semibold text-accent">{last!.text}</span>}
+    </span>
   )
 }
 

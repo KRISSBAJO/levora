@@ -1,3 +1,4 @@
+import type { RemoteStatus } from '@shared/remote'
 import { DEFAULT_SETTINGS, type AppSettings, type LevoraBridge } from '@shared/types'
 import { sanitizeSettings } from '@shared/settings'
 import { builtInGrooves } from '@shared/builtinGrooves'
@@ -28,6 +29,8 @@ const HISTORY_KEY = 'levora.history'
  * Stand-in used when the renderer runs without Electron (tests, or opening
  * the dev server in a plain browser). Settings persist in localStorage.
  */
+const UNSUPPORTED_REMOTE: RemoteStatus = { supported: false, running: false, port: 0, urls: [], pairing: null, devices: [], error: null }
+
 export function createBrowserBridge(storage: Storage = window.localStorage): LevoraBridge {
   const read = (): AppSettings => {
     try {
@@ -223,6 +226,23 @@ export function createBrowserBridge(storage: Storage = window.localStorage): Lev
       } catch {
         /* the browser refused (no user gesture): stage mode still hides the navigation */
       }
+    },
+    // Only the desktop app can serve phones (a browser cannot open a network port).
+    async getRemoteStatus() {
+      return UNSUPPORTED_REMOTE
+    },
+    async openRemotePairing() {
+      throw new Error('The phone remote works in the Levora desktop app.')
+    },
+    async closeRemotePairing() {},
+    async setRemoteRole() {},
+    async forgetRemoteDevice() {},
+    publishRemoteState() {},
+    onRemoteStatus() {
+      return () => {}
+    },
+    onRemoteCommand() {
+      return () => {}
     },
     onFullScreenChange(listener) {
       const handler = (): void => listener(!!document.fullscreenElement)

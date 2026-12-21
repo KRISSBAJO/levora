@@ -1,3 +1,5 @@
+import { DEFAULT_REMOTE, type RemoteRole, type RemoteSettings, type RemoteState, type RemoteStatus } from './remote'
+import type { HardwareAction } from './hardware'
 import { DEFAULT_ROUTING, defaultMixer, type MixerPreset, type MixerSettings, type RoutingSettings } from './mixer'
 import { DEFAULT_HARDWARE, type HardwareSettings } from './hardware'
 /**
@@ -44,6 +46,8 @@ export interface AppSettings {
   mixerPresets: MixerPreset[]
   /** MIDI pads, keyboards, foot pedals and key mappings. */
   hardware: HardwareSettings
+  /** Phones on the local network as remote controls. */
+  remote: RemoteSettings
 }
 
 export type GrooveSlots = Record<TimeSignature, { worship: string; praise: string }>
@@ -82,7 +86,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   mixer: defaultMixer(),
   routing: DEFAULT_ROUTING,
   mixerPresets: [],
-  hardware: DEFAULT_HARDWARE
+  hardware: DEFAULT_HARDWARE,
+  remote: DEFAULT_REMOTE
 }
 
 export interface AppInfo {
@@ -154,6 +159,16 @@ export interface LevoraBridge {
    * if the setting is on, quitting asks first.
    */
   setPerforming(on: boolean): Promise<void>
+  /* Phone remote (desktop app only; the browser preview reports supported: false). */
+  getRemoteStatus(): Promise<RemoteStatus>
+  openRemotePairing(): Promise<RemoteStatus>
+  closeRemotePairing(): Promise<void>
+  setRemoteRole(id: string, role: RemoteRole): Promise<void>
+  forgetRemoteDevice(id: string): Promise<void>
+  /** The stage as phones should see it. Sent often; cheap. */
+  publishRemoteState(state: RemoteState): void
+  onRemoteStatus(listener: (status: RemoteStatus) => void): () => void
+  onRemoteCommand(listener: (cmd: { action: HardwareAction; device: string }) => void): () => void
   getInfo(): Promise<AppInfo>
   getSettings(): Promise<AppSettings>
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>
@@ -196,5 +211,13 @@ export const IPC = {
   openTextFile: 'levora:file:open-text',
   setFullScreen: 'levora:window:set-full-screen',
   fullScreenChanged: 'levora:window:full-screen-changed',
-  setPerforming: 'levora:performance:set-performing'
+  setPerforming: 'levora:performance:set-performing',
+  remoteStatus: 'levora:remote:status',
+  remoteOpenPairing: 'levora:remote:open-pairing',
+  remoteClosePairing: 'levora:remote:close-pairing',
+  remoteSetRole: 'levora:remote:set-role',
+  remoteForget: 'levora:remote:forget',
+  remotePublish: 'levora:remote:publish',
+  remoteStatusChanged: 'levora:remote:status-changed',
+  remoteCommand: 'levora:remote:command'
 } as const

@@ -1,5 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { IPC, type LevoraBridge } from '@shared/types'
+import type { HardwareAction } from '@shared/hardware'
+import type { RemoteStatus } from '@shared/remote'
 
 const bridge: LevoraBridge = {
   getInfo: () => ipcRenderer.invoke(IPC.getInfo),
@@ -34,6 +36,22 @@ const bridge: LevoraBridge = {
   openTextFile: (opts) => ipcRenderer.invoke(IPC.openTextFile, opts),
   setFullScreen: (on) => ipcRenderer.invoke(IPC.setFullScreen, on),
   setPerforming: (on) => ipcRenderer.invoke(IPC.setPerforming, on),
+  getRemoteStatus: () => ipcRenderer.invoke(IPC.remoteStatus),
+  openRemotePairing: () => ipcRenderer.invoke(IPC.remoteOpenPairing),
+  closeRemotePairing: () => ipcRenderer.invoke(IPC.remoteClosePairing),
+  setRemoteRole: (id, role) => ipcRenderer.invoke(IPC.remoteSetRole, id, role),
+  forgetRemoteDevice: (id) => ipcRenderer.invoke(IPC.remoteForget, id),
+  publishRemoteState: (state) => ipcRenderer.send(IPC.remotePublish, state),
+  onRemoteStatus: (listener) => {
+    const handler = (_e: Electron.IpcRendererEvent, s: RemoteStatus): void => listener(s)
+    ipcRenderer.on(IPC.remoteStatusChanged, handler)
+    return () => ipcRenderer.removeListener(IPC.remoteStatusChanged, handler)
+  },
+  onRemoteCommand: (listener) => {
+    const handler = (_e: Electron.IpcRendererEvent, cmd: { action: HardwareAction; device: string }): void => listener(cmd)
+    ipcRenderer.on(IPC.remoteCommand, handler)
+    return () => ipcRenderer.removeListener(IPC.remoteCommand, handler)
+  },
   onFullScreenChange: (listener) => {
     const handler = (_e: Electron.IpcRendererEvent, on: boolean): void => listener(on)
     ipcRenderer.on(IPC.fullScreenChanged, handler)
