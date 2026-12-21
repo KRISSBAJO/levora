@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { App } from '../../src/renderer/src/App'
@@ -50,6 +50,24 @@ describe('Musicians screen', () => {
     expect(screen.getByRole('switch', { name: 'Worship pad underneath' })).toBeDisabled()
     expect(screen.getByLabelText('Keys now')).toHaveTextContent('No chords yet')
     expect(within(screen.getByRole('region', { name: 'Coming to the band' })).queryByText('Keyboardist')).toBeNull()
+  })
+
+  it('selects the organist, drawbars and rotary speaker', async () => {
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('switch', { name: 'Organist plays' }))
+    await waitFor(() => expect(saved().band.organ.on).toBe(true))
+    await user.click(within(screen.getByRole('radiogroup', { name: 'Organ style' })).getByRole('radio', { name: /^Gospel/ }))
+    await waitFor(() => expect(saved().band.organ.style).toBe('gospel'))
+    const presets = screen.getByRole('radiogroup', { name: 'Drawbar preset' })
+    expect(within(presets).getByRole('radio', { name: 'Gospel' })).toHaveAttribute('aria-checked', 'true')
+    await user.click(within(presets).getByRole('radio', { name: 'Full organ' }))
+    await waitFor(() => expect(saved().band.organ.drawbars).toEqual([8, 8, 8, 8, 8, 8, 8, 8, 8]))
+    fireEvent.change(screen.getByRole('slider', { name: 'Drawbar 1′' }), { target: { value: '3' } })
+    await waitFor(() => expect(saved().band.organ.drawbars[8]).toBe(3))
+    expect(screen.getByText('Your own setting')).toBeInTheDocument()
+    await user.click(within(screen.getByRole('radiogroup', { name: 'Rotary speaker' })).getByRole('radio', { name: /^Fast/ }))
+    await waitFor(() => expect(saved().band.organ.rotary).toBe('fast'))
+    expect(screen.getByLabelText('Organ now')).toHaveTextContent('No chords yet')
   })
 
   it('checks and transposes the free-play chords', async () => {

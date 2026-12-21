@@ -14,7 +14,9 @@ export const CHANNELS = [
   /** The virtual bass guitarist (Phase 11). */
   { id: 'bass', name: 'Bass', instruments: [] },
   /** The virtual keyboardist: piano, electric piano, pads and strings. */
-  { id: 'keys', name: 'Keys', instruments: [] }
+  { id: 'keys', name: 'Keys', instruments: [] },
+  /** The virtual organist, after its rotary speaker. */
+  { id: 'organ', name: 'Organ', instruments: [] }
 ] as const satisfies ReadonlyArray<{ id: string; name: string; instruments: readonly InstrumentId[] }>
 
 export type ChannelId = (typeof CHANNELS)[number]['id']
@@ -181,7 +183,8 @@ export function defaultMixer(): MixerSettings {
       cymbals: ch({ volume: -4, eq: { low: -6, mid: 0, midFreq: 1000, high: 0 }, reverb: 0.15 }),
       percussion: ch({ volume: -5, pan: -0.25, reverb: 0.12 }),
       bass: ch({ volume: -2, eq: { low: 2, mid: -1, midFreq: 700, high: 0 }, comp: { on: true, threshold: -20, ratio: 4 }, reverb: 0.02 }),
-      keys: ch({ volume: -4, pan: -0.1, eq: { low: -3, mid: 0, midFreq: 1000, high: 1 }, reverb: 0.3 })
+      keys: ch({ volume: -4, pan: -0.1, eq: { low: -3, mid: 0, midFreq: 1000, high: 1 }, reverb: 0.3 }),
+      organ: ch({ volume: -5, pan: 0.15, eq: { low: -2, mid: 1, midFreq: 900, high: 0 }, reverb: 0.22 })
     },
     reverb: { size: 1.8, tone: 6000, level: 0.6 },
     delay: { division: '1/8.', ms: 350, feedback: 0.3, level: 0 },

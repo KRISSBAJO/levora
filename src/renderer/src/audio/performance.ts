@@ -3,6 +3,7 @@ import { beatMs, initialLiveState, liveReducer, type LiveAction, type LiveState 
 import { BandPlayer } from './bandPlayer'
 import type { BassNoteSpec } from './bassVoice'
 import type { KeysNoteSpec } from './keysVoice'
+import type { OrganNoteSpec } from './organVoice'
 import { GroovePlayer, upcoming, type GrooveSource } from './grooveEngine'
 import { BeatScheduler } from './scheduler'
 import type { DrumSound } from './synthKit'
@@ -22,6 +23,9 @@ export interface PerformanceOutput {
   playBass?(note: BassNoteSpec, time: number): void
   /** The virtual keyboard. */
   playKeys?(note: KeysNoteSpec, time: number): void
+  /** The virtual organ and its rotary speaker. */
+  playOrgan?(note: OrganNoteSpec, time: number): void
+  setRotary?(speed: 'slow' | 'fast' | 'off', time: number): void
 }
 
 export interface PerformanceStats {
@@ -251,12 +255,17 @@ export class PerformanceController {
       for (const hit of hits) {
         this.output.trigger(hit.sound, time + hit.at * length + (hit.shift ?? 0), { velocity: hit.velocity, bus: hit.bus })
       }
-      if (this.output.playBass || this.output.playKeys) {
+      if (this.output.playBass || this.output.playKeys || this.output.playOrgan) {
+        const drawbars = this.band.settings.organ.drawbars
         for (const n of this.band.notesForBeat(state, now)) {
           const at = time + n.at * length
-          if (n.instrument === 'bass') this.output.playBass?.({ midi: n.midi, duration: n.length * length, velocity: n.velocity, tone: n.tone, slideFrom: n.slideFrom }, at)
-          else this.output.playKeys?.({ midi: n.midi, duration: n.length * length, velocity: n.velocity, voice: n.voice, swell: n.swell }, at)
+          const duration = n.length * length
+          if (n.instrument === 'bass') this.output.playBass?.({ midi: n.midi, duration, velocity: n.velocity, tone: n.tone, slideFrom: n.slideFrom }, at)
+          else if (n.instrument === 'keys') this.output.playKeys?.({ midi: n.midi, duration, velocity: n.velocity, voice: n.voice, swell: n.swell }, at)
+          else this.output.playOrgan?.({ midi: n.midi, duration, velocity: n.velocity, drawbars, swell: n.swell }, at)
         }
+        const rotary = this.band.takeRotary()
+        if (rotary) this.output.setRotary?.(rotary, time)
       }
     }
     this.prevBeatState = shown

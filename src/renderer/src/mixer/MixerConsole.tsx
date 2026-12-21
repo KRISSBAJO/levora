@@ -327,7 +327,7 @@ function ChannelDetail({ id, channel: c, onChange }: { id: ChannelId; channel: C
     <section aria-label={`${name} settings`} className="rounded-3xl border border-line bg-surface p-5">
       <div className="flex flex-wrap items-baseline gap-3">
         <h2 className="text-xl font-semibold">{name}</h2>
-        <span className="text-sm text-muted">{id === 'bass' ? 'Virtual bass guitarist' : id === 'keys' ? 'Virtual keyboardist' : `${CHANNELS.find((x) => x.id === id)!.instruments.length} kit pieces`} · settings apply as you move them</span>
+        <span className="text-sm text-muted">{id === 'bass' ? 'Virtual bass guitarist' : id === 'keys' ? 'Virtual keyboardist' : id === 'organ' ? 'Virtual organist, after the rotary speaker' : `${CHANNELS.find((x) => x.id === id)!.instruments.length} kit pieces`} · settings apply as you move them</span>
       </div>
       <div className="mt-4 grid gap-6 md:grid-cols-3">
         <div className="flex flex-col gap-3">

@@ -1,10 +1,11 @@
 /**
  * The virtual band on the shared musical clock: the performance controller
  * asks it, beat by beat, what the musicians play, right after the drummer.
- * The bass guitarist (11A) and the keyboardist (11B) so far.
+ * The bass guitarist (11A), keyboardist (11B) and organist (11C) so far.
  */
 import { bassBar, kickSteps, styleFor, type BassNote } from '@shared/band/bass'
 import { keysBar, soundFor, type KeysNote } from '@shared/band/keys'
+import { organBar, organStyleFor, type OrganNote } from '@shared/band/organ'
 import { parseChordLine, type Chord } from '@shared/band/harmony'
 import { DEFAULT_BAND, type BandSettings } from '@shared/band/settings'
 import { beatsInBar, type Groove, type PartId } from '@shared/groove'
@@ -12,7 +13,9 @@ import type { LiveState } from '../live/stageLogic'
 import { nextBarState } from './grooveEngine'
 
 /** A note for this beat: `at` is in beats from the start of the beat. */
-export type BeatNote = (BassNote & { instrument: 'bass' }) | (KeysNote & { instrument: 'keys' })
+export type BeatNote = (BassNote & { instrument: 'bass' }) | (KeysNote & { instrument: 'keys' }) | (OrganNote & { instrument: 'organ' })
+
+export type RotarySpeed = 'slow' | 'fast' | 'off'
 
 export class BandPlayer {
   settings: BandSettings = DEFAULT_BAND
@@ -20,6 +23,9 @@ export class BandPlayer {
   private bar: BeatNote[] = []
   private keysVoicing: number[] = []
   private keysPushed = false
+  private organVoicing: number[] = []
+  private rotary: RotarySpeed | null = null
+  private rotaryChange: RotarySpeed | null = null
   private lines = new Map<string, Chord[][]>()
 
   reset(): void {
@@ -27,6 +33,16 @@ export class BandPlayer {
     this.bar = []
     this.keysVoicing = []
     this.keysPushed = false
+    this.organVoicing = []
+    this.rotary = null
+    this.rotaryChange = null
+  }
+
+  /** A new rotary speaker speed for the bar that was just worked out, once. */
+  takeRotary(): RotarySpeed | null {
+    const r = this.rotaryChange
+    this.rotaryChange = null
+    return r
   }
 
   private parse(line: string): Chord[][] {
@@ -56,8 +72,8 @@ export class BandPlayer {
   }
 
   notesForBeat(state: LiveState, current: { groove: Groove; part: PartId; startBar: number } | null): BeatNote[] {
-    const { bass, keys } = this.settings
-    if ((!bass.on && !keys.on) || state.transport !== 'playing' || !current) return []
+    const { bass, keys, organ } = this.settings
+    if ((!bass.on && !keys.on && !organ.on) || state.transport !== 'playing' || !current) return []
     const bpb = beatsInBar(state.timeSignature)
     const key = `${state.bar}:${state.sectionIndex}:${state.barInSection}`
     if (state.beat === 1 || key !== this.barKey) {
@@ -104,6 +120,24 @@ export class BandPlayer {
         this.keysVoicing = k.voicing
         this.keysPushed = k.pushed
         for (const n of k.notes) this.bar.push({ ...n, instrument: 'keys' })
+      }
+      if (organ.on) {
+        const o = organBar({
+          chords,
+          barIndex: state.barInSection - 1,
+          beatsPerBar: bpb,
+          style: organStyleFor(organ.style, state.feel),
+          intensity: state.intensity,
+          part,
+          nextChord,
+          bassOn: bass.on,
+          prevVoicing: this.organVoicing,
+          rotary: organ.rotary,
+          seed: seed + 13
+        })
+        this.organVoicing = o.voicing
+        if (o.rotary !== this.rotary) this.rotaryChange = this.rotary = o.rotary
+        for (const n of o.notes) this.bar.push({ ...n, instrument: 'organ' })
       }
     }
     const from = state.beat - 1

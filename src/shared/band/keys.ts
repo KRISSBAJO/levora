@@ -71,8 +71,7 @@ export function chordTones(c: Chord): number[] {
  * A close right-hand voicing around middle C (bottom note F3–E4), choosing
  * the inversion closest to the previous voicing.
  */
-export function voicing(c: Chord, prev: number[] = []): number[] {
-  const pcs = chordTones(c)
+export function voicing(c: Chord, prev: number[] = [], pcs: number[] = chordTones(c)): number[] {
   const candidates: number[][] = []
   for (let r = 0; r < pcs.length; r++) {
     const order = [...pcs.slice(r), ...pcs.slice(0, r)]

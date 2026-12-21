@@ -26,6 +26,41 @@ export interface KeysSettings {
   padUnder: boolean
 }
 
+export type OrganStyle = 'follow' | 'worship' | 'gospel'
+export type RotaryMode = 'auto' | 'slow' | 'fast' | 'off'
+
+export const ORGAN_STYLES: { id: OrganStyle; name: string; description: string }[] = [
+  { id: 'follow', name: 'Follow the feel', description: 'Worship swells in worship, gospel comping in praise' },
+  { id: 'worship', name: 'Worship swells', description: 'Held chords that breathe with the volume pedal and rise into each section' },
+  { id: 'gospel', name: 'Gospel', description: 'Rich gospel voicings, stabs on the backbeat, slides and runs' }
+]
+
+export const ROTARY_MODES: { id: RotaryMode; name: string; description: string }[] = [
+  { id: 'auto', name: 'Auto', description: 'Slow, speeding up when the band builds' },
+  { id: 'slow', name: 'Slow', description: 'Gentle chorale swirl' },
+  { id: 'fast', name: 'Fast', description: 'Full tremolo' },
+  { id: 'off', name: 'Off', description: 'Stationary speaker, no swirl' }
+]
+
+/** The nine drawbars, longest pipe first: 16′ 5⅓′ 8′ 4′ 2⅔′ 2′ 1⅗′ 1⅓′ 1′. */
+export const DRAWBAR_NAMES = ['16′', '5⅓′', '8′', '4′', '2⅔′', '2′', '1⅗′', '1⅓′', '1′'] as const
+
+export const DRAWBAR_PRESETS: { id: string; name: string; bars: number[] }[] = [
+  { id: 'worship', name: 'Soft worship', bars: [0, 0, 8, 6, 0, 0, 0, 0, 0] },
+  { id: 'ballad', name: 'Ballad', bars: [8, 3, 8, 0, 0, 0, 0, 0, 0] },
+  { id: 'gospel', name: 'Gospel', bars: [8, 8, 8, 0, 0, 0, 0, 0, 0] },
+  { id: 'shout', name: 'Shout', bars: [8, 8, 8, 8, 0, 0, 0, 0, 8] },
+  { id: 'full', name: 'Full organ', bars: [8, 8, 8, 8, 8, 8, 8, 8, 8] }
+]
+
+export interface OrganSettings {
+  on: boolean
+  style: OrganStyle
+  /** 0–8 each, the nine drawbars. */
+  drawbars: number[]
+  rotary: RotaryMode
+}
+
 export interface BassSettings {
   on: boolean
   style: BassStyle
@@ -34,6 +69,7 @@ export interface BassSettings {
 export interface BandSettings {
   bass: BassSettings
   keys: KeysSettings
+  organ: OrganSettings
   /** Chords for free play (no song loaded), e.g. "G | C | Em | D". */
   vamp: string
 }
@@ -41,6 +77,7 @@ export interface BandSettings {
 export const DEFAULT_BAND: BandSettings = {
   bass: { on: false, style: 'follow' },
   keys: { on: false, sound: 'follow', padUnder: false },
+  organ: { on: false, style: 'follow', drawbars: [8, 8, 8, 0, 0, 0, 0, 0, 0], rotary: 'auto' },
   vamp: ''
 }
 
@@ -50,6 +87,8 @@ export function sanitizeBand(input: unknown): BandSettings {
   const s = obj(input)
   const b = obj(s.bass)
   const k = obj(s.keys)
+  const o = obj(s.organ)
+  const bars = Array.isArray(o.drawbars) && o.drawbars.length === 9 ? o.drawbars : DEFAULT_BAND.organ.drawbars
   return {
     bass: {
       on: b.on === true,
@@ -59,6 +98,12 @@ export function sanitizeBand(input: unknown): BandSettings {
       on: k.on === true,
       sound: KEYS_SOUNDS.some((x) => x.id === k.sound) ? (k.sound as KeysSound) : DEFAULT_BAND.keys.sound,
       padUnder: k.padUnder === true
+    },
+    organ: {
+      on: o.on === true,
+      style: ORGAN_STYLES.some((x) => x.id === o.style) ? (o.style as OrganStyle) : DEFAULT_BAND.organ.style,
+      drawbars: bars.map((b: unknown) => (typeof b === 'number' && Number.isFinite(b) ? Math.max(0, Math.min(8, Math.round(b))) : 0)),
+      rotary: ROTARY_MODES.some((x) => x.id === o.rotary) ? (o.rotary as RotaryMode) : DEFAULT_BAND.organ.rotary
     },
     vamp: typeof s.vamp === 'string' ? s.vamp.slice(0, 400) : ''
   }

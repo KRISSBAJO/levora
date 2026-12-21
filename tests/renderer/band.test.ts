@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_BAND } from '../../src/shared/band/settings'
 import type { BassNoteSpec } from '../../src/renderer/src/audio/bassVoice'
 import type { KeysNoteSpec } from '../../src/renderer/src/audio/keysVoice'
+import type { OrganNoteSpec } from '../../src/renderer/src/audio/organVoice'
 import { PerformanceController, type PerformanceOutput } from '../../src/renderer/src/audio/performance'
 import type { TickSource } from '../../src/renderer/src/audio/timer'
 
@@ -26,6 +27,8 @@ class FakeOutput implements PerformanceOutput {
   hits: { sound: string; time: number }[] = []
   bass: { note: BassNoteSpec; time: number }[] = []
   keys: { note: KeysNoteSpec; time: number }[] = []
+  organ: { note: OrganNoteSpec; time: number }[] = []
+  rotary: { speed: string; time: number }[] = []
   now = (): number => this.clock
   async ensureRunning(): Promise<void> {}
   idle(): void {}
@@ -38,6 +41,12 @@ class FakeOutput implements PerformanceOutput {
   playKeys(note: KeysNoteSpec, time: number): void {
     this.keys.push({ note, time })
   }
+  playOrgan(note: OrganNoteSpec, time: number): void {
+    this.organ.push({ note, time })
+  }
+  setRotary(speed: string, time: number): void {
+    this.rotary.push({ speed, time })
+  }
   stopAll(): void {}
   panic(): void {}
   onReset(): () => void {
@@ -45,13 +54,13 @@ class FakeOutput implements PerformanceOutput {
   }
 }
 
-async function setup(bassOn = true, keysOn = false) {
+async function setup(bassOn = true, keysOn = false, organOn = false) {
   const out = new FakeOutput()
   const ticks = manualTicks()
   const pc = new PerformanceController(out, { bpm: 120, timeSignature: '4/4' }, ticks)
   pc.groove.rand = () => 0.5
   pc.setPlayIntro(false)
-  pc.band.settings = { ...DEFAULT_BAND, bass: { on: bassOn, style: 'finger' }, keys: { on: keysOn, sound: 'piano', padUnder: false } }
+  pc.band.settings = { ...DEFAULT_BAND, bass: { on: bassOn, style: 'finger' }, keys: { on: keysOn, sound: 'piano', padUnder: false }, organ: { ...DEFAULT_BAND.organ, on: organOn, style: 'worship' } }
   pc.dispatch({
     type: 'load-song',
     song: {
@@ -137,5 +146,24 @@ describe('virtual band on the shared clock', () => {
     off.pc.dispatch({ type: 'play' })
     await off.advance(2)
     expect(off.out.keys).toEqual([])
+  })
+
+  it('plays the organ with the drawbars set, and sets the rotary speaker on the bar', async () => {
+    const { out, pc, advance } = await setup(false, false, true)
+    pc.dispatch({ type: 'play' })
+    await advance(0.1)
+    await advance(2.2)
+    expect(out.organ.length).toBeGreaterThan(0)
+    const t0 = out.hits.find((h) => h.sound === 'kick')!.time
+    const first = out.organ.filter((o) => Math.abs(o.time - t0) < 1e-6)
+    expect(first.length).toBeGreaterThan(0)
+    expect(first.every((o) => o.note.drawbars.join('') === '888000000')).toBe(true)
+    // No bass guitar: the organ plays G on the pedals.
+    expect(first.some((o) => o.note.midi === 43)).toBe(true)
+    expect(out.rotary[0]).toEqual({ speed: 'slow', time: t0 })
+    pc.dispatch({ type: 'stop' })
+    const count = out.organ.length
+    await advance(2)
+    expect(out.organ.length).toBe(count)
   })
 })

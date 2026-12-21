@@ -2,7 +2,19 @@ import { useState, type ReactNode } from 'react'
 import { bassBar, styleFor } from '@shared/band/bass'
 import { badChords, parseChord, parseChordLine, transposeLine } from '@shared/band/harmony'
 import { keysBar, soundFor } from '@shared/band/keys'
-import { BASS_STYLES, KEYS_SOUNDS, type BandSettings, type BassStyle, type KeysSettings } from '@shared/band/settings'
+import { organBar, organStyleFor } from '@shared/band/organ'
+import {
+  BASS_STYLES,
+  DRAWBAR_NAMES,
+  DRAWBAR_PRESETS,
+  KEYS_SOUNDS,
+  ORGAN_STYLES,
+  ROTARY_MODES,
+  type BandSettings,
+  type BassStyle,
+  type KeysSettings,
+  type OrganSettings
+} from '@shared/band/settings'
 import { usePerformance, useLiveState } from '../audio/PerformanceContext'
 import type { PerformanceController } from '../audio/performance'
 import type { RouteId } from '../navigation'
@@ -13,6 +25,8 @@ const DEMO_CHORDS = 'G | C | D | G'
 const DEMO_BPM = 84
 /** The keys demo: from held chords to a fill and an ending. */
 const DEMO_KEYS_CHORDS = 'G | Em | C | D | G'
+/** The organ demo: a gospel turnaround. */
+const DEMO_ORGAN_CHORDS = 'Ab | Fm7 | Db Eb | Eb7 | Ab'
 const DEMO_KICK = [
   { step: 0, velocity: 0.95 },
   { step: 6, velocity: 0.6 },
@@ -20,7 +34,6 @@ const DEMO_KICK = [
 ]
 
 const COMING: Array<{ name: string; parts: string }> = [
-  { name: 'Organist', parts: 'Gospel organ with drawbars, rotary speaker and swells' },
   { name: 'Percussionist', parts: 'Talking drum, congas, bongos, shekere, djembe' }
 ]
 
@@ -46,7 +59,7 @@ export function MusiciansPage({ onNavigate }: { onNavigate(id: RouteId): void })
             badge={<span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-accent">Always playing</span>}
           >
             <p className="text-sm text-muted">
-              Leads the band. Its kick pattern is what the bass locks to; its fills and breaks are where the keys move.{' '}
+              Leads the band. Its kick pattern is what the bass locks to; its fills and breaks are where the keys and organ move.{' '}
               <button type="button" className="font-semibold text-accent hover:underline" onClick={() => onNavigate('ai-assistant')}>
                 AI drummer settings
               </button>
@@ -54,6 +67,7 @@ export function MusiciansPage({ onNavigate }: { onNavigate(id: RouteId): void })
           </Card>
           <BassCard band={band} set={set} controller={perf?.controller ?? null} onNavigate={onNavigate} />
           <KeysCard band={band} set={set} controller={perf?.controller ?? null} onNavigate={onNavigate} />
+          <OrganCard band={band} set={set} controller={perf?.controller ?? null} onNavigate={onNavigate} />
         </div>
 
         <div className="flex flex-col gap-5">
@@ -194,12 +208,174 @@ function KeysCard({
   )
 }
 
+/** Drawbar colours as on a tonewheel organ: brown for the sub-octaves, white for the octaves, black for the rest. */
+const DRAWBAR_COLOUR = ['#8b5a2b', '#8b5a2b', '#e8e2d4', '#e8e2d4', '#1f1f1f', '#e8e2d4', '#1f1f1f', '#1f1f1f', '#e8e2d4']
+
+function OrganCard({
+  band,
+  set,
+  controller,
+  onNavigate
+}: {
+  band: BandSettings
+  set(patch: Partial<BandSettings>): void
+  controller: PerformanceController | null
+  onNavigate(id: RouteId): void
+}) {
+  const organ = band.organ
+  const setOrgan = (patch: Partial<OrganSettings>): void => set({ organ: { ...organ, ...patch } })
+  const preset = DRAWBAR_PRESETS.find((p) => p.bars.join() === organ.drawbars.join())
+  return (
+    <Card
+      title="Organist"
+      badge={
+        <label className="flex items-center gap-2 text-sm font-medium">
+          {organ.on ? 'Playing' : 'Off'}
+          <Switch label="Organist plays" checked={organ.on} onChange={(on) => setOrgan({ on })} />
+        </label>
+      }
+    >
+      <div role="radiogroup" aria-label="Organ style" className="grid gap-2 sm:grid-cols-3">
+        {ORGAN_STYLES.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            role="radio"
+            aria-checked={organ.style === s.id}
+            onClick={() => setOrgan({ style: s.id })}
+            className={`rounded-xl border p-3 text-left ${organ.style === s.id ? 'border-accent bg-accent-soft' : 'border-line hover:bg-raised'}`}
+          >
+            <div className="font-semibold">{s.name}</div>
+            <div className="mt-1 text-xs text-muted">{s.description}</div>
+          </button>
+        ))}
+      </div>
+
+      <h3 className="mt-5 text-sm font-semibold">Drawbars</h3>
+      <div role="radiogroup" aria-label="Drawbar preset" className="mt-2 flex flex-wrap gap-2">
+        {DRAWBAR_PRESETS.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            role="radio"
+            aria-checked={preset?.id === p.id}
+            onClick={() => setOrgan({ drawbars: [...p.bars] })}
+            className={`min-h-9 rounded-lg border px-3 text-sm font-medium ${preset?.id === p.id ? 'border-accent bg-accent-soft' : 'border-line hover:bg-raised'}`}
+          >
+            {p.name}
+          </button>
+        ))}
+        {!preset && <span className="self-center text-sm text-muted">Your own setting</span>}
+      </div>
+      <div className="mt-3 flex items-end justify-between gap-1 rounded-xl bg-raised px-3 py-3 sm:justify-start sm:gap-3">
+        {DRAWBAR_NAMES.map((name, n) => (
+          <label key={name} className="flex flex-col items-center gap-1">
+            <input
+              type="range"
+              min={0}
+              max={8}
+              step={1}
+              aria-label={`Drawbar ${name}`}
+              value={organ.drawbars[n]}
+              onChange={(e) => setOrgan({ drawbars: organ.drawbars.map((b, k) => (k === n ? Number(e.target.value) : b)) })}
+              className="h-24 w-6 [direction:rtl] [writing-mode:vertical-lr]"
+              style={{ accentColor: '#e8e2d4' }}
+            />
+            <span aria-hidden className="h-1.5 w-5 rounded-full border border-line" style={{ background: DRAWBAR_COLOUR[n] }} />
+            <span className="font-mono text-sm font-semibold">{organ.drawbars[n]}</span>
+            <span className="text-[11px] text-muted">{name}</span>
+          </label>
+        ))}
+      </div>
+
+      <h3 className="mt-5 text-sm font-semibold">Rotary speaker</h3>
+      <div role="radiogroup" aria-label="Rotary speaker" className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {ROTARY_MODES.map((m) => (
+          <button
+            key={m.id}
+            type="button"
+            role="radio"
+            aria-checked={organ.rotary === m.id}
+            onClick={() => setOrgan({ rotary: m.id })}
+            className={`rounded-xl border p-2.5 text-left ${organ.rotary === m.id ? 'border-accent bg-accent-soft' : 'border-line hover:bg-raised'}`}
+          >
+            <div className="text-sm font-semibold">{m.name}</div>
+            <div className="mt-0.5 text-xs text-muted">{m.description}</div>
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <TryOrgan organ={organ} bassOn={band.bass.on} />
+        <button type="button" onClick={() => onNavigate('mixer')} className="min-h-10 rounded-xl border border-line px-4 text-sm font-semibold hover:bg-raised">
+          Level and tone in the Mixer
+        </button>
+      </div>
+      {controller && <NowPlaying controller={controller} on={organ.on} who="organ" />}
+      <p className="mt-4 text-xs text-muted">
+        Plays the same chords as the band. With no bass guitar it plays the bass on the pedals. Drawbar changes are heard from the next chord.
+        A tonewheel organ synthesized in Levora, not a recording.
+      </p>
+    </Card>
+  )
+}
+
+/** Four bars of the organ in the chosen style, ending with a swell into the last chord. */
+function TryOrgan({ organ, bassOn }: { organ: OrganSettings; bassOn: boolean }) {
+  const perf = usePerformance()
+  const [busy, setBusy] = useState(false)
+  if (!perf) return null
+  const play = async (): Promise<void> => {
+    if (busy) return
+    const { engine, controller } = perf
+    if (controller.getState().transport !== 'stopped') return
+    setBusy(true)
+    await engine.ensureRunning(false)
+    const chords = parseChordLine(DEMO_ORGAN_CHORDS)
+    const beat = 60 / DEMO_BPM
+    const t0 = engine.now() + 0.1
+    const style = organStyleFor(organ.style, 'praise')
+    let prevVoicing: number[] = []
+    for (let bar = 0; bar < chords.length; bar++) {
+      const o = organBar({
+        chords,
+        barIndex: bar,
+        beatsPerBar: 4,
+        style,
+        intensity: [2, 3, 4, 4, 3][bar],
+        part: bar === chords.length - 1 ? 'ending' : bar === chords.length - 2 ? 'fill' : 'mainA',
+        nextChord: chords[bar + 1]?.[0] ?? null,
+        bassOn,
+        prevVoicing,
+        rotary: organ.rotary,
+        seed: bar
+      })
+      prevVoicing = o.voicing
+      engine.setRotary(o.rotary, t0 + bar * 4 * beat)
+      for (const n of o.notes) {
+        engine.playOrgan({ midi: n.midi, duration: n.length * beat, velocity: n.velocity, drawbars: organ.drawbars, swell: n.swell }, t0 + (bar * 4 + n.at) * beat)
+      }
+    }
+    setTimeout(() => setBusy(false), (chords.length * 4 + 1) * beat * 1000)
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => void play()}
+      disabled={busy}
+      className="min-h-10 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink disabled:opacity-60"
+    >
+      {busy ? 'Playing…' : 'Hear the organ'}
+    </button>
+  )
+}
+
 /** What a musician is playing on the stage right now. */
-function NowPlaying({ controller, on, who }: { controller: PerformanceController; on: boolean; who: 'bass' | 'keys' }) {
+function NowPlaying({ controller, on, who }: { controller: PerformanceController; on: boolean; who: 'bass' | 'keys' | 'organ' }) {
   const live = useLiveState(controller)
   const chord = controller.band.chordNow(live)
   const text = !on
-    ? `Turn the ${who === 'bass' ? 'bass' : 'keyboardist'} on to hear it on the stage.`
+    ? `Turn the ${{ bass: 'bass', keys: 'keyboardist', organ: 'organist' }[who]} on to hear it on the stage.`
     : live.transport !== 'playing'
       ? chord
         ? `Ready: starts on ${chord.symbol}.`
@@ -208,7 +384,7 @@ function NowPlaying({ controller, on, who }: { controller: PerformanceController
         ? null
         : 'Resting: this section has no chords.'
   return (
-    <div aria-label={who === 'bass' ? 'Bass now' : 'Keys now'} aria-live="polite" className="mt-4 flex items-center gap-3 rounded-xl bg-raised px-4 py-3">
+    <div aria-label={{ bass: 'Bass now', keys: 'Keys now', organ: 'Organ now' }[who]} aria-live="polite" className="mt-4 flex items-center gap-3 rounded-xl bg-raised px-4 py-3">
       {text ? (
         <span className="text-sm text-muted">{text}</span>
       ) : (

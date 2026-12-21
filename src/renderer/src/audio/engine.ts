@@ -2,6 +2,7 @@ import type { LatencyMode } from '@shared/types'
 import { SampleBank } from './sampleBank'
 import { playBassNote, type BassNoteSpec } from './bassVoice'
 import { playKeysNote, type KeysNoteSpec, type KeysVoiceHandle } from './keysVoice'
+import { playOrganNote, RotarySpeaker, type OrganNoteSpec } from './organVoice'
 import { MixerGraph, type MixerLevels } from './mixerGraph'
 import { channelOf, defaultMixer, DEFAULT_ROUTING, type MixerSettings, type OutputPlan, type RoutingSettings } from '@shared/mixer'
 import { DRUM_SOUNDS, isClick, renderSound, type DrumSound } from './synthKit'
@@ -97,7 +98,10 @@ export class AudioEngine {
   private latencyMode: LatencyMode = 'interactive'
   private rebuildPending = false
   /** Pad and string notes still held, by voice and pitch, so a chord that continues is held rather than played again. */
-  private heldKeys = new Map<string, KeysVoiceHandle>()
+  private heldKeys = new Map<string, Pick<KeysVoiceHandle, 'releaseAt' | 'end' | 'gain' | 'extend'>>()
+  /** The organ's rotary speaker, built with the audio context. */
+  private rotary: RotarySpeaker | null = null
+  private rotarySpeed: 'slow' | 'fast' | 'off' = 'slow'
   readonly bank = new SampleBank()
 
   private status: EngineStatus = {
@@ -208,6 +212,7 @@ export class AudioEngine {
     ctx.onstatechange = () => this.onStateChange()
     this.ctx = ctx
     this.graph = graph
+    this.rotary = null
     this.lastClock = { audio: -1, wall: performance.now() }
 
     if (!this.bank.has(synthKey('kick'))) {
@@ -482,23 +487,61 @@ export class AudioEngine {
    * is held on instead of struck again, as a player would keep the key down.
    */
   playKeys(note: KeysNoteSpec, time: number): void {
-    const ctx = this.ctx
     const graph = this.graph
-    if (!ctx || ctx.state === 'closed' || !graph) return
-    const start = Math.max(time, ctx.currentTime)
+    if (!graph) return
     const sustained = note.voice === 'pad' || note.voice === 'strings'
-    const key = `${note.voice}:${note.midi}`
-    if (sustained && !note.swell) {
+    this.playHeld(`${note.voice}:${note.midi}`, sustained && !note.swell, time, note.duration, 'keys', (ctx, start) =>
+      playKeysNote(ctx, graph.strips.keys.input, note, start)
+    )
+  }
+
+  /**
+   * Plays an organ note at an exact audio-clock time through the rotary
+   * speaker and the Organ channel. A key still held at the same pitch is
+   * kept down rather than struck again.
+   */
+  playOrgan(note: OrganNoteSpec, time: number): void {
+    const graph = this.graph
+    const ctx = this.ctx
+    if (!graph || !ctx) return
+    if (!this.rotary) {
+      this.rotary = new RotarySpeaker(ctx, graph.strips.organ.input)
+      this.rotary.set(this.rotarySpeed, ctx.currentTime)
+    }
+    const rotary = this.rotary
+    this.playHeld(`organ:${note.drawbars.join('')}:${note.midi}`, !note.swell, time, note.duration, 'organ', (c, start) =>
+      playOrganNote(c, rotary.input, note, start)
+    )
+  }
+
+  /** The organ's rotary speaker speed, from `time`. */
+  setRotary(speed: 'slow' | 'fast' | 'off', time: number): void {
+    this.rotarySpeed = speed
+    this.rotary?.set(speed, time)
+  }
+
+  private playHeld(
+    key: string,
+    mayHold: boolean,
+    time: number,
+    duration: number,
+    group: string,
+    play: (ctx: AudioContext, start: number) => Pick<KeysVoiceHandle, 'releaseAt' | 'end' | 'gain' | 'extend' | 'stop' | 'onEnded'>
+  ): void {
+    const ctx = this.ctx
+    if (!ctx || ctx.state === 'closed') return
+    const start = Math.max(time, ctx.currentTime)
+    if (mayHold) {
       const held = this.heldKeys.get(key)
       if (held && held.releaseAt >= start - 0.06 && held.releaseAt <= start + 0.25 && held.releaseAt > ctx.currentTime + 0.01) {
-        held.extend(start + note.duration)
+        held.extend(start + duration)
         for (const v of this.voices) if (v.gain === held.gain) v.end = held.end
         return
       }
     }
-    const h = playKeysNote(ctx, graph.strips.keys.input, note, start)
-    const voice: Voice = { src: h, gain: h.gain, group: 'keys', end: h.end }
-    if (sustained) this.heldKeys.set(key, h)
+    const h = play(ctx, start)
+    const voice: Voice = { src: h, gain: h.gain, group, end: h.end }
+    this.heldKeys.set(key, h)
     h.onEnded(() => {
       this.voices.delete(voice)
       if (this.heldKeys.get(key) === h) this.heldKeys.delete(key)
