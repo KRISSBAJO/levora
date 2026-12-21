@@ -14,6 +14,7 @@ import {
 import { sanitizeMixer, sanitizePresets, sanitizeRouting } from './mixer'
 import { sanitizeHardware } from './hardware'
 import { sanitizeRemote } from './remote'
+import { sanitizeBackup } from './backup'
 
 const THEMES: readonly ThemePreference[] = ['dark', 'light', 'system']
 
@@ -68,6 +69,7 @@ export function sanitizeSettings(input: unknown, base: AppSettings = DEFAULT_SET
   if ('remote' in src) out.remote = sanitizeRemote(src.remote, out.remote)
   if ('ai' in src) out.ai = sanitizeAi(src.ai, out.ai)
   if ('band' in src) out.band = sanitizeBand(src.band)
+  if ('backup' in src) out.backup = sanitizeBackup(src.backup, out.backup)
   return out
 }
 

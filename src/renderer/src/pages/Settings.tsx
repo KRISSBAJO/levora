@@ -1,5 +1,6 @@
 import { RemoteSettings } from '../remote/RemoteSettings'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import type { BackupStatus, BackupSummary } from '@shared/backup'
 import {
   MAX_TEMPO,
   MIN_TEMPO,
@@ -11,6 +12,7 @@ import {
 import { useEngineStatus, usePerformance } from '../audio/PerformanceContext'
 import type { OutputDevice } from '../audio/engine'
 import { bridge } from '../bridge'
+import { errorMessage } from '../ipcError'
 import { useSettings } from '../settings/SettingsContext'
 
 export function Settings() {
@@ -129,6 +131,8 @@ export function Settings() {
           )}
         </Field>
       </Section>
+
+      <BackupSettings />
 
       <Section title="About">
         <dl className="grid grid-cols-2 gap-y-2 py-4 text-sm sm:grid-cols-[180px_1fr]">
@@ -313,6 +317,228 @@ function AudioSettings() {
           Play test sound
         </button>
       </Field>
+    </Section>
+  )
+}
+
+const BUTTON = 'min-h-11 rounded-xl border border-line px-4 text-sm font-semibold hover:bg-raised disabled:opacity-50'
+const REASON: Record<BackupSummary['reason'], string> = {
+  manual: 'Saved by hand',
+  automatic: 'Automatic',
+  'before-restore': 'Before a restore'
+}
+
+const when = (iso: string): string => {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? 'Unknown date' : d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+}
+const size = (bytes: number): string => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`)
+const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`
+
+/** Phase 12A: whole-library backups, checked restore and a support report. */
+function BackupSettings() {
+  const { settings, update } = useSettings()
+  const [status, setStatus] = useState<BackupStatus | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
+  const [checked, setChecked] = useState<{ token: string; summary: BackupSummary } | null>(null)
+  const [showAll, setShowAll] = useState(false)
+
+  const refresh = useCallback(() => {
+    bridge.getBackupStatus().then(setStatus).catch(() => {})
+  }, [])
+  useEffect(refresh, [refresh])
+
+  const run = async (work: () => Promise<string | null>): Promise<void> => {
+    setBusy(true)
+    setMessage(null)
+    try {
+      const done = await work()
+      if (done) setMessage({ tone: 'ok', text: done })
+    } catch (err) {
+      setMessage({ tone: 'error', text: errorMessage(err) })
+    } finally {
+      setBusy(false)
+      refresh()
+    }
+  }
+
+  if (!settings) return null
+  const backup = settings.backup
+  const supported = status?.supported ?? false
+  const entries = status?.entries ?? []
+  const shown = showAll ? entries : entries.slice(0, 4)
+
+  return (
+    <Section title="Backup and recovery">
+      {status && !supported && (
+        <p className="py-4 text-sm text-muted">
+          Backups are made by the Levora desktop app. This preview keeps its library in the browser.
+        </p>
+      )}
+      {supported && (
+        <>
+          <Field label="Automatic backups" hint="Once a day when the library has changed, never while Levora is playing.">
+            <Toggle label="Automatic backups" checked={backup.auto} onChange={(auto) => void update({ backup: { ...backup, auto } })} />
+          </Field>
+          <Field label="Keep" hint="The oldest automatic backups are removed. Backups you save yourself are never removed.">
+            <Segmented
+              label="Automatic backups to keep"
+              value={String(backup.keep)}
+              options={(['5', '10', '20', '30'] as const).map((n) => [n, n] as const)}
+              onChange={(n) => void update({ backup: { ...backup, keep: Number(n) } })}
+            />
+          </Field>
+          <Field label="Back up now" hint="Everything: kits and their sounds, grooves, songs, services, history and settings, in one file.">
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                className={BUTTON}
+                onClick={() =>
+                  void run(async () => {
+                    const r = await bridge.backupNow()
+                    return r.saved ? `Backup saved to ${r.path}` : null
+                  })
+                }
+              >
+                Save a backup…
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                className={BUTTON}
+                onClick={() =>
+                  void run(async () => {
+                    await bridge.backupToFolder()
+                    return 'Backup added to the backups folder.'
+                  })
+                }
+              >
+                Back up to the folder
+              </button>
+            </div>
+          </Field>
+          <Field label="Restore" hint="Checks the backup completely before anything changes.">
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                className={BUTTON}
+                onClick={() =>
+                  void run(async () => {
+                    const c = await bridge.checkBackupFile()
+                    if (c) setChecked(c)
+                    return null
+                  })
+                }
+              >
+                Restore from a file…
+              </button>
+              <button type="button" className={BUTTON} onClick={() => void bridge.openBackupsFolder()}>
+                Open backups folder
+              </button>
+            </div>
+          </Field>
+
+          {checked && (
+            <div role="alertdialog" aria-label="Restore this backup?" className="my-4 rounded-xl border border-danger/50 bg-danger/5 p-4">
+              <h3 className="font-semibold">Restore this backup?</h3>
+              <p className="mt-1 text-sm">
+                {when(checked.summary.createdAt)} · {REASON[checked.summary.reason]} · Levora {checked.summary.appVersion} · {size(checked.summary.bytes)}
+              </p>
+              <p className="mt-1 text-sm text-muted" aria-label="Backup contents">
+                {plural(checked.summary.counts.kits, 'kit')}, {plural(checked.summary.counts.samples, 'sound')},{' '}
+                {plural(checked.summary.counts.grooves, 'groove')}, {plural(checked.summary.counts.songs, 'song')},{' '}
+                {plural(checked.summary.counts.setlists, 'service')}, {plural(checked.summary.counts.performances, 'performance')} in the history.
+              </p>
+              <p className="mt-2 text-sm">
+                It replaces the whole library on this computer. Levora first saves the current library to the backups folder, so this can be
+                undone, then restarts.
+              </p>
+              <div className="mt-3 flex gap-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="min-h-11 rounded-xl bg-danger px-4 text-sm font-semibold text-white disabled:opacity-50"
+                  onClick={() =>
+                    void run(async () => {
+                      await bridge.restoreBackup(checked.token)
+                      return 'Restoring… Levora is restarting.'
+                    })
+                  }
+                >
+                  Restore and restart
+                </button>
+                <button type="button" className={BUTTON} onClick={() => setChecked(null)}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="py-4">
+            <div className="font-medium">In the backups folder</div>
+            {status?.lastError && (
+              <p role="alert" className="mt-2 text-sm text-danger">
+                The last automatic backup failed: {status.lastError}
+              </p>
+            )}
+            {entries.length === 0 ? (
+              <p className="mt-1 text-sm text-muted">None yet. The first automatic backup is made shortly after Levora starts.</p>
+            ) : (
+              <ul aria-label="Backups in the folder" className="mt-2 divide-y divide-line">
+                {shown.map((b) => (
+                  <li key={b.name} className="flex items-center justify-between gap-3 py-2 text-sm">
+                    <span>
+                      {when(b.createdAt)} <span className="text-muted">· {REASON[b.reason]} · {size(b.bytes)}</span>
+                    </span>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      aria-label={`Restore the backup from ${when(b.createdAt)}`}
+                      className="min-h-9 rounded-lg border border-line px-3 text-sm hover:bg-raised disabled:opacity-50"
+                      onClick={() =>
+                        void run(async () => {
+                          setChecked(await bridge.checkFolderBackup(b.name))
+                          return null
+                        })
+                      }
+                    >
+                      Restore…
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {entries.length > 4 && (
+              <button type="button" className="mt-2 text-sm text-accent" onClick={() => setShowAll(!showAll)}>
+                {showAll ? 'Show fewer' : `Show all ${entries.length}`}
+              </button>
+            )}
+          </div>
+        </>
+      )}
+      <Field label="Support report" hint="Version, setup and recent errors, to send to support. No songs, names or network addresses.">
+        <button
+          type="button"
+          disabled={busy}
+          className={BUTTON}
+          onClick={() =>
+            void run(async () => {
+              const r = await bridge.saveSupportReport()
+              return r.saved ? `Report saved to ${r.path}` : null
+            })
+          }
+        >
+          Save a support report…
+        </button>
+      </Field>
+      {message && (
+        <p role={message.tone === 'error' ? 'alert' : 'status'} className={`pb-4 text-sm ${message.tone === 'error' ? 'text-danger' : 'text-accent'}`}>
+          {message.text}
+        </p>
+      )}
     </Section>
   )
 }

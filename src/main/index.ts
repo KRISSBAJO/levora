@@ -1,6 +1,9 @@
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, powerSaveBlocker, shell } from 'electron'
-import { readFileSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
+import { BackupService } from './backup/backupService'
+import { autoBackupDue, BACKUP_EXTENSION, buildSupportReport, supportSettings } from '@shared/backup'
 import type { Kit } from '@shared/kit'
 import { SampleStore } from './kits/sampleStore'
 import { KitRepository } from './kits/kitRepository'
@@ -26,6 +29,8 @@ let grooves: GrooveRepository | null = null
 let library: LibraryRepository | null = null
 let remote: RemoteServer | null = null
 let recoveredFromBackup = false
+let backups: BackupService | null = null
+let backupTimer: NodeJS.Timeout | null = null
 /** A performance is running (reported by the renderer). */
 let performing = false
 let powerBlockId: number | null = null
@@ -123,6 +128,109 @@ function createWindow(settings: AppSettings): void {
   }
 }
 
+/**
+ * Makes an automatic backup when one is due. Never while a performance is
+ * running: the next check (hourly) catches up.
+ */
+function maybeAutoBackup(): void {
+  const settings = settingsRepo?.get()
+  if (!backups || !settings?.backup.auto || performing) return
+  const newest = backups.list().find((b) => b.reason === 'automatic')
+  if (!autoBackupDue(newest ? new Date(newest.createdAt) : null, new Date(), backups.libraryChangedAt())) return
+  try {
+    backups.writeToFolder('automatic', settings.backup.keep)
+    backups.lastError = null
+  } catch (err) {
+    backups.lastError = (err as Error).message
+    logError({ source: 'main', message: `Automatic backup failed: ${(err as Error).message}` })
+  }
+}
+
+function registerBackupIpc(): void {
+  const status = () => ({ supported: true, folder: backups!.folder, entries: backups!.list(), lastError: backups!.lastError })
+  ipcMain.handle(IPC.backupStatus, status)
+  ipcMain.handle(IPC.backupNow, async () => {
+    const stamp = new Date().toISOString().slice(0, 10)
+    const result = await dialog.showSaveDialog(mainWindow!, {
+      title: 'Back up the Levora library',
+      defaultPath: `Levora backup ${stamp}.${BACKUP_EXTENSION}`,
+      filters: [{ name: 'Levora backup', extensions: [BACKUP_EXTENSION] }]
+    })
+    if (result.canceled || !result.filePath) return { saved: false }
+    backups!.writeTo(result.filePath, 'manual')
+    return { saved: true, path: result.filePath }
+  })
+  ipcMain.handle(IPC.backupToFolder, () => backups!.writeToFolder('automatic', settingsRepo!.get().backup.keep))
+  ipcMain.handle(IPC.backupCheckFile, async () => {
+    const result = await dialog.showOpenDialog(mainWindow!, {
+      title: 'Restore a Levora backup',
+      properties: ['openFile'],
+      filters: [{ name: 'Levora backup', extensions: [BACKUP_EXTENSION] }]
+    })
+    const path = result.filePaths[0]
+    if (result.canceled || !path) return null
+    return backups!.check(readFileSync(path, 'utf8'), database?.schemaVersion ?? 0)
+  })
+  ipcMain.handle(IPC.backupCheckFolder, (_e, name: unknown) =>
+    backups!.check(backups!.readEntry(String(name)), database?.schemaVersion ?? 0)
+  )
+  ipcMain.handle(IPC.backupRestore, async (_e, token: unknown) => {
+    if (performing) throw new Error('Stop the performance before restoring a backup.')
+    const checked = backups!.take(String(token))
+    // The library being replaced is kept, so a restore can always be undone.
+    backups!.writeToFolder('before-restore', settingsRepo!.get().backup.keep)
+    if (backupTimer) clearInterval(backupTimer)
+    await remote?.stop()
+    database?.close()
+    database = null
+    backups!.install(checked)
+    quitConfirmed = true
+    app.relaunch()
+    app.exit(0)
+  })
+  ipcMain.handle(IPC.backupOpenFolder, async () => {
+    mkdirSync(backups!.folder, { recursive: true })
+    await shell.openPath(backups!.folder)
+  })
+  ipcMain.handle(IPC.supportReport, async () => {
+    const settings = settingsRepo!.get()
+    const list = backups!.list()
+    const one = (sql: string): number => Number(database?.scalar<number>(sql) ?? 0)
+    const text = buildSupportReport({
+      generatedAt: new Date(),
+      app: {
+        version: app.getVersion(),
+        platform: `${process.platform} ${process.arch}`,
+        electron: process.versions.electron,
+        chrome: process.versions.chrome,
+        node: process.versions.node,
+        schemaVersion: database?.schemaVersion ?? 0
+      },
+      counts: {
+        kits: one('SELECT count(*) FROM kits'),
+        samples: one('SELECT count(*) FROM samples'),
+        grooves: one('SELECT count(*) FROM grooves'),
+        songs: one("SELECT count(*) FROM library WHERE kind = 'song'"),
+        setlists: one("SELECT count(*) FROM library WHERE kind = 'setlist'"),
+        performances: one('SELECT count(*) FROM performances')
+      },
+      settings: supportSettings(settings),
+      backups: { auto: settings.backup.auto, keep: settings.backup.keep, newest: list[0]?.createdAt ?? null, count: list.length, lastError: backups!.lastError },
+      recoveredFromBackup,
+      errors: errorRepo?.recent(50) ?? [],
+      homeDir: homedir()
+    })
+    const result = await dialog.showSaveDialog(mainWindow!, {
+      title: 'Save a support report',
+      defaultPath: `Levora support report ${new Date().toISOString().slice(0, 10)}.txt`,
+      filters: [{ name: 'Text', extensions: ['txt'] }]
+    })
+    if (result.canceled || !result.filePath) return { saved: false }
+    writeFileSync(result.filePath, text)
+    return { saved: true, path: result.filePath }
+  })
+}
+
 /** Starts, moves or stops the phone remote to match the settings. */
 async function applyRemote(settings: AppSettings): Promise<void> {
   if (!remote) return
@@ -178,6 +286,7 @@ function registerIpc(): void {
     }
   })
   ipcMain.handle(IPC.getSystemIsDark, () => nativeTheme.shouldUseDarkColors)
+  registerBackupIpc()
 
   ipcMain.handle(IPC.listSamples, () => samples!.list())
   ipcMain.handle(IPC.importSample, (_e, name: unknown, data: unknown) => {
@@ -291,6 +400,13 @@ if (!app.requestSingleInstanceLock()) {
     kits = new KitRepository(database)
     grooves = new GrooveRepository(database)
     library = new LibraryRepository(database)
+    backups = new BackupService({
+      database: () => database,
+      databasePath: databasePath(),
+      samplesDir: join(app.getPath('userData'), 'samples'),
+      folder: join(app.getPath('userData'), 'backups'),
+      appVersion: app.getVersion()
+    })
     remote = new RemoteServer({
       store: new DeviceRepository(database),
       newDeviceRole: () => settingsRepo!.get().remote.newDeviceRole,
@@ -306,6 +422,9 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc()
     createWindow(settingsRepo.get())
     void applyRemote(settingsRepo.get())
+    // First check a little after start (not during it), then hourly.
+    setTimeout(maybeAutoBackup, 90_000)
+    backupTimer = setInterval(maybeAutoBackup, 60 * 60 * 1000)
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0 && settingsRepo) createWindow(settingsRepo.get())
@@ -317,6 +436,7 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   app.on('before-quit', () => {
+    if (backupTimer) clearInterval(backupTimer)
     void remote?.stop()
     try {
       database?.close()

@@ -4,7 +4,7 @@ import initSqlJs, { type Database as SqlDatabase, type SqlJsStatic } from 'sql.j
 import { MIGRATIONS } from './migrations'
 
 let sqlPromise: Promise<SqlJsStatic> | null = null
-function loadSql(): Promise<SqlJsStatic> {
+export function loadSql(): Promise<SqlJsStatic> {
   if (!sqlPromise) sqlPromise = initSqlJs()
   return sqlPromise
 }
@@ -134,6 +134,13 @@ export class LevoraDatabase {
     if (existsSync(this.filePath)) copyFileSync(this.filePath, this.filePath + '.bak')
     renameSync(tmp, this.filePath)
     this.dirty = false
+  }
+
+  /** The whole database as it stands now, for a backup. */
+  snapshot(): Uint8Array {
+    const data = this.db.export()
+    this.db.run('PRAGMA foreign_keys = ON')
+    return data
   }
 
   get hasUnsavedChanges(): boolean {

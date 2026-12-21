@@ -1,3 +1,4 @@
+import { DEFAULT_BACKUP, type BackupEntry, type BackupStatus, type BackupSettings, type BackupSummary } from './backup'
 import { DEFAULT_AI, type AiSettings } from './ai/settings'
 import { DEFAULT_BAND, type BandSettings } from './band/settings'
 import { DEFAULT_REMOTE, type RemoteRole, type RemoteSettings, type RemoteState, type RemoteStatus } from './remote'
@@ -52,6 +53,8 @@ export interface AppSettings {
   remote: RemoteSettings
   /** The AI drummer (Phase 10). */
   ai: AiSettings
+  /** Automatic library backups (Phase 12A). */
+  backup: BackupSettings
   /** The virtual band (Phase 11). */
   band: BandSettings
 }
@@ -95,7 +98,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   hardware: DEFAULT_HARDWARE,
   remote: DEFAULT_REMOTE,
   ai: DEFAULT_AI,
-  band: DEFAULT_BAND
+  band: DEFAULT_BAND,
+  backup: DEFAULT_BACKUP
 }
 
 export interface AppInfo {
@@ -185,6 +189,21 @@ export interface LevoraBridge {
   openDataFolder(): Promise<void>
   onSystemThemeChange(listener: (isDark: boolean) => void): () => void
   getSystemIsDark(): Promise<boolean>
+  /* Backup and recovery (Phase 12A). */
+  getBackupStatus(): Promise<BackupStatus>
+  /** Saves a backup of the whole library where the operator chooses. */
+  backupNow(): Promise<ExportResult>
+  /** Makes an automatic-style backup in the backups folder now. */
+  backupToFolder(): Promise<BackupEntry>
+  /** Opens a backup file and checks it completely; null if cancelled. Nothing is changed. */
+  checkBackupFile(): Promise<{ token: string; summary: BackupSummary } | null>
+  /** Checks one of the backups in the backups folder. */
+  checkFolderBackup(name: string): Promise<{ token: string; summary: BackupSummary }>
+  /** Replaces the library with a checked backup (after a safety backup) and restarts Levora. */
+  restoreBackup(token: string): Promise<void>
+  openBackupsFolder(): Promise<void>
+  /** Saves a plain-text report for support: setup and recent errors, not the library. */
+  saveSupportReport(): Promise<ExportResult>
 }
 
 /** IPC channel names, kept in one place so main and preload cannot drift. */
@@ -227,5 +246,13 @@ export const IPC = {
   remoteForget: 'levora:remote:forget',
   remotePublish: 'levora:remote:publish',
   remoteStatusChanged: 'levora:remote:status-changed',
-  remoteCommand: 'levora:remote:command'
+  remoteCommand: 'levora:remote:command',
+  backupStatus: 'levora:backup:status',
+  backupNow: 'levora:backup:now',
+  backupToFolder: 'levora:backup:to-folder',
+  backupCheckFile: 'levora:backup:check-file',
+  backupCheckFolder: 'levora:backup:check-folder',
+  backupRestore: 'levora:backup:restore',
+  backupOpenFolder: 'levora:backup:open-folder',
+  supportReport: 'levora:support:report'
 } as const

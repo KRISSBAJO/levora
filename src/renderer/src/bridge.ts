@@ -1,6 +1,7 @@
 import type { RemoteStatus } from '@shared/remote'
 import { DEFAULT_SETTINGS, type AppSettings, type LevoraBridge } from '@shared/types'
 import { sanitizeSettings } from '@shared/settings'
+import { buildSupportReport, supportSettings } from '@shared/backup'
 import { builtInGrooves } from '@shared/builtinGrooves'
 import { isBuiltInGroove, sanitizeGroove, type Groove } from '@shared/groove'
 import { builtInKit, isBuiltIn, kitSampleIds, sanitizeKit, type Kit, type SampleInfo } from '@shared/kit'
@@ -29,6 +30,8 @@ const HISTORY_KEY = 'levora.history'
  * Stand-in used when the renderer runs without Electron (tests, or opening
  * the dev server in a plain browser). Settings persist in localStorage.
  */
+const DESKTOP_ONLY = 'Backups are made by the Levora desktop app.'
+
 const UNSUPPORTED_REMOTE: RemoteStatus = { supported: false, running: false, port: 0, urls: [], pairing: null, devices: [], error: null }
 
 export function createBrowserBridge(storage: Storage = window.localStorage): LevoraBridge {
@@ -265,6 +268,41 @@ export function createBrowserBridge(storage: Storage = window.localStorage): Lev
     },
     async getSystemIsDark() {
       return media?.matches ?? true
+    },
+    // The browser preview keeps no library on disk, so there is nothing to back up.
+    async getBackupStatus() {
+      return { supported: false, folder: '', entries: [], lastError: null }
+    },
+    async backupNow() {
+      throw new Error(DESKTOP_ONLY)
+    },
+    async backupToFolder() {
+      throw new Error(DESKTOP_ONLY)
+    },
+    async checkBackupFile() {
+      throw new Error(DESKTOP_ONLY)
+    },
+    async checkFolderBackup() {
+      throw new Error(DESKTOP_ONLY)
+    },
+    async restoreBackup() {
+      throw new Error(DESKTOP_ONLY)
+    },
+    async openBackupsFolder() {},
+    async saveSupportReport() {
+      const s = read()
+      const info = await this.getInfo()
+      const text = buildSupportReport({
+        generatedAt: new Date(),
+        app: { ...info, schemaVersion: 0 },
+        counts: null,
+        settings: supportSettings(s),
+        backups: { auto: s.backup.auto, keep: s.backup.keep, newest: null, count: 0, lastError: null },
+        recoveredFromBackup: false,
+        errors: [],
+        homeDir: ''
+      })
+      return this.saveTextFile({ defaultName: 'levora-support-report', extension: 'txt', filterName: 'Text', content: text })
     },
     onSystemThemeChange(listener) {
       if (!media) return () => {}
