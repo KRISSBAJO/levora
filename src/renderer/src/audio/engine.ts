@@ -1,0 +1,434 @@
+import type { LatencyMode } from '@shared/types'
+import { SampleBank } from './sampleBank'
+import { CHOKE_GROUP, DRUM_SOUNDS, renderSound, type DrumSound } from './synthKit'
+
+export type EngineState = 'unavailable' | 'idle' | 'running' | 'suspended' | 'recovering' | 'error'
+
+export interface EngineStatus {
+  state: EngineState
+  sampleRate: number
+  /** Device + browser output latency, ms. */
+  outputLatencyMs: number
+  deviceId: string
+  /** Set when the chosen output could not be used. */
+  deviceWarning: string | null
+  /** Times the engine brought the audio device back after an interruption. */
+  recoveries: number
+  voices: number
+  sampleMemoryBytes: number
+  message: string | null
+}
+
+export interface OutputDevice {
+  deviceId: string
+  label: string
+}
+
+interface Voice {
+  src: AudioBufferSourceNode
+  gain: GainNode
+  group?: string
+  end: number
+}
+
+type SinkContext = AudioContext & { setSinkId?(id: string): Promise<void>; sinkId?: string }
+
+/**
+ * Levora's audio output.
+ *
+ * Signal path: voices → drum bus / click bus → master gain → limiter → device.
+ * The limiter is a safety net against sudden overloads in a PA system.
+ *
+ * Timing: everything is scheduled on AudioContext.currentTime, the sound
+ * card's own clock. The engine never plays "now"; it plays "at time t",
+ * which is what keeps the beat steady when the UI is busy.
+ *
+ * Reliability:
+ * - The audio clock is watched; if the device stalls or the context is lost,
+ *   the context is rebuilt and listeners are told so the beat grid can be
+ *   moved onto the new clock without losing the musical position.
+ * - If the selected output device disappears, playback moves to the system
+ *   default instead of stopping.
+ * - When Web Audio is unavailable (tests), the engine keeps a wall clock and
+ *   stays silent, so everything above it still works.
+ */
+export class AudioEngine {
+  private ctx: SinkContext | null = null
+  private master: GainNode | null = null
+  private drumsBus: GainNode | null = null
+  private clickBus: GainNode | null = null
+  private voices = new Set<Voice>()
+  private listeners = new Set<(s: EngineStatus) => void>()
+  private resetListeners = new Set<(now: number) => void>()
+  private watchdog: ReturnType<typeof setInterval> | null = null
+  private lastClock = { audio: -1, wall: 0 }
+  private wantRunning = false
+  private masterVolume = 0.8
+  private clickVolume = 0.7
+  private latencyMode: LatencyMode = 'interactive'
+  private rebuildPending = false
+  readonly bank = new SampleBank()
+
+  private status: EngineStatus = {
+    state: AudioEngine.supported() ? 'idle' : 'unavailable',
+    sampleRate: 0,
+    outputLatencyMs: 0,
+    deviceId: '',
+    deviceWarning: null,
+    recoveries: 0,
+    voices: 0,
+    sampleMemoryBytes: 0,
+    message: null
+  }
+
+  static supported(): boolean {
+    return typeof window !== 'undefined' && typeof window.AudioContext === 'function'
+  }
+
+  constructor() {
+    if (typeof navigator !== 'undefined' && navigator.mediaDevices?.addEventListener) {
+      navigator.mediaDevices.addEventListener('devicechange', () => void this.checkDevice())
+    }
+  }
+
+  /* ---------- status ---------- */
+
+  getStatus(): EngineStatus {
+    return this.status
+  }
+
+  subscribe(listener: (s: EngineStatus) => void): () => void {
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
+  }
+
+  /** Called with the new clock time when the audio context had to be rebuilt. */
+  onReset(listener: (now: number) => void): () => void {
+    this.resetListeners.add(listener)
+    return () => this.resetListeners.delete(listener)
+  }
+
+  private setStatus(patch: Partial<EngineStatus>): void {
+    this.status = {
+      ...this.status,
+      ...patch,
+      voices: this.voices.size,
+      sampleMemoryBytes: this.bank.stats().bytes
+    }
+    for (const l of this.listeners) l(this.status)
+  }
+
+  /* ---------- lifecycle ---------- */
+
+  /** Current time on the audio clock, seconds. */
+  now(): number {
+    return this.ctx ? this.ctx.currentTime : performance.now() / 1000
+  }
+
+  /** Seconds between scheduling a sound and hearing it. */
+  get outputLatency(): number {
+    if (!this.ctx) return 0
+    return (this.ctx.outputLatency || 0) + (this.ctx.baseLatency || 0)
+  }
+
+  /**
+   * Creates the audio context if needed and makes sure it is running.
+   * `hold` marks a performance in progress, which turns on recovery.
+   */
+  async ensureRunning(hold = true): Promise<void> {
+    if (hold) this.wantRunning = true
+    if (!AudioEngine.supported()) return
+    if (!this.ctx || this.ctx.state === 'closed') this.build()
+    if (this.ctx && this.ctx.state !== 'running') {
+      try {
+        await this.ctx.resume()
+      } catch (err) {
+        this.setStatus({ state: 'error', message: `Audio device could not start: ${(err as Error).message}` })
+      }
+    }
+    this.startWatchdog()
+    this.refreshStatus()
+  }
+
+  /** The performance has stopped: the device may idle, and pending changes apply. */
+  idle(): void {
+    this.wantRunning = false
+    if (this.rebuildPending) {
+      this.rebuildPending = false
+      this.rebuild(false)
+    }
+  }
+
+  private build(): void {
+    const ctx = new AudioContext({ latencyHint: this.latencyMode }) as SinkContext
+    const limiter = ctx.createDynamicsCompressor()
+    limiter.threshold.value = -3
+    limiter.knee.value = 0
+    limiter.ratio.value = 20
+    limiter.attack.value = 0.001
+    limiter.release.value = 0.1
+
+    const master = ctx.createGain()
+    master.gain.value = this.masterVolume
+    const drums = ctx.createGain()
+    const click = ctx.createGain()
+    click.gain.value = this.clickVolume
+    drums.connect(master)
+    click.connect(master)
+    master.connect(limiter)
+    limiter.connect(ctx.destination)
+
+    ctx.onstatechange = () => this.onStateChange()
+    this.ctx = ctx
+    this.master = master
+    this.drumsBus = drums
+    this.clickBus = click
+    this.lastClock = { audio: -1, wall: performance.now() }
+
+    if (!this.bank.has('kick')) {
+      for (const sound of DRUM_SOUNDS) {
+        this.bank.add(sound, renderSound(sound, ctx.sampleRate, (ch, len, rate) => ctx.createBuffer(ch, len, rate)), {
+          pinned: true
+        })
+      }
+    }
+    if (this.status.deviceId) void this.applySink(this.status.deviceId)
+    this.refreshStatus()
+  }
+
+  /** Throws away the audio context and builds a new one. */
+  private rebuild(recovering: boolean): void {
+    const old = this.ctx
+    this.voices.clear()
+    this.ctx = null
+    if (old) {
+      old.onstatechange = null
+      void old.close().catch(() => {})
+    }
+    if (!AudioEngine.supported()) return
+    this.build()
+    if (recovering) {
+      this.setStatus({ recoveries: this.status.recoveries + 1, state: 'recovering' })
+      void this.ctx!.resume().then(() => {
+        this.refreshStatus()
+        const now = this.now()
+        for (const l of this.resetListeners) l(now)
+      })
+    }
+  }
+
+  private onStateChange(): void {
+    const ctx = this.ctx
+    if (!ctx) return
+    if (this.wantRunning && ctx.state !== 'running' && ctx.state !== 'closed') {
+      // The OS or another app took the device (call, sleep, Bluetooth switch).
+      this.setStatus({ state: 'recovering' })
+      setTimeout(() => {
+        if (this.ctx === ctx && this.wantRunning && ctx.state !== 'running') {
+          void ctx.resume().then(
+            () => this.setStatus({ recoveries: this.status.recoveries + 1 }),
+            () => this.rebuild(true)
+          )
+        }
+      }, 250)
+    }
+    if (this.wantRunning && ctx.state === 'closed') this.rebuild(true)
+    this.refreshStatus()
+  }
+
+  /** Detects a frozen audio clock (device hang) and rebuilds. */
+  private startWatchdog(): void {
+    if (this.watchdog) return
+    this.watchdog = setInterval(() => {
+      const ctx = this.ctx
+      if (!ctx || !this.wantRunning || ctx.state !== 'running') {
+        this.lastClock = { audio: -1, wall: performance.now() }
+        return
+      }
+      const wall = performance.now()
+      if (ctx.currentTime !== this.lastClock.audio) {
+        this.lastClock = { audio: ctx.currentTime, wall }
+      } else if (wall - this.lastClock.wall > 1500) {
+        this.lastClock = { audio: -1, wall }
+        this.rebuild(true)
+      }
+      this.pruneVoices()
+    }, 500)
+  }
+
+  private refreshStatus(): void {
+    const ctx = this.ctx
+    if (!ctx) return this.setStatus({})
+    const state: EngineState =
+      ctx.state === 'running' ? 'running' : ctx.state === 'suspended' ? (this.wantRunning ? 'recovering' : 'suspended') : 'idle'
+    this.setStatus({
+      state,
+      sampleRate: ctx.sampleRate,
+      outputLatencyMs: Math.round(this.outputLatency * 1000),
+      message: state === 'running' ? null : this.status.message
+    })
+  }
+
+  /* ---------- playing ---------- */
+
+  /** Schedules a sound at an exact audio-clock time. */
+  trigger(sound: DrumSound, time: number, opts: { velocity: number; bus: 'drums' | 'click' }): void {
+    const ctx = this.ctx
+    const buffer = this.bank.get(sound)
+    if (!ctx || !buffer || ctx.state === 'closed') return
+
+    const group = CHOKE_GROUP[sound]
+    if (group) {
+      for (const v of this.voices) {
+        if (v.group === group && v.end > time) {
+          v.gain.gain.setTargetAtTime(0, Math.max(time, ctx.currentTime), 0.008)
+          try {
+            v.src.stop(Math.max(time, ctx.currentTime) + 0.06)
+          } catch {
+            /* already stopped */
+          }
+          v.end = time
+        }
+      }
+    }
+
+    const src = ctx.createBufferSource()
+    src.buffer = buffer
+    const gain = ctx.createGain()
+    // Perceived loudness is closer to the square of velocity.
+    gain.gain.value = opts.velocity * opts.velocity
+    src.connect(gain)
+    gain.connect(opts.bus === 'click' ? this.clickBus! : this.drumsBus!)
+    const start = Math.max(time, ctx.currentTime)
+    src.start(start)
+    const voice: Voice = { src, gain, group, end: start + buffer.duration }
+    src.onended = () => {
+      gain.disconnect()
+      this.voices.delete(voice)
+    }
+    this.voices.add(voice)
+  }
+
+  /** Stops every sound, including ones scheduled for the future. */
+  stopAll(fadeSeconds = 0.012): void {
+    const ctx = this.ctx
+    if (!ctx) return
+    const now = ctx.currentTime
+    for (const v of this.voices) {
+      try {
+        v.gain.gain.cancelScheduledValues(now)
+        v.gain.gain.setValueAtTime(v.gain.gain.value, now)
+        v.gain.gain.linearRampToValueAtTime(0, now + fadeSeconds)
+        v.src.stop(now + fadeSeconds + 0.005)
+      } catch {
+        /* already stopped */
+      }
+    }
+    this.voices.clear()
+    this.setStatus({})
+  }
+
+  /** Emergency: silence on the very next audio block, no fade. */
+  panic(): void {
+    const ctx = this.ctx
+    if (!ctx || !this.master) return
+    const now = ctx.currentTime
+    this.master.gain.cancelScheduledValues(now)
+    this.master.gain.setValueAtTime(0, now)
+    for (const v of this.voices) {
+      try {
+        v.src.stop()
+      } catch {
+        /* already stopped */
+      }
+      v.gain.disconnect()
+    }
+    this.voices.clear()
+    // Bring the master back once everything has gone, ready for the next Play.
+    this.master.gain.setValueAtTime(0, now + 0.05)
+    this.master.gain.linearRampToValueAtTime(this.masterVolume, now + 0.08)
+    this.setStatus({})
+  }
+
+  private pruneVoices(): void {
+    if (!this.ctx) return
+    const now = this.ctx.currentTime
+    for (const v of this.voices) if (v.end < now - 1) this.voices.delete(v)
+  }
+
+  /* ---------- settings ---------- */
+
+  setMasterVolume(v: number): void {
+    this.masterVolume = v
+    if (this.ctx && this.master) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02)
+  }
+
+  setClickVolume(v: number): void {
+    this.clickVolume = v
+    if (this.ctx && this.clickBus) this.clickBus.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02)
+  }
+
+  /** Latency is fixed when the context is created: applies now if idle, else after the next Stop. */
+  setLatencyMode(mode: LatencyMode): void {
+    if (mode === this.latencyMode) return
+    this.latencyMode = mode
+    if (!this.ctx) return
+    if (this.wantRunning) this.rebuildPending = true
+    else this.rebuild(false)
+  }
+
+  async setOutputDevice(deviceId: string): Promise<void> {
+    this.setStatus({ deviceId })
+    if (this.ctx) await this.applySink(deviceId)
+  }
+
+  private async applySink(deviceId: string): Promise<void> {
+    const ctx = this.ctx
+    if (!ctx?.setSinkId) {
+      if (deviceId) this.setStatus({ deviceWarning: 'This system cannot choose an output device. Using the default.' })
+      return
+    }
+    try {
+      await ctx.setSinkId(deviceId)
+      this.setStatus({ deviceWarning: null })
+    } catch {
+      await ctx.setSinkId('').catch(() => {})
+      this.setStatus({ deviceWarning: 'The chosen output is not available. Using the system default.' })
+    }
+    this.refreshStatus()
+  }
+
+  private async checkDevice(): Promise<void> {
+    const id = this.status.deviceId
+    if (!id || !this.ctx) return
+    const devices = await this.listOutputDevices()
+    if (!devices.some((d) => d.deviceId === id)) {
+      await this.ctx.setSinkId?.('').catch(() => {})
+      this.setStatus({ deviceWarning: 'The chosen output was disconnected. Playing through the system default.' })
+    } else if (this.status.deviceWarning) {
+      await this.applySink(id)
+    }
+  }
+
+  async listOutputDevices(): Promise<OutputDevice[]> {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.enumerateDevices) return []
+    try {
+      const all = await navigator.mediaDevices.enumerateDevices()
+      return all
+        .filter((d) => d.kind === 'audiooutput' && d.deviceId !== 'default' && d.deviceId !== 'communications')
+        .map((d, i) => ({ deviceId: d.deviceId, label: d.label || `Output ${i + 1}` }))
+    } catch {
+      return []
+    }
+  }
+
+  /** Short kick–hat–snare phrase for checking the output. */
+  async testSound(): Promise<void> {
+    await this.ensureRunning(false)
+    const t = this.now() + 0.05
+    this.trigger('kick', t, { velocity: 0.9, bus: 'drums' })
+    this.trigger('hatClosed', t + 0.25, { velocity: 0.6, bus: 'drums' })
+    this.trigger('snare', t + 0.5, { velocity: 0.85, bus: 'drums' })
+    this.trigger('clickAccent', t + 0.75, { velocity: 0.8, bus: 'click' })
+  }
+}

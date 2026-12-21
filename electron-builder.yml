@@ -1,0 +1,34 @@
+appId: app.levora.desktop
+productName: Levora
+copyright: Copyright © 2026 Levora
+directories:
+  buildResources: build
+  output: release/${version}
+files:
+  - out/**
+  - package.json
+asarUnpack:
+  - node_modules/sql.js/dist/*.wasm
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  artifactName: Levora-Setup-${version}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  shortcutName: Levora
+mac:
+  category: public.app-category.music
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+  artifactName: Levora-${version}-${arch}.${ext}
+  # Microphone access is needed from Phase 10 (live listening).
+  extendInfo:
+    NSMicrophoneUsageDescription: Levora listens to live music to follow tempo and sections.
+linux:
+  target: [AppImage]
+  category: Audio

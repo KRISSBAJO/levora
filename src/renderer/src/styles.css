@@ -1,0 +1,86 @@
+@import 'tailwindcss';
+
+/* Levora's palette: a dark stage with warm light. Every colour is a variable so
+   the light theme is a swap of values, not a second set of classes. */
+:root,
+[data-theme='dark'] {
+  --bg: #0b0d12;
+  --surface: #12151c;
+  --raised: #1a1e28;
+  --line: #262b37;
+  --text: #ecebe6;
+  --muted: #8d93a3;
+  --accent: #e9a23b;
+  --accent-ink: #1a1206;
+  --accent-soft: rgb(233 162 59 / 0.14);
+  --ok: #4fbf8a;
+  --danger: #ef5d5d;
+  color-scheme: dark;
+}
+
+[data-theme='light'] {
+  --bg: #f6f5f2;
+  --surface: #ffffff;
+  --raised: #efede8;
+  --line: #dedad2;
+  --text: #191b21;
+  --muted: #646a78;
+  --accent: #b86e0c;
+  --accent-ink: #ffffff;
+  --accent-soft: rgb(184 110 12 / 0.11);
+  --ok: #1f8a58;
+  --danger: #c93636;
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-ok: var(--ok);
+  --color-danger: var(--danger);
+  --font-sans: 'Segoe UI Variable', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  overflow: hidden;
+}
+
+input,
+textarea,
+select {
+  user-select: text;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 999px;
+  border: 2px solid var(--bg);
+}

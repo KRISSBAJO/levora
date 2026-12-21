@@ -1,0 +1,95 @@
+/**
+ * Types shared by the main process, the preload bridge and the renderer.
+ * Nothing in this file may import Electron or Node APIs.
+ */
+
+export type ThemePreference = 'dark' | 'light' | 'system'
+
+export interface AppSettings {
+  theme: ThemePreference
+  /** Show the full-width navigation labels (false = icon rail). */
+  sidebarExpanded: boolean
+  /** Ask before quitting while a performance is running (used from Phase 5). */
+  confirmQuitDuringPerformance: boolean
+  /** Default tempo for new sessions, in BPM. */
+  defaultTempo: number
+  /** Default time signature for new sessions. */
+  defaultTimeSignature: TimeSignature
+  /** Audio output device id; '' means the system default. */
+  outputDeviceId: string
+  /** Trade latency for stability: 'interactive' is lowest latency. */
+  latencyMode: LatencyMode
+  /** 0–1. */
+  masterVolume: number
+  /** 0–1. Count-in and metronome. */
+  clickVolume: number
+  /** Play the metronome click during the performance, not just the count-in. */
+  metronome: boolean
+}
+
+export type TimeSignature = '4/4' | '3/4' | '6/8' | '12/8' | '2/4'
+export type LatencyMode = 'interactive' | 'balanced' | 'playback'
+
+export const TIME_SIGNATURES: readonly TimeSignature[] = ['4/4', '3/4', '6/8', '12/8', '2/4']
+export const LATENCY_MODES: readonly LatencyMode[] = ['interactive', 'balanced', 'playback']
+
+export const MIN_TEMPO = 30
+export const MAX_TEMPO = 260
+
+export const DEFAULT_SETTINGS: AppSettings = {
+  theme: 'dark',
+  sidebarExpanded: true,
+  confirmQuitDuringPerformance: true,
+  defaultTempo: 72,
+  defaultTimeSignature: '4/4',
+  outputDeviceId: '',
+  latencyMode: 'interactive',
+  masterVolume: 0.8,
+  clickVolume: 0.7,
+  metronome: false
+}
+
+export interface AppInfo {
+  name: string
+  version: string
+  platform: NodeJS.Platform | string
+  electron: string
+  chrome: string
+  node: string
+  dataPath: string
+  databasePath: string
+  schemaVersion: number
+  /** True when the database was recovered from a backup at startup. */
+  recoveredFromBackup: boolean
+}
+
+export interface ErrorReport {
+  message: string
+  stack?: string
+  source: 'renderer' | 'main'
+  context?: string
+}
+
+/** The API exposed on window.levora by the preload script. */
+export interface LevoraBridge {
+  getInfo(): Promise<AppInfo>
+  getSettings(): Promise<AppSettings>
+  updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>
+  resetSettings(): Promise<AppSettings>
+  reportError(report: ErrorReport): Promise<void>
+  openDataFolder(): Promise<void>
+  onSystemThemeChange(listener: (isDark: boolean) => void): () => void
+  getSystemIsDark(): Promise<boolean>
+}
+
+/** IPC channel names, kept in one place so main and preload cannot drift. */
+export const IPC = {
+  getInfo: 'levora:get-info',
+  getSettings: 'levora:get-settings',
+  updateSettings: 'levora:update-settings',
+  resetSettings: 'levora:reset-settings',
+  reportError: 'levora:report-error',
+  openDataFolder: 'levora:open-data-folder',
+  systemTheme: 'levora:system-theme',
+  getSystemIsDark: 'levora:get-system-is-dark'
+} as const

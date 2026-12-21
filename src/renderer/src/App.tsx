@@ -1,0 +1,88 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Sidebar } from './components/Sidebar'
+import { ErrorBoundary } from './components/ErrorBoundary'
+import { findRoute, type RouteId } from './navigation'
+import { Home } from './pages/Home'
+import { Planned } from './pages/Planned'
+import { Settings } from './pages/Settings'
+import { LiveStage } from './live/LiveStage'
+import { useSettings } from './settings/SettingsContext'
+
+/** Below this width (tablets, small laptops) navigation collapses to icons. */
+const COMPACT_WIDTH = 1100
+
+const routeFromHash = (): RouteId => findRoute(window.location.hash.replace(/^#\/?/, '')).id
+
+export function App() {
+  const { settings, update } = useSettings()
+  const [route, setRoute] = useState<RouteId>(routeFromHash)
+  const [stageMode, setStageMode] = useState(false)
+  const compact = useMediaQuery(`(max-width: ${COMPACT_WIDTH - 1}px)`)
+
+  const navigate = useCallback((id: RouteId) => {
+    setRoute(id)
+    window.location.hash = `/${id}`
+  }, [])
+
+  useEffect(() => {
+    const onHash = (): void => setRoute(routeFromHash())
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+
+  const expanded = (settings?.sidebarExpanded ?? true) && !compact
+  const toggleSidebar = useCallback(() => {
+    if (settings) void update({ sidebarExpanded: !settings.sidebarExpanded })
+  }, [settings, update])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      const mod = e.ctrlKey || e.metaKey
+      if (!mod) return
+      if (e.key === 'b') {
+        e.preventDefault()
+        toggleSidebar()
+      } else if (e.key === ',') {
+        e.preventDefault()
+        navigate('settings')
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [navigate, toggleSidebar])
+
+  const item = findRoute(route)
+  return (
+    <div className="flex h-full">
+      {!(stageMode && route === 'live-stage') && (
+        <Sidebar active={route} expanded={expanded} onNavigate={navigate} onToggle={toggleSidebar} />
+      )}
+      <main className="min-w-0 flex-1 overflow-y-auto" key={route}>
+        <ErrorBoundary area={item.label} resetKey={route}>
+          {route === 'home' ? (
+            <Home onNavigate={navigate} />
+          ) : route === 'live-stage' ? (
+            settings && <LiveStage settings={settings} stageMode={stageMode} onStageModeChange={setStageMode} />
+          ) : route === 'settings' ? (
+            <Settings />
+          ) : (
+            <Planned item={item} />
+          )}
+        </ErrorBoundary>
+      </main>
+    </div>
+  )
+}
+
+function useMediaQuery(query: string): boolean {
+  const get = (): boolean => (typeof window.matchMedia === 'function' ? window.matchMedia(query).matches : false)
+  const [matches, setMatches] = useState(get)
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const mql = window.matchMedia(query)
+    const onChange = (): void => setMatches(mql.matches)
+    mql.addEventListener('change', onChange)
+    return () => mql.removeEventListener('change', onChange)
+  }, [query])
+  return matches
+}

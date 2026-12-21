@@ -1,0 +1,342 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import {
+  MAX_TEMPO,
+  MIN_TEMPO,
+  TIME_SIGNATURES,
+  type AppInfo,
+  type LatencyMode,
+  type ThemePreference
+} from '@shared/types'
+import { useEngineStatus, usePerformance } from '../audio/PerformanceContext'
+import type { OutputDevice } from '../audio/engine'
+import { bridge } from '../bridge'
+import { useSettings } from '../settings/SettingsContext'
+
+export function Settings() {
+  const { settings, update, reset, error } = useSettings()
+  const [info, setInfo] = useState<AppInfo | null>(null)
+  const [confirmReset, setConfirmReset] = useState(false)
+
+  useEffect(() => {
+    bridge.getInfo().then(setInfo).catch(() => {})
+  }, [])
+
+  if (!settings) return <p className="p-10 text-muted">Loading settings…</p>
+
+  return (
+    <div className="mx-auto max-w-3xl px-6 py-8 lg:px-10">
+      <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
+      {error && (
+        <p role="alert" className="mt-4 rounded-xl border border-danger/40 p-3 text-sm text-danger">
+          Could not save: {error}
+        </p>
+      )}
+
+      <Section title="Appearance">
+        <Field label="Theme" hint="System follows your computer's light or dark mode.">
+          <Segmented<ThemePreference>
+            label="Theme"
+            value={settings.theme}
+            options={[
+              ['dark', 'Dark'],
+              ['light', 'Light'],
+              ['system', 'System']
+            ]}
+            onChange={(theme) => void update({ theme })}
+          />
+        </Field>
+        <Field label="Navigation labels" hint="Collapse to icons for more stage space. Shortcut: Ctrl+B.">
+          <Toggle
+            label="Navigation labels"
+            checked={settings.sidebarExpanded}
+            onChange={(sidebarExpanded) => void update({ sidebarExpanded })}
+          />
+        </Field>
+      </Section>
+
+      <Section title="Performance defaults">
+        <Field label="Default tempo" hint={`${MIN_TEMPO}–${MAX_TEMPO} BPM`}>
+          <TempoInput value={settings.defaultTempo} onCommit={(defaultTempo) => void update({ defaultTempo })} />
+        </Field>
+        <Field label="Default time signature">
+          <Segmented
+            label="Default time signature"
+            value={settings.defaultTimeSignature}
+            options={TIME_SIGNATURES.map((t) => [t, t] as const)}
+            onChange={(defaultTimeSignature) => void update({ defaultTimeSignature })}
+          />
+        </Field>
+        <Field label="Confirm before quitting" hint="Asks first if you close Levora while it is playing (takes effect with the Live Stage, Phase 5).">
+          <Toggle
+            label="Confirm before quitting"
+            checked={settings.confirmQuitDuringPerformance}
+            onChange={(confirmQuitDuringPerformance) => void update({ confirmQuitDuringPerformance })}
+          />
+        </Field>
+      </Section>
+
+      <AudioSettings />
+
+      <Section title="Storage">
+        <Field label="Library location" hint={info?.databasePath}>
+          <button
+            type="button"
+            onClick={() => void bridge.openDataFolder()}
+            className="min-h-11 rounded-xl border border-line px-4 text-sm font-semibold hover:bg-raised"
+          >
+            Open folder
+          </button>
+        </Field>
+        {info?.recoveredFromBackup && (
+          <p className="pb-4 text-sm text-accent">
+            Your library was restored from its automatic backup at the last start.
+          </p>
+        )}
+        <Field label="Reset settings" hint="Restores the defaults. Kits, patterns and setlists are not affected.">
+          {confirmReset ? (
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  void reset()
+                  setConfirmReset(false)
+                }}
+                className="min-h-11 rounded-xl bg-danger px-4 text-sm font-semibold text-white"
+              >
+                Reset
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmReset(false)}
+                className="min-h-11 rounded-xl border border-line px-4 text-sm"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmReset(true)}
+              className="min-h-11 rounded-xl border border-line px-4 text-sm font-semibold hover:bg-raised"
+            >
+              Reset settings…
+            </button>
+          )}
+        </Field>
+      </Section>
+
+      <Section title="About">
+        <dl className="grid grid-cols-2 gap-y-2 py-4 text-sm sm:grid-cols-[180px_1fr]">
+          <dt className="text-muted">Version</dt>
+          <dd>{info?.version ?? '…'}</dd>
+          <dt className="text-muted">Platform</dt>
+          <dd>{info?.platform ?? '…'}</dd>
+          <dt className="text-muted">Electron</dt>
+          <dd>{info?.electron ?? '…'}</dd>
+          <dt className="text-muted">Library schema</dt>
+          <dd>v{info?.schemaVersion ?? '…'}</dd>
+        </dl>
+      </Section>
+    </div>
+  )
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="mt-8">
+      <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">{title}</h2>
+      <div className="mt-3 divide-y divide-line rounded-2xl border border-line bg-surface px-5">{children}</div>
+    </section>
+  )
+}
+
+function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-4 py-4">
+      <div className="min-w-0">
+        <div className="font-medium">{label}</div>
+        {hint && <div className="mt-0.5 break-all text-sm text-muted">{hint}</div>}
+      </div>
+      {children}
+    </div>
+  )
+}
+
+function Segmented<T extends string>({
+  label,
+  value,
+  options,
+  onChange
+}: {
+  label: string
+  value: T
+  options: readonly (readonly [T, string])[]
+  onChange(v: T): void
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex rounded-xl bg-raised p-1">
+      {options.map(([v, text]) => (
+        <button
+          key={v}
+          type="button"
+          role="radio"
+          aria-checked={v === value}
+          onClick={() => onChange(v)}
+          className={`min-h-10 min-w-14 rounded-lg px-3 text-sm font-medium transition-colors ${
+            v === value ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'
+          }`}
+        >
+          {text}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange(v: boolean): void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-label={label}
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className={`relative h-8 w-14 rounded-full transition-colors ${checked ? 'bg-accent' : 'bg-raised'}`}
+    >
+      <span
+        className={`absolute top-1 size-6 rounded-full bg-white shadow transition-[left] ${checked ? 'left-7' : 'left-1'}`}
+      />
+    </button>
+  )
+}
+
+function TempoInput({ value, onCommit }: { value: number; onCommit(v: number): void }) {
+  const [draft, setDraft] = useState(String(value))
+  useEffect(() => setDraft(String(value)), [value])
+  const commit = (): void => {
+    const n = Number(draft)
+    if (Number.isFinite(n) && draft.trim() !== '') onCommit(n)
+    else setDraft(String(value))
+  }
+  return (
+    <label className="flex items-center gap-2">
+      <input
+        aria-label="Default tempo"
+        inputMode="numeric"
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === 'Enter' && commit()}
+        className="h-11 w-20 rounded-xl border border-line bg-raised px-3 text-center font-semibold tabular-nums"
+      />
+      <span className="text-sm text-muted">BPM</span>
+    </label>
+  )
+}
+
+function AudioSettings() {
+  const { settings, update } = useSettings()
+  const perf = usePerformance()
+  const status = useEngineStatus(perf?.engine)
+  const [devices, setDevices] = useState<OutputDevice[]>([])
+
+  const refresh = (): void => {
+    perf?.engine.listOutputDevices().then(setDevices).catch(() => setDevices([]))
+  }
+  useEffect(refresh, [perf]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!settings) return null
+  const selectedMissing = settings.outputDeviceId !== '' && !devices.some((d) => d.deviceId === settings.outputDeviceId)
+
+  return (
+    <Section title="Audio">
+      <Field label="Output device" hint={status?.deviceWarning ?? 'Where Levora plays. Changes apply instantly.'}>
+        <div className="flex gap-2">
+          <select
+            aria-label="Output device"
+            value={settings.outputDeviceId}
+            onChange={(e) => void update({ outputDeviceId: e.target.value })}
+            className="h-11 max-w-72 rounded-xl border border-line bg-raised px-3 text-sm"
+          >
+            <option value="">System default</option>
+            {devices.map((d) => (
+              <option key={d.deviceId} value={d.deviceId}>
+                {d.label}
+              </option>
+            ))}
+            {selectedMissing && <option value={settings.outputDeviceId}>Disconnected device</option>}
+          </select>
+          <button
+            type="button"
+            onClick={refresh}
+            className="min-h-11 rounded-xl border border-line px-3 text-sm font-semibold hover:bg-raised"
+          >
+            Refresh
+          </button>
+        </div>
+      </Field>
+      <Field
+        label="Latency"
+        hint="Low is tightest. Use Safe if you hear crackles on a slower computer. Applies after the next Stop."
+      >
+        <Segmented<LatencyMode>
+          label="Latency"
+          value={settings.latencyMode}
+          options={[
+            ['interactive', 'Low'],
+            ['balanced', 'Balanced'],
+            ['playback', 'Safe']
+          ]}
+          onChange={(latencyMode) => void update({ latencyMode })}
+        />
+      </Field>
+      <Field label="Master volume">
+        <VolumeSlider label="Master volume" value={settings.masterVolume} onChange={(masterVolume) => void update({ masterVolume })} />
+      </Field>
+      <Field label="Click volume" hint="Count-in and metronome.">
+        <VolumeSlider label="Click volume" value={settings.clickVolume} onChange={(clickVolume) => void update({ clickVolume })} />
+      </Field>
+      <Field label="Metronome during songs" hint="Keep the click going after the count-in. Shortcut on the Live Stage: K.">
+        <Toggle label="Metronome during songs" checked={settings.metronome} onChange={(metronome) => void update({ metronome })} />
+      </Field>
+      <Field label="Check the output" hint={engineLine(status)}>
+        <button
+          type="button"
+          onClick={() => void perf?.engine.testSound()}
+          className="min-h-11 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink"
+        >
+          Play test sound
+        </button>
+      </Field>
+    </Section>
+  )
+}
+
+function engineLine(status: ReturnType<typeof useEngineStatus>): string {
+  if (!status || status.state === 'unavailable') return 'No audio output detected.'
+  if (status.sampleRate === 0) return 'The audio device starts when you play.'
+  const mb = (status.sampleMemoryBytes / (1024 * 1024)).toFixed(1)
+  return `${Math.round(status.sampleRate / 1000)} kHz · ${status.outputLatencyMs} ms output latency · ${mb} MB of samples loaded · ${status.recoveries} recoveries`
+}
+
+function VolumeSlider({ label, value, onChange }: { label: string; value: number; onChange(v: number): void }) {
+  const [draft, setDraft] = useState(value)
+  useEffect(() => setDraft(value), [value])
+  return (
+    <label className="flex items-center gap-3">
+      <input
+        type="range"
+        aria-label={label}
+        min={0}
+        max={100}
+        value={Math.round(draft * 100)}
+        onChange={(e) => setDraft(Number(e.target.value) / 100)}
+        onPointerUp={() => onChange(draft)}
+        onKeyUp={() => onChange(draft)}
+        onBlur={() => draft !== value && onChange(draft)}
+        className="w-48 accent-[var(--accent)]"
+      />
+      <span className="w-10 text-right text-sm tabular-nums">{Math.round(draft * 100)}</span>
+    </label>
+  )
+}
