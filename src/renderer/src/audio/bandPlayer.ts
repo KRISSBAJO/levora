@@ -1,9 +1,10 @@
 /**
  * The virtual band on the shared musical clock: the performance controller
  * asks it, beat by beat, what the musicians play, right after the drummer.
- * For now the bass guitarist (Phase 11A).
+ * The bass guitarist (11A) and the keyboardist (11B) so far.
  */
 import { bassBar, kickSteps, styleFor, type BassNote } from '@shared/band/bass'
+import { keysBar, soundFor, type KeysNote } from '@shared/band/keys'
 import { parseChordLine, type Chord } from '@shared/band/harmony'
 import { DEFAULT_BAND, type BandSettings } from '@shared/band/settings'
 import { beatsInBar, type Groove, type PartId } from '@shared/groove'
@@ -11,19 +12,21 @@ import type { LiveState } from '../live/stageLogic'
 import { nextBarState } from './grooveEngine'
 
 /** A note for this beat: `at` is in beats from the start of the beat. */
-export interface BeatNote extends BassNote {
-  instrument: 'bass'
-}
+export type BeatNote = (BassNote & { instrument: 'bass' }) | (KeysNote & { instrument: 'keys' })
 
 export class BandPlayer {
   settings: BandSettings = DEFAULT_BAND
   private barKey = ''
-  private bar: BassNote[] = []
+  private bar: BeatNote[] = []
+  private keysVoicing: number[] = []
+  private keysPushed = false
   private lines = new Map<string, Chord[][]>()
 
   reset(): void {
     this.barKey = ''
     this.bar = []
+    this.keysVoicing = []
+    this.keysPushed = false
   }
 
   private parse(line: string): Chord[][] {
@@ -53,7 +56,8 @@ export class BandPlayer {
   }
 
   notesForBeat(state: LiveState, current: { groove: Groove; part: PartId; startBar: number } | null): BeatNote[] {
-    if (!this.settings.bass.on || state.transport !== 'playing' || !current) return []
+    const { bass, keys } = this.settings
+    if ((!bass.on && !keys.on) || state.transport !== 'playing' || !current) return []
     const bpb = beatsInBar(state.timeSignature)
     const key = `${state.bar}:${state.sectionIndex}:${state.barInSection}`
     if (state.beat === 1 || key !== this.barKey) {
@@ -63,21 +67,46 @@ export class BandPlayer {
       const next = nextBarState(state)
       const nextBars = next ? this.chordsFor(next) : []
       const nextChord = nextBars.length ? nextBars[(next!.barInSection - 1) % nextBars.length][0] : null
-      this.bar = bassBar({
-        chords: this.chordsFor(state),
-        barIndex: state.barInSection - 1,
-        beatsPerBar: bpb,
-        stepsPerBeat: spb,
-        swing: groove.swing,
-        kick: kickSteps(groove.parts[part], state.bar - startBar, bpb * spb, state.intensity),
-        style: styleFor(this.settings.bass.style, state.feel),
-        intensity: state.intensity,
-        part,
-        nextChord,
-        seed: state.bar * 31 + state.sectionIndex
-      })
+      const chords = this.chordsFor(state)
+      const seed = state.bar * 31 + state.sectionIndex
+      this.bar = []
+      if (bass.on) {
+        const notes = bassBar({
+          chords,
+          barIndex: state.barInSection - 1,
+          beatsPerBar: bpb,
+          stepsPerBeat: spb,
+          swing: groove.swing,
+          kick: kickSteps(groove.parts[part], state.bar - startBar, bpb * spb, state.intensity),
+          style: styleFor(bass.style, state.feel),
+          intensity: state.intensity,
+          part,
+          nextChord,
+          seed
+        })
+        for (const n of notes) this.bar.push({ ...n, instrument: 'bass' })
+      }
+      if (keys.on) {
+        const k = keysBar({
+          chords,
+          barIndex: state.barInSection - 1,
+          beatsPerBar: bpb,
+          sound: soundFor(keys.sound, state.feel),
+          padUnder: keys.padUnder,
+          intensity: state.intensity,
+          part,
+          nextChord,
+          bassOn: bass.on,
+          prevVoicing: this.keysVoicing,
+          pushedIn: this.keysPushed,
+          seed: seed + 7
+        })
+        this.keysVoicing = k.voicing
+        this.keysPushed = k.pushed
+        for (const n of k.notes) this.bar.push({ ...n, instrument: 'keys' })
+      }
     }
     const from = state.beat - 1
-    return this.bar.filter((n) => n.at >= from && n.at < from + 1).map((n) => ({ ...n, at: n.at - from, instrument: 'bass' as const }))
+    return this.bar.filter((n) => n.at >= from - 1e-9 && n.at < from + 1 - 1e-9).map((n) => ({ ...n, at: n.at - from }))
   }
 }

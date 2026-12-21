@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { App } from '../../src/renderer/src/App'
@@ -34,6 +34,22 @@ describe('Musicians screen', () => {
     await waitFor(() => expect(saved().band.bass.style).toBe('slap'))
     expect(screen.getByRole('radio', { name: /^Slap/ })).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByLabelText('Bass now')).toHaveTextContent('No chords yet')
+  })
+
+  it('selects the keyboardist, its sound and a pad underneath', async () => {
+    const user = userEvent.setup()
+    const toggle = await screen.findByRole('switch', { name: 'Keyboardist plays' })
+    await user.click(toggle)
+    await waitFor(() => expect(saved().band.keys.on).toBe(true))
+    const sounds = screen.getByRole('radiogroup', { name: 'Keyboard sound' })
+    await user.click(within(sounds).getByRole('radio', { name: /^Electric piano/ }))
+    await waitFor(() => expect(saved().band.keys.sound).toBe('epiano'))
+    await user.click(screen.getByRole('switch', { name: 'Worship pad underneath' }))
+    await waitFor(() => expect(saved().band.keys.padUnder).toBe(true))
+    await user.click(within(sounds).getByRole('radio', { name: /^Strings/ }))
+    expect(screen.getByRole('switch', { name: 'Worship pad underneath' })).toBeDisabled()
+    expect(screen.getByLabelText('Keys now')).toHaveTextContent('No chords yet')
+    expect(within(screen.getByRole('region', { name: 'Coming to the band' })).queryByText('Keyboardist')).toBeNull()
   })
 
   it('checks and transposes the free-play chords', async () => {

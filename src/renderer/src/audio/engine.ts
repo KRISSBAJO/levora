@@ -1,6 +1,7 @@
 import type { LatencyMode } from '@shared/types'
 import { SampleBank } from './sampleBank'
 import { playBassNote, type BassNoteSpec } from './bassVoice'
+import { playKeysNote, type KeysNoteSpec, type KeysVoiceHandle } from './keysVoice'
 import { MixerGraph, type MixerLevels } from './mixerGraph'
 import { channelOf, defaultMixer, DEFAULT_ROUTING, type MixerSettings, type OutputPlan, type RoutingSettings } from '@shared/mixer'
 import { DRUM_SOUNDS, isClick, renderSound, type DrumSound } from './synthKit'
@@ -95,6 +96,8 @@ export class AudioEngine {
   private clickVolume = 0.7
   private latencyMode: LatencyMode = 'interactive'
   private rebuildPending = false
+  /** Pad and string notes still held, by voice and pitch, so a chord that continues is held rather than played again. */
+  private heldKeys = new Map<string, KeysVoiceHandle>()
   readonly bank = new SampleBank()
 
   private status: EngineStatus = {
@@ -224,6 +227,7 @@ export class AudioEngine {
   private rebuild(recovering: boolean): void {
     const old = this.ctx
     this.voices.clear()
+    this.heldKeys.clear()
     this.ctx = null
     if (old) {
       old.onstatechange = null
@@ -445,6 +449,7 @@ export class AudioEngine {
       }
     }
     this.voices.clear()
+    this.heldKeys.clear()
     this.setStatus({})
   }
 
@@ -471,6 +476,36 @@ export class AudioEngine {
     this.voices.add(voice)
   }
 
+  /**
+   * Plays a keyboard note at an exact audio-clock time through the Keys
+   * channel. A pad or string note that is still sounding at the same pitch
+   * is held on instead of struck again, as a player would keep the key down.
+   */
+  playKeys(note: KeysNoteSpec, time: number): void {
+    const ctx = this.ctx
+    const graph = this.graph
+    if (!ctx || ctx.state === 'closed' || !graph) return
+    const start = Math.max(time, ctx.currentTime)
+    const sustained = note.voice === 'pad' || note.voice === 'strings'
+    const key = `${note.voice}:${note.midi}`
+    if (sustained && !note.swell) {
+      const held = this.heldKeys.get(key)
+      if (held && held.releaseAt >= start - 0.06 && held.releaseAt <= start + 0.25 && held.releaseAt > ctx.currentTime + 0.01) {
+        held.extend(start + note.duration)
+        for (const v of this.voices) if (v.gain === held.gain) v.end = held.end
+        return
+      }
+    }
+    const h = playKeysNote(ctx, graph.strips.keys.input, note, start)
+    const voice: Voice = { src: h, gain: h.gain, group: 'keys', end: h.end }
+    if (sustained) this.heldKeys.set(key, h)
+    h.onEnded(() => {
+      this.voices.delete(voice)
+      if (this.heldKeys.get(key) === h) this.heldKeys.delete(key)
+    })
+    this.voices.add(voice)
+  }
+
   /** Emergency: silence on the very next audio block, no fade. */
   panic(): void {
     const ctx = this.ctx
@@ -489,6 +524,7 @@ export class AudioEngine {
       v.gain.disconnect()
     }
     this.voices.clear()
+    this.heldKeys.clear()
     // Bring the master back once everything has gone, ready for the next Play.
     gate.setValueAtTime(0, now + 0.05)
     gate.linearRampToValueAtTime(1, now + 0.08)

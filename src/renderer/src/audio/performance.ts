@@ -2,6 +2,7 @@ import type { TimeSignature } from '@shared/types'
 import { beatMs, initialLiveState, liveReducer, type LiveAction, type LiveState } from '../live/stageLogic'
 import { BandPlayer } from './bandPlayer'
 import type { BassNoteSpec } from './bassVoice'
+import type { KeysNoteSpec } from './keysVoice'
 import { GroovePlayer, upcoming, type GrooveSource } from './grooveEngine'
 import { BeatScheduler } from './scheduler'
 import type { DrumSound } from './synthKit'
@@ -19,6 +20,8 @@ export interface PerformanceOutput {
   onReset(listener: (now: number) => void): () => void
   /** The virtual bass guitar (absent in tests that only need drums). */
   playBass?(note: BassNoteSpec, time: number): void
+  /** The virtual keyboard. */
+  playKeys?(note: KeysNoteSpec, time: number): void
 }
 
 export interface PerformanceStats {
@@ -248,9 +251,11 @@ export class PerformanceController {
       for (const hit of hits) {
         this.output.trigger(hit.sound, time + hit.at * length + (hit.shift ?? 0), { velocity: hit.velocity, bus: hit.bus })
       }
-      if (this.output.playBass) {
+      if (this.output.playBass || this.output.playKeys) {
         for (const n of this.band.notesForBeat(state, now)) {
-          this.output.playBass({ midi: n.midi, duration: n.length * length, velocity: n.velocity, tone: n.tone, slideFrom: n.slideFrom }, time + n.at * length)
+          const at = time + n.at * length
+          if (n.instrument === 'bass') this.output.playBass?.({ midi: n.midi, duration: n.length * length, velocity: n.velocity, tone: n.tone, slideFrom: n.slideFrom }, at)
+          else this.output.playKeys?.({ midi: n.midi, duration: n.length * length, velocity: n.velocity, voice: n.voice, swell: n.swell }, at)
         }
       }
     }

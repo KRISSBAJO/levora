@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { bassBar, styleFor } from '@shared/band/bass'
 import { badChords, parseChord, parseChordLine, transposeLine } from '@shared/band/harmony'
-import { BASS_STYLES, type BandSettings, type BassStyle } from '@shared/band/settings'
+import { keysBar, soundFor } from '@shared/band/keys'
+import { BASS_STYLES, KEYS_SOUNDS, type BandSettings, type BassStyle, type KeysSettings } from '@shared/band/settings'
 import { usePerformance, useLiveState } from '../audio/PerformanceContext'
 import type { PerformanceController } from '../audio/performance'
 import type { RouteId } from '../navigation'
@@ -10,6 +11,8 @@ import { useSettings } from '../settings/SettingsContext'
 /** A short line to hear the bass player: four bars, a common kick pattern. */
 const DEMO_CHORDS = 'G | C | D | G'
 const DEMO_BPM = 84
+/** The keys demo: from held chords to a fill and an ending. */
+const DEMO_KEYS_CHORDS = 'G | Em | C | D | G'
 const DEMO_KICK = [
   { step: 0, velocity: 0.95 },
   { step: 6, velocity: 0.6 },
@@ -17,7 +20,6 @@ const DEMO_KICK = [
 ]
 
 const COMING: Array<{ name: string; parts: string }> = [
-  { name: 'Keyboardist', parts: 'Grand piano, electric piano, worship pads, strings' },
   { name: 'Organist', parts: 'Gospel organ with drawbars, rotary speaker and swells' },
   { name: 'Percussionist', parts: 'Talking drum, congas, bongos, shekere, djembe' }
 ]
@@ -44,13 +46,14 @@ export function MusiciansPage({ onNavigate }: { onNavigate(id: RouteId): void })
             badge={<span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-accent">Always playing</span>}
           >
             <p className="text-sm text-muted">
-              Leads the band. Its kick pattern is what the bass locks to.{' '}
+              Leads the band. Its kick pattern is what the bass locks to; its fills and breaks are where the keys move.{' '}
               <button type="button" className="font-semibold text-accent hover:underline" onClick={() => onNavigate('ai-assistant')}>
                 AI drummer settings
               </button>
             </p>
           </Card>
           <BassCard band={band} set={set} controller={perf?.controller ?? null} onNavigate={onNavigate} />
+          <KeysCard band={band} set={set} controller={perf?.controller ?? null} onNavigate={onNavigate} />
         </div>
 
         <div className="flex flex-col gap-5">
@@ -120,7 +123,7 @@ function BassCard({
           Level and tone in the Mixer
         </button>
       </div>
-      {controller && <NowPlaying controller={controller} on={bass.on} />}
+      {controller && <NowPlaying controller={controller} on={bass.on} who="bass" />}
       <p className="mt-4 text-xs text-muted">
         The bass is synthesized for now, like the built-in drums; recorded bass samples can replace it once they are licensed. It rests in breaks,
         holds the root under the ending, and stops with Stop and Panic.
@@ -129,12 +132,74 @@ function BassCard({
   )
 }
 
-/** What the bass is playing on the stage right now. */
-function NowPlaying({ controller, on }: { controller: PerformanceController; on: boolean }) {
+function KeysCard({
+  band,
+  set,
+  controller,
+  onNavigate
+}: {
+  band: BandSettings
+  set(patch: Partial<BandSettings>): void
+  controller: PerformanceController | null
+  onNavigate(id: RouteId): void
+}) {
+  const keys = band.keys
+  const setKeys = (patch: Partial<KeysSettings>): void => set({ keys: { ...keys, ...patch } })
+  const handsOnKeys = keys.sound !== 'pad' && keys.sound !== 'strings'
+  return (
+    <Card
+      title="Keyboardist"
+      badge={
+        <label className="flex items-center gap-2 text-sm font-medium">
+          {keys.on ? 'Playing' : 'Off'}
+          <Switch label="Keyboardist plays" checked={keys.on} onChange={(on) => setKeys({ on })} />
+        </label>
+      }
+    >
+      <div role="radiogroup" aria-label="Keyboard sound" className="grid gap-2 sm:grid-cols-2">
+        {KEYS_SOUNDS.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            role="radio"
+            aria-checked={keys.sound === s.id}
+            onClick={() => setKeys({ sound: s.id })}
+            className={`rounded-xl border p-3 text-left ${keys.sound === s.id ? 'border-accent bg-accent-soft' : 'border-line hover:bg-raised'}`}
+          >
+            <div className="font-semibold">{s.name}</div>
+            <div className="mt-1 text-xs text-muted">{s.description}</div>
+          </button>
+        ))}
+      </div>
+      <label className={`mt-4 flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3 ${handsOnKeys ? '' : 'opacity-50'}`}>
+        <span>
+          <span className="block font-medium">Worship pad underneath</span>
+          <span className="block text-xs text-muted">A soft pad holds each chord under the piano and swells through fills</span>
+        </span>
+        <Switch label="Worship pad underneath" checked={keys.padUnder} disabled={!handsOnKeys} onChange={(padUnder) => setKeys({ padUnder })} />
+      </label>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <TryKeys keys={keys} bassOn={band.bass.on} />
+        <button type="button" onClick={() => onNavigate('mixer')} className="min-h-10 rounded-xl border border-line px-4 text-sm font-semibold hover:bg-raised">
+          Level and tone in the Mixer
+        </button>
+      </div>
+      {controller && <NowPlaying controller={controller} on={keys.on} who="keys" />}
+      <p className="mt-4 text-xs text-muted">
+        Plays the same chords as the bass. Quiet passages get held chords, then broken chords, then comping as the intensity rises; it runs up
+        into each new section and holds the chord through drum breaks. When the bass plays, the left hand stays out of its way. Synthesized for
+        now, like the bass.
+      </p>
+    </Card>
+  )
+}
+
+/** What a musician is playing on the stage right now. */
+function NowPlaying({ controller, on, who }: { controller: PerformanceController; on: boolean; who: 'bass' | 'keys' }) {
   const live = useLiveState(controller)
   const chord = controller.band.chordNow(live)
   const text = !on
-    ? 'Turn the bass on to hear it on the stage.'
+    ? `Turn the ${who === 'bass' ? 'bass' : 'keyboardist'} on to hear it on the stage.`
     : live.transport !== 'playing'
       ? chord
         ? `Ready: starts on ${chord.symbol}.`
@@ -143,7 +208,7 @@ function NowPlaying({ controller, on }: { controller: PerformanceController; on:
         ? null
         : 'Resting: this section has no chords.'
   return (
-    <div aria-label="Bass now" aria-live="polite" className="mt-4 flex items-center gap-3 rounded-xl bg-raised px-4 py-3">
+    <div aria-label={who === 'bass' ? 'Bass now' : 'Keys now'} aria-live="polite" className="mt-4 flex items-center gap-3 rounded-xl bg-raised px-4 py-3">
       {text ? (
         <span className="text-sm text-muted">{text}</span>
       ) : (
@@ -207,6 +272,57 @@ function TryBass({ style }: { style: BassStyle }) {
   )
 }
 
+/** Plays four bars of the chosen keyboard sound through the Keys channel, building up. */
+function TryKeys({ keys, bassOn }: { keys: KeysSettings; bassOn: boolean }) {
+  const perf = usePerformance()
+  const [busy, setBusy] = useState(false)
+  if (!perf) return null
+  const play = async (): Promise<void> => {
+    if (busy) return
+    const { engine, controller } = perf
+    if (controller.getState().transport !== 'stopped') return
+    setBusy(true)
+    await engine.ensureRunning(false)
+    const chords = parseChordLine(DEMO_KEYS_CHORDS)
+    const beat = 60 / DEMO_BPM
+    const t0 = engine.now() + 0.1
+    let prevVoicing: number[] = []
+    let pushedIn = false
+    for (let bar = 0; bar < chords.length; bar++) {
+      const k = keysBar({
+        chords,
+        barIndex: bar,
+        beatsPerBar: 4,
+        sound: soundFor(keys.sound, 'worship'),
+        padUnder: keys.padUnder,
+        intensity: [1, 2, 3, 3, 4][bar],
+        part: bar === chords.length - 1 ? 'ending' : bar === chords.length - 2 ? 'fill' : 'mainA',
+        nextChord: chords[bar + 1]?.[0] ?? null,
+        bassOn,
+        prevVoicing,
+        pushedIn,
+        seed: bar
+      })
+      prevVoicing = k.voicing
+      pushedIn = k.pushed
+      for (const n of k.notes) {
+        engine.playKeys({ midi: n.midi, duration: n.length * beat, velocity: n.velocity, voice: n.voice, swell: n.swell }, t0 + (bar * 4 + n.at) * beat)
+      }
+    }
+    setTimeout(() => setBusy(false), (chords.length * 4 + 1) * beat * 1000)
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => void play()}
+      disabled={busy}
+      className="min-h-10 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink disabled:opacity-60"
+    >
+      {busy ? 'Playing…' : 'Hear this sound'}
+    </button>
+  )
+}
+
 /** A chord line with a check and transposition. */
 function ChordLineField({ value, onChange }: { value: string; onChange(v: string): void }) {
   const bad = badChords(value)
@@ -265,15 +381,16 @@ function Card({ title, hint, badge, children }: { title: string; hint?: string; 
   )
 }
 
-function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange(v: boolean): void }) {
+function Switch({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled?: boolean; onChange(v: boolean): void }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
       aria-label={label}
+      disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`h-7 w-12 shrink-0 rounded-full p-0.5 transition-colors ${checked ? 'bg-accent' : 'bg-raised'}`}
+      className={`h-7 w-12 shrink-0 rounded-full p-0.5 transition-colors disabled:cursor-not-allowed ${checked ? 'bg-accent' : 'bg-raised'}`}
     >
       <span className={`block size-6 rounded-full bg-white transition-transform ${checked ? 'translate-x-5' : ''}`} />
     </button>

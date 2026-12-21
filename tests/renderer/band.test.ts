@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_BAND } from '../../src/shared/band/settings'
 import type { BassNoteSpec } from '../../src/renderer/src/audio/bassVoice'
+import type { KeysNoteSpec } from '../../src/renderer/src/audio/keysVoice'
 import { PerformanceController, type PerformanceOutput } from '../../src/renderer/src/audio/performance'
 import type { TickSource } from '../../src/renderer/src/audio/timer'
 
@@ -24,6 +25,7 @@ class FakeOutput implements PerformanceOutput {
   outputLatency = 0
   hits: { sound: string; time: number }[] = []
   bass: { note: BassNoteSpec; time: number }[] = []
+  keys: { note: KeysNoteSpec; time: number }[] = []
   now = (): number => this.clock
   async ensureRunning(): Promise<void> {}
   idle(): void {}
@@ -33,6 +35,9 @@ class FakeOutput implements PerformanceOutput {
   playBass(note: BassNoteSpec, time: number): void {
     this.bass.push({ note, time })
   }
+  playKeys(note: KeysNoteSpec, time: number): void {
+    this.keys.push({ note, time })
+  }
   stopAll(): void {}
   panic(): void {}
   onReset(): () => void {
@@ -40,13 +45,13 @@ class FakeOutput implements PerformanceOutput {
   }
 }
 
-async function setup(bassOn = true) {
+async function setup(bassOn = true, keysOn = false) {
   const out = new FakeOutput()
   const ticks = manualTicks()
   const pc = new PerformanceController(out, { bpm: 120, timeSignature: '4/4' }, ticks)
   pc.groove.rand = () => 0.5
   pc.setPlayIntro(false)
-  pc.band.settings = { ...DEFAULT_BAND, bass: { on: bassOn, style: 'finger' } }
+  pc.band.settings = { ...DEFAULT_BAND, bass: { on: bassOn, style: 'finger' }, keys: { on: keysOn, sound: 'piano', padUnder: false } }
   pc.dispatch({
     type: 'load-song',
     song: {
@@ -107,5 +112,30 @@ describe('virtual band on the shared clock', () => {
     const count = out.bass.length
     await advance(2)
     expect(out.bass.length).toBe(count)
+  })
+
+  it('plays the keys on the same chords and clock as the bass, and stops with Stop', async () => {
+    const { out, pc, advance } = await setup(true, true)
+    pc.dispatch({ type: 'play' })
+    await advance(0.1)
+    await advance(4.3)
+    expect(out.keys.length).toBeGreaterThan(0)
+    const t0 = out.hits.find((h) => h.sound === 'kick')!.time
+    const chordAt = (t: number) =>
+      [...new Set(out.keys.filter((k) => Math.abs(k.time - (t0 + t)) < 1e-6).map((k) => k.note.midi % 12))].sort((a, b) => a - b)
+    expect(chordAt(0)).toEqual([2, 7, 11]) // G
+    expect(chordAt(2)).toEqual([0, 4, 7]) // C
+    expect(chordAt(4)).toEqual([2, 6, 9]) // D, the chorus
+    // With the bass playing, the keys stay above its register.
+    expect(Math.min(...out.keys.map((k) => k.note.midi))).toBeGreaterThanOrEqual(48)
+    pc.dispatch({ type: 'stop' })
+    const count = out.keys.length
+    await advance(2)
+    expect(out.keys.length).toBe(count)
+
+    const off = await setup(true, false)
+    off.pc.dispatch({ type: 'play' })
+    await off.advance(2)
+    expect(off.out.keys).toEqual([])
   })
 })
