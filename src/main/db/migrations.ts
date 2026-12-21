@@ -62,5 +62,26 @@ export const MIGRATIONS: Migration[] = [
         updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
       );
     `
+  },
+  {
+    version: 4,
+    name: 'setlists',
+    sql: `
+      CREATE TABLE library (
+        kind       TEXT NOT NULL CHECK (kind IN ('song', 'setlist', 'template')),
+        id         TEXT NOT NULL,
+        name       TEXT NOT NULL,
+        data       TEXT NOT NULL,
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        PRIMARY KEY (kind, id)
+      );
+
+      CREATE TABLE performances (
+        id         TEXT PRIMARY KEY,
+        started_at TEXT NOT NULL,
+        data       TEXT NOT NULL
+      );
+      CREATE INDEX performances_started_at ON performances (started_at);
+    `
   }
 ]

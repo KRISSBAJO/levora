@@ -1,12 +1,14 @@
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, powerSaveBlocker, shell } from 'electron'
 import { readFileSync, statSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import type { Kit } from '@shared/kit'
 import { SampleStore } from './kits/sampleStore'
 import { KitRepository } from './kits/kitRepository'
 import { GrooveRepository } from './grooves/grooveRepository'
+import { LibraryRepository } from './library/libraryRepository'
 import { buildKitPackage, MAX_PACKAGE_BYTES, parseKitPackage } from './kits/kitPackage'
 import { IPC, type AppInfo, type AppSettings, type ErrorReport } from '@shared/types'
+import type { LibraryKind } from '@shared/setlist'
 import { sanitizeSettings } from '@shared/settings'
 import { LevoraDatabase } from './db/database'
 import { ErrorLogRepository, SettingsRepository } from './db/repositories'
@@ -18,6 +20,7 @@ let errorRepo: ErrorLogRepository | null = null
 let samples: SampleStore | null = null
 let kits: KitRepository | null = null
 let grooves: GrooveRepository | null = null
+let library: LibraryRepository | null = null
 let recoveredFromBackup = false
 /** A performance is running (reported by the renderer). */
 let performing = false
@@ -167,6 +170,35 @@ function registerIpc(): void {
   ipcMain.handle(IPC.listGrooves, () => grooves!.list())
   ipcMain.handle(IPC.saveGroove, (_e, groove: unknown) => grooves!.save(groove))
   ipcMain.handle(IPC.deleteGroove, (_e, id: string) => grooves!.delete(id))
+  ipcMain.handle(IPC.listLibrary, (_e, kind: LibraryKind) => library!.list(kind))
+  ipcMain.handle(IPC.saveLibrary, (_e, kind: LibraryKind, item: unknown) => library!.save(kind, item))
+  ipcMain.handle(IPC.deleteLibrary, (_e, kind: LibraryKind, id: string) => library!.delete(kind, id))
+  ipcMain.handle(IPC.listPerformances, () => library!.listPerformances())
+  ipcMain.handle(IPC.addPerformance, (_e, rec: unknown) => library!.addPerformance(rec))
+  ipcMain.handle(IPC.clearPerformances, () => library!.clearPerformances())
+  ipcMain.handle(IPC.saveTextFile, async (_e, opts: { defaultName: string; extension: string; filterName: string; content: string }) => {
+    const ext = String(opts.extension).replace(/[^a-z0-9]/gi, '').slice(0, 12)
+    const result = await dialog.showSaveDialog(mainWindow!, {
+      title: `Export ${opts.filterName}`,
+      defaultPath: `${String(opts.defaultName).replace(/[\\/:*?"<>|]/g, '-').slice(0, 100)}.${ext}`,
+      filters: [{ name: String(opts.filterName), extensions: [ext] }]
+    })
+    if (result.canceled || !result.filePath) return { saved: false }
+    writeFileSync(result.filePath, String(opts.content))
+    return { saved: true, path: result.filePath }
+  })
+  ipcMain.handle(IPC.openTextFile, async (_e, opts: { extension: string; filterName: string }) => {
+    const ext = String(opts.extension).replace(/[^a-z0-9]/gi, '').slice(0, 12)
+    const result = await dialog.showOpenDialog(mainWindow!, {
+      title: `Import ${opts.filterName}`,
+      properties: ['openFile'],
+      filters: [{ name: String(opts.filterName), extensions: [ext] }]
+    })
+    const path = result.filePaths[0]
+    if (result.canceled || !path) return null
+    if (statSync(path).size > MAX_PACKAGE_BYTES) throw new Error('The file is too large.')
+    return { name: basename(path), text: readFileSync(path, 'utf8') }
+  })
   ipcMain.handle(IPC.listKits, () => kits!.list())
   ipcMain.handle(IPC.saveKit, (_e, kit: unknown) => kits!.save(kit))
   ipcMain.handle(IPC.deleteKit, (_e, id: string) => kits!.delete(id))
@@ -232,6 +264,7 @@ if (!app.requestSingleInstanceLock()) {
     samples = new SampleStore(database, join(app.getPath('userData'), 'samples'))
     kits = new KitRepository(database)
     grooves = new GrooveRepository(database)
+    library = new LibraryRepository(database)
     if (recoveredFromBackup) {
       logError({ source: 'main', message: 'Database restored from backup after a failed load' })
     }

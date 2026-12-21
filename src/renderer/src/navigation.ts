@@ -187,4 +187,4 @@ export const PHASES = [
 ] as const
 
 /** The phase currently complete. Bump as each phase meets its acceptance criteria. */
-export const COMPLETED_PHASE = 6
+export const COMPLETED_PHASE = 7

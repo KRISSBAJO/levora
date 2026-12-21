@@ -122,6 +122,9 @@ export class PerformanceController {
     return upcoming(this.display, this.groove.source, this.groove.playIntro)
   }
 
+  /** How the last performance stopped: the operator's Stop or Panic, or null (the song's own ending). */
+  lastStop: 'stop' | 'panic' | null = null
+
   /* ---------- operator actions ---------- */
 
   dispatch = (action: LiveAction): void => {
@@ -132,14 +135,19 @@ export class PerformanceController {
     switch (action.type) {
       case 'play':
       case 'count-in':
-        if (before.transport === 'stopped') this.start()
+        if (before.transport === 'stopped') {
+          this.lastStop = null
+          this.start()
+        }
         this.publish(this.state)
         return
       case 'stop':
+        this.lastStop = 'stop'
         this.halt(false)
         this.publish(this.state)
         return
       case 'panic':
+        this.lastStop = 'panic'
         this.halt(true)
         this.publish(this.state)
         return

@@ -31,6 +31,9 @@ export interface AppSettings {
   grooveSlots: GrooveSlots
   /** Start songs with the groove's intro (if it has one). */
   playIntro: boolean
+  /** The service loaded on the Live Stage and the slot it is on; '' = none (free play). Survives a restart. */
+  stageSetlistId: string
+  stageSetlistIndex: number
 }
 
 export type GrooveSlots = Record<TimeSignature, { worship: string; praise: string }>
@@ -63,7 +66,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
     '12/8': { worship: '', praise: '' },
     '2/4': { worship: '', praise: '' }
   },
-  playIntro: true
+  playIntro: true,
+  stageSetlistId: '',
+  stageSetlistIndex: 0
 }
 
 export interface AppInfo {
@@ -89,6 +94,7 @@ export interface ErrorReport {
 
 import type { Kit, SampleInfo } from './kit'
 import type { Groove } from './groove'
+import type { LibraryItem, LibraryKind, PerformanceRecord } from './setlist'
 
 export type ExportResult = { saved: true; path: string } | { saved: false }
 
@@ -112,6 +118,19 @@ export interface LevoraBridge {
   /** Saves a groove; one without an id, or a built-in one, is saved as a new groove. */
   saveGroove(groove: Groove): Promise<Groove>
   deleteGroove(id: string): Promise<void>
+  /** Songs, setlists and templates (built-in templates first). */
+  listLibrary<K extends LibraryKind>(kind: K): Promise<LibraryItem<K>[]>
+  /** Saves one; a template with a built-in id is saved as a new one. */
+  saveLibrary<K extends LibraryKind>(kind: K, item: LibraryItem<K>): Promise<LibraryItem<K>>
+  deleteLibrary(kind: LibraryKind, id: string): Promise<void>
+  /** Performances on the Live Stage, newest first. */
+  listPerformances(): Promise<PerformanceRecord[]>
+  addPerformance(record: PerformanceRecord): Promise<void>
+  clearPerformances(): Promise<void>
+  /** Opens a save dialog and writes a text file. */
+  saveTextFile(opts: { defaultName: string; extension: string; filterName: string; content: string }): Promise<ExportResult>
+  /** Opens a file dialog and reads a text file; null if cancelled. */
+  openTextFile(opts: { extension: string; filterName: string }): Promise<{ name: string; text: string } | null>
   /** Full screen for stage mode. */
   setFullScreen(on: boolean): Promise<void>
   /** Called when full screen changes, including from the OS (F11, window controls). */
@@ -153,6 +172,14 @@ export const IPC = {
   listGrooves: 'levora:grooves:list',
   saveGroove: 'levora:grooves:save',
   deleteGroove: 'levora:grooves:delete',
+  listLibrary: 'levora:library:list',
+  saveLibrary: 'levora:library:save',
+  deleteLibrary: 'levora:library:delete',
+  listPerformances: 'levora:history:list',
+  addPerformance: 'levora:history:add',
+  clearPerformances: 'levora:history:clear',
+  saveTextFile: 'levora:file:save-text',
+  openTextFile: 'levora:file:open-text',
   setFullScreen: 'levora:window:set-full-screen',
   fullScreenChanged: 'levora:window:full-screen-changed',
   setPerforming: 'levora:performance:set-performing'

@@ -18,6 +18,25 @@ export type BarEvent = 'fill' | 'fillLong' | 'break' | 'ending'
 export interface Section {
   name: string
   bars: number
+  /** Loop this section until the operator releases Repeat. */
+  hold?: boolean
+  /** Played automatically in the last bar of the section. */
+  transition?: 'fill' | 'fillLong' | 'break'
+  /** Applied on the downbeat the section starts. */
+  feel?: Feel
+  intensity?: number
+}
+
+/** A song as the stage plays it (see songStage.ts). */
+export interface StageSong {
+  title: string
+  bpm: number
+  timeSignature: TimeSignature
+  feel: Feel
+  intensity: number
+  sections: Section[]
+  /** Play the ending after the last section, then stop. */
+  autoEnding: boolean
 }
 
 export interface LiveState {
@@ -51,6 +70,12 @@ export interface LiveState {
   /** Groove and part playing in this bar (set by the performance, for display). */
   grooveName: string
   part: PartId | null
+  /** The loaded song; '' for free play. */
+  songTitle: string
+  autoEnding: boolean
+  /** Where the song starts, restored whenever the stage goes back to the top. */
+  startFeel: Feel
+  startIntensity: number
 }
 
 export const MIN_INTENSITY = 1
@@ -99,7 +124,26 @@ export function initialLiveState(opts: { bpm: number; timeSignature: TimeSignatu
     locked: false,
     taps: [],
     grooveName: '',
-    part: null
+    part: null,
+    songTitle: '',
+    autoEnding: false,
+    startFeel: 'worship',
+    startIntensity: 2
+  }
+}
+
+/** Feel and intensity of the song's start, with the first section's own settings on top. */
+function songStart(state: LiveState): LiveState {
+  if (!state.songTitle) return state
+  const first = state.sections[0]
+  const intensity = first?.intensity ?? state.startIntensity
+  return {
+    ...state,
+    feel: first?.feel ?? state.startFeel,
+    nextFeel: null,
+    intensity,
+    targetIntensity: intensity,
+    repeat: !!first?.hold
   }
 }
 
@@ -120,6 +164,7 @@ export type LiveAction =
   | { type: 'jump-section'; index: number }
   | { type: 'lock'; locked: boolean }
   | { type: 'set-time-signature'; timeSignature: TimeSignature }
+  | { type: 'load-song'; song: StageSong | null }
 
 /** Actions the performance lock never blocks. */
 const ALWAYS_ALLOWED = new Set<LiveAction['type']>(['stop', 'panic', 'tick', 'lock'])
@@ -144,10 +189,10 @@ export function liveReducer(state: LiveState, action: LiveAction): LiveState {
       return { ...atTop(state), transport: 'count-in', countInLeft: state.countInBars * beatsPerBar(state.timeSignature) }
 
     case 'stop':
-      return { ...atTop(state), transport: 'stopped', queuedEvent: null, activeEvent: null, nextFeel: null }
+      return songStart({ ...atTop(state), transport: 'stopped', queuedEvent: null, activeEvent: null, nextFeel: null })
 
     case 'panic':
-      return {
+      return songStart({
         ...atTop(state),
         transport: 'stopped',
         queuedEvent: null,
@@ -155,7 +200,28 @@ export function liveReducer(state: LiveState, action: LiveAction): LiveState {
         nextFeel: null,
         repeat: false,
         targetIntensity: state.intensity
+      })
+
+    case 'load-song': {
+      // Songs change between songs, never in the middle of one.
+      if (state.transport !== 'stopped') return state
+      const song = action.song
+      if (!song) {
+        return { ...atTop(state), sections: DEMO_SECTIONS, songTitle: '', autoEnding: false, repeat: false }
       }
+      return songStart({
+        ...atTop(state),
+        songTitle: song.title,
+        bpm: clampBpm(song.bpm),
+        timeSignature: song.timeSignature,
+        sections: song.sections.length ? song.sections : [{ name: 'Song', bars: 8 }],
+        autoEnding: song.autoEnding,
+        startFeel: song.feel,
+        startIntensity: clampIntensity(song.intensity),
+        queuedEvent: null,
+        activeEvent: null
+      })
+    }
 
     case 'tick':
       return tick(state)
@@ -188,9 +254,11 @@ export function liveReducer(state: LiveState, action: LiveAction): LiveState {
     case 'set-bpm':
       return { ...state, bpm: clampBpm(action.bpm) }
 
-    case 'jump-section':
+    case 'jump-section': {
       if (action.index < 0 || action.index >= state.sections.length) return state
-      return { ...state, sectionIndex: action.index, barInSection: 1 }
+      const target = state.sections[action.index]
+      return { ...state, sectionIndex: action.index, barInSection: 1, repeat: target.hold ? true : state.repeat }
+    }
 
     case 'lock':
       return { ...state, locked: action.locked }
@@ -225,24 +293,50 @@ function tick(state: LiveState): LiveState {
 
   // Downbeat of a new bar: the moment queued changes take effect.
   if (state.activeEvent === 'ending') {
-    return { ...atTop(state), transport: 'stopped', activeEvent: null, queuedEvent: null, nextFeel: null, part: null }
+    return songStart({ ...atTop(state), transport: 'stopped', activeEvent: null, queuedEvent: null, nextFeel: null, part: null })
   }
 
   let { sectionIndex, barInSection } = state
   const section = state.sections[sectionIndex]
+  const last = sectionIndex === state.sections.length - 1
+  let songOver = false
   if (barInSection < section.bars) {
     barInSection += 1
+  } else if (!state.repeat && last && state.autoEnding) {
+    // The arrangement is finished: one bar of ending, then stop.
+    songOver = true
   } else {
     barInSection = 1
     if (!state.repeat) sectionIndex = Math.min(sectionIndex + 1, state.sections.length - 1)
   }
 
-  const intensity =
+  let intensity =
     state.intensity < state.targetIntensity
       ? state.intensity + 1
       : state.intensity > state.targetIntensity
         ? state.intensity - 1
         : state.intensity
+  let targetIntensity = state.targetIntensity
+  let feel = state.nextFeel ?? state.feel
+  let repeat = state.repeat
+
+  // A new section brings its own feel, intensity and hold (the operator can still change them).
+  const entered = sectionIndex !== state.sectionIndex ? state.sections[sectionIndex] : null
+  if (entered) {
+    if (entered.feel && !state.nextFeel) feel = entered.feel
+    if (entered.intensity) {
+      intensity = clampIntensity(entered.intensity)
+      targetIntensity = intensity
+    }
+    if (entered.hold) repeat = true
+  }
+
+  // The saved transition plays in a section's last bar, unless the operator queued something or it is held.
+  const now = state.sections[sectionIndex]
+  let activeEvent: BarEvent | null = songOver ? 'ending' : state.queuedEvent
+  if (!activeEvent && !repeat && now.transition && barInSection === now.bars && !(last && !state.autoEnding)) {
+    activeEvent = now.transition
+  }
 
   return {
     ...state,
@@ -250,10 +344,12 @@ function tick(state: LiveState): LiveState {
     beat: 1,
     sectionIndex,
     barInSection,
-    feel: state.nextFeel ?? state.feel,
+    feel,
     nextFeel: null,
     intensity,
-    activeEvent: state.queuedEvent,
+    targetIntensity,
+    repeat,
+    activeEvent,
     queuedEvent: null
   }
 }
@@ -271,6 +367,11 @@ export function describeNext(state: LiveState): string {
   if (parts.length) return `Next bar: ${parts.join(', ')}`
   const section = state.sections[state.sectionIndex]
   const left = section.bars - state.barInSection + 1
+  const lastSection = state.sectionIndex === state.sections.length - 1
+  if (!state.repeat && lastSection && state.autoEnding) {
+    return left === 1 ? 'Ending after this bar' : `Ending in ${left} bars`
+  }
+  if (!state.repeat && section.transition && left === 2) return `Next bar: ${EVENT_LABEL[section.transition]} (saved)`
   if (state.repeat) return `Holding ${section.name}: repeats until you release Repeat`
   const next = state.sections[state.sectionIndex + 1]
   return next ? `${next.name} in ${left} ${left === 1 ? 'bar' : 'bars'}` : `Last section: ${left} ${left === 1 ? 'bar' : 'bars'} left`

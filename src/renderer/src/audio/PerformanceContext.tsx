@@ -1,3 +1,5 @@
+import { LibraryProvider, songGroove } from '../setlist/LibraryContext'
+import type { SongGrooves } from '../live/songStage'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useSettings } from '../settings/SettingsContext'
 import type { LiveState } from '../live/stageLogic'
@@ -77,6 +79,7 @@ export function PerformanceProvider({ children }: { children: ReactNode }) {
   const [grooves, setGrooves] = useState<Groove[]>([])
   const groovesRef = useRef<Map<string, Groove>>(new Map())
   const slotsRef = useRef<GrooveSlots | null>(null)
+  const songGroovesRef = useRef<SongGrooves | null>(null)
   slotsRef.current = settings?.grooveSlots ?? null
 
   const refreshGrooves = useCallback(async () => {
@@ -95,6 +98,9 @@ export function PerformanceProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!value) return
     value.controller.setGrooveSource((sig, feel) => {
+      // The song's own groove first, then the stage's choice for this meter and feel.
+      const forSong = songGroove(songGroovesRef.current, feel, sig, groovesRef.current)
+      if (forSong) return forSong
       const id = slotsRef.current?.[sig]?.[feel]
       const g = id ? groovesRef.current.get(id) : undefined
       return g && g.timeSignature === sig ? g : builtInSource(sig, feel)
@@ -146,7 +152,11 @@ export function PerformanceProvider({ children }: { children: ReactNode }) {
   // Same tree shape before and after the engine exists, so the app never remounts.
   return (
     <Ctx.Provider value={value}>
-      <GrooveCtx.Provider value={{ grooves, refreshGrooves }}>{children}</GrooveCtx.Provider>
+      <GrooveCtx.Provider value={{ grooves, refreshGrooves }}>
+        <LibraryProvider controller={value?.controller ?? null} songGroovesRef={songGroovesRef}>
+          {children}
+        </LibraryProvider>
+      </GrooveCtx.Provider>
     </Ctx.Provider>
   )
 }

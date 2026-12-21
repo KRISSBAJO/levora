@@ -6,6 +6,7 @@ import { Icon, type IconName } from '../components/Icon'
 import { useSettings } from '../settings/SettingsContext'
 import { useOnline } from '../useOnline'
 import { readiness, type Readiness } from './readiness'
+import { useLibrary } from '../setlist/LibraryContext'
 import { useEngineStatus, useLiveState, usePerformance } from '../audio/PerformanceContext'
 import type { EngineStatus } from '../audio/engine'
 import type { PerformanceController } from '../audio/performance'
@@ -52,7 +53,12 @@ function LiveStageView({
   const engineStatus = useEngineStatus(engine)
   const { update } = useSettings()
   const toggleMetronome = (): void => void update({ metronome: !settings.metronome })
-  useStageKeys(state, dispatch, () => onStageModeChange(!stageMode), toggleMetronome)
+  const lib = useLibrary()
+  const stepSong = (delta: number): void => {
+    const to = lib.stageIndex + delta
+    if (lib.stageSetlist && to >= 0 && to < lib.stageSlots.length) lib.setStage(lib.stageSetlist.id, to)
+  }
+  useStageKeys(state, dispatch, () => onStageModeChange(!stageMode), toggleMetronome, stepSong)
 
   const section = state.sections[state.sectionIndex]
   const playing = state.transport === 'playing'
@@ -68,9 +74,11 @@ function LiveStageView({
       {/* Header: where we are */}
       <header className="grid grid-cols-[1fr_auto_auto] items-stretch gap-4">
         <div className="flex min-w-0 flex-col justify-center rounded-2xl border border-line bg-surface px-5 py-3">
-          <div className="truncate text-xs font-semibold uppercase tracking-[0.14em] text-muted">
-            Demo song ·{' '}
-            {state.transport === 'stopped' && !state.locked ? (
+          <div className="flex min-w-0 items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted">
+            <ServiceNav state={state} />
+            {state.songTitle ? (
+              <span className="shrink-0">{state.timeSignature}</span>
+            ) : state.transport === 'stopped' && !state.locked ? (
               <select
                 aria-label="Time signature"
                 value={state.timeSignature}
@@ -82,7 +90,7 @@ function LiveStageView({
                 ))}
               </select>
             ) : (
-              state.timeSignature
+              <span className="shrink-0">{state.timeSignature}</span>
             )}
           </div>
           <div className="mt-1 flex items-baseline gap-3">
@@ -833,13 +841,165 @@ function ReadinessBadge({ ready }: { ready: Readiness }) {
   )
 }
 
+/* ---------- service ---------- */
+
+/**
+ * The song on stage and its place in the service. Previous / next song
+ * work only while stopped: a song never changes in the middle.
+ */
+function ServiceNav({ state }: { state: LiveState }) {
+  const lib = useLibrary()
+  const [open, setOpen] = useState(false)
+  const stopped = state.transport === 'stopped' && !state.locked
+  const n = lib.stageSlots.length
+  const i = lib.stageIndex
+  const go = (to: number): void => {
+    if (lib.stageSetlist && to >= 0 && to < n) lib.setStage(lib.stageSetlist.id, to)
+  }
+  useEffect(() => {
+    if (!open) return
+    const close = (e: Event): void => {
+      if (!(e.target as Element | null)?.closest?.('[data-service]')) setOpen(false)
+    }
+    window.addEventListener('pointerdown', close, true)
+    return () => window.removeEventListener('pointerdown', close, true)
+  }, [open])
+  const title = state.songTitle || (lib.stageSetlist ? lib.stageSlots[i]?.label ?? 'Empty slot' : 'Free play')
+  const services = [...lib.setlists].sort((a, b) => (b.date || '').localeCompare(a.date || '') || a.name.localeCompare(b.name))
+
+  return (
+    <span className="relative flex min-w-0 items-center gap-1" data-service>
+      {n > 1 && (
+        <button
+          type="button"
+          aria-label="Previous song"
+          disabled={!stopped || i === 0}
+          onClick={() => go(i - 1)}
+          className="flex size-7 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-raised hover:text-text disabled:opacity-30"
+        >
+          <Icon name="chevron" size={16} />
+        </button>
+      )}
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label={`Service: ${lib.stageSetlist?.name ?? 'none'}. Song: ${title}`}
+        onClick={() => setOpen((o) => !o)}
+        className="flex min-w-0 items-center gap-1.5 rounded-lg px-1 py-0.5 hover:bg-raised"
+      >
+        {n > 1 && <span className="shrink-0 tabular-nums">{i + 1}/{n}</span>}
+        <span className="truncate text-text normal-case tracking-normal">{title}</span>
+        {lib.rehearsal.on && <span className="shrink-0 rounded bg-accent-soft px-1.5 text-accent normal-case tracking-normal">Rehearsal {lib.rehearsal.tempoPercent}%</span>}
+        <span aria-hidden="true">▾</span>
+      </button>
+      {n > 1 && (
+        <button
+          type="button"
+          aria-label="Next song"
+          disabled={!stopped || i >= n - 1}
+          onClick={() => go(i + 1)}
+          className="flex size-7 shrink-0 rotate-180 items-center justify-center rounded-lg text-muted hover:bg-raised hover:text-text disabled:opacity-30"
+        >
+          <Icon name="chevron" size={16} />
+        </button>
+      )}
+      {open && (
+        <div
+          role="dialog"
+          aria-label="Service"
+          className="absolute left-0 top-full z-30 mt-2 w-[24rem] rounded-2xl border border-line bg-surface p-4 text-sm font-normal normal-case tracking-normal text-text shadow-2xl"
+        >
+          <label className="flex flex-col gap-1">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Service</span>
+            <select
+              aria-label="Service on stage"
+              disabled={!stopped}
+              value={lib.stageSetlist && !lib.stageSetlist.id.startsWith('song:') ? lib.stageSetlist.id : lib.stageSetlist?.id ?? ''}
+              onChange={(e) => lib.setStage(e.target.value, 0)}
+              className="h-10 rounded-xl border border-line bg-raised px-3 font-semibold"
+            >
+              <option value="">Free play (no service)</option>
+              {lib.stageSetlist?.id.startsWith('song:') && <option value={lib.stageSetlist.id}>{lib.stageSetlist.name}</option>}
+              {services.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                  {s.date && !s.name.includes(s.date) ? ` · ${s.date}` : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!stopped && <p className="mt-2 text-xs text-muted">Stop to change song or service. The song playing is never cut off.</p>}
+          {n > 0 && (
+            <ol aria-label="Order of service" className="mt-3 flex max-h-60 flex-col gap-1 overflow-y-auto">
+              {lib.stageSlots.map((slot, j) => (
+                <li key={j}>
+                  <button
+                    type="button"
+                    disabled={!stopped}
+                    aria-current={j === i ? 'true' : undefined}
+                    onClick={() => {
+                      go(j)
+                      setOpen(false)
+                    }}
+                    className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left disabled:cursor-default ${
+                      j === i ? 'bg-accent-soft text-accent' : 'hover:bg-raised'
+                    } ${slot.song ? '' : 'text-muted'}`}
+                  >
+                    <span className="w-5 text-right tabular-nums text-muted">{j + 1}</span>
+                    <span className="flex-1 truncate font-semibold">{slot.label}</span>
+                    {slot.song && <span className="text-xs text-muted tabular-nums">{slot.song.bpm} BPM</span>}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+          <div className="mt-4 border-t border-line pt-3">
+            <label className="flex items-center justify-between gap-3">
+              <span>
+                <span className="font-semibold">Rehearsal mode</span>
+                <span className="block text-xs text-muted">Practice tempo; not written to the history.</span>
+              </span>
+              <input
+                type="checkbox"
+                role="switch"
+                aria-label="Rehearsal mode"
+                checked={lib.rehearsal.on}
+                disabled={!stopped}
+                onChange={(e) => lib.setRehearsal({ ...lib.rehearsal, on: e.target.checked })}
+                className="size-5 accent-[var(--accent)]"
+              />
+            </label>
+            {lib.rehearsal.on && (
+              <div className="mt-2 flex gap-1" role="group" aria-label="Practice tempo">
+                {[70, 80, 90, 100].map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    disabled={!stopped}
+                    aria-pressed={lib.rehearsal.tempoPercent === p}
+                    onClick={() => lib.setRehearsal({ ...lib.rehearsal, tempoPercent: p })}
+                    className={`min-h-9 flex-1 rounded-lg text-xs font-semibold ${lib.rehearsal.tempoPercent === p ? 'bg-accent text-accent-ink' : 'border border-line hover:bg-raised'}`}
+                  >
+                    {p}%
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </span>
+  )
+}
+
 /* ---------- keyboard ---------- */
 
 function useStageKeys(
   state: LiveState,
   dispatch: (a: LiveAction) => void,
   toggleStageMode: () => void,
-  toggleMetronome: () => void
+  toggleMetronome: () => void,
+  stepSong: (delta: number) => void
 ): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -854,6 +1014,10 @@ function useStageKeys(
       if (e.key === 'l' || e.key === 'L') return void dispatch({ type: 'lock', locked: !state.locked })
       if (e.key === 'm' || e.key === 'M') return void toggleStageMode()
       if (e.key === 'k' || e.key === 'K') return void toggleMetronome()
+      // Previous / next song in the service, only between songs.
+      if ((e.key === '[' || e.key === ']') && state.transport === 'stopped' && !state.locked) {
+        return void stepSong(e.key === '[' ? -1 : 1)
+      }
 
       const map: Record<string, LiveAction> = {
         ' ': { type: 'play' },
@@ -879,6 +1043,6 @@ function useStageKeys(
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [state.locked, dispatch, toggleStageMode, toggleMetronome])
+  }, [state.locked, state.transport, dispatch, toggleStageMode, toggleMetronome, stepSong])
 }
 

@@ -1,3 +1,4 @@
+import { SetlistsPage } from './setlist/SetlistsPage'
 import { bridge } from './bridge'
 import { useCallback, useEffect, useState } from 'react'
 import { Sidebar } from './components/Sidebar'
@@ -75,6 +76,8 @@ export function App() {
             <Home onNavigate={navigate} />
           ) : route === 'live-stage' ? (
             settings && <LiveStage settings={settings} stageMode={stageMode} onStageModeChange={setStageMode} />
+          ) : route === 'setlists' ? (
+            <SetlistsPage onNavigate={navigate} />
           ) : route === 'groove-library' ? (
             <GrooveLibrary onNavigate={navigate} />
           ) : route === 'pattern-editor' ? (

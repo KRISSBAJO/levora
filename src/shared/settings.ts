@@ -41,6 +41,10 @@ export function sanitizeSettings(input: unknown, base: AppSettings = DEFAULT_SET
   if (typeof src.metronome === 'boolean') out.metronome = src.metronome
   if (typeof src.activeKitId === 'string' && src.activeKitId.length <= 100) out.activeKitId = src.activeKitId
   if (typeof src.playIntro === 'boolean') out.playIntro = src.playIntro
+  if (typeof src.stageSetlistId === 'string' && src.stageSetlistId.length <= 100) out.stageSetlistId = src.stageSetlistId
+  if (typeof src.stageSetlistIndex === 'number' && Number.isInteger(src.stageSetlistIndex)) {
+    out.stageSetlistIndex = Math.min(99, Math.max(0, src.stageSetlistIndex))
+  }
   if (src.grooveSlots && typeof src.grooveSlots === 'object') {
     const slots = src.grooveSlots as Record<string, unknown>
     const next = { ...out.grooveSlots }
