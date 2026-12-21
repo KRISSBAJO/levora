@@ -33,7 +33,8 @@ export function songSections(song: Song): Section[] {
         ...(lastCopy && s.transition !== 'none' ? { transition: s.transition } : {}),
         // Feel and intensity apply when the first copy starts.
         ...(i === 0 && s.feel ? { feel: s.feel } : {}),
-        ...(i === 0 && s.intensity ? { intensity: s.intensity } : {})
+        ...(i === 0 && s.intensity ? { intensity: s.intensity } : {}),
+        ...(s.chords ? { chords: s.chords } : {})
       })
     }
   }

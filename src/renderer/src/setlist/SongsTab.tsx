@@ -1,3 +1,4 @@
+import { badChords } from '@shared/band/harmony'
 import { useState } from 'react'
 import {
   MAX_SECTION_BARS,
@@ -368,6 +369,7 @@ function SectionRow({
           </option>
         ))}
       </select>
+      <ChordField n={n} value={s.chords} onChange={(chords) => onChange({ chords })} />
       <span className="ml-auto flex gap-1">
         <button type="button" aria-label={`Duplicate section ${n}`} onClick={onDuplicate} className="rounded-lg px-2 py-1 text-xs text-muted hover:bg-raised hover:text-text">
           Copy
@@ -379,5 +381,25 @@ function SectionRow({
         )}
       </span>
     </div>
+  )
+}
+
+/** A section's chords for the band, one bar per "|". */
+function ChordField({ n, value, onChange }: { n: number; value: string; onChange(v: string): void }) {
+  const bad = badChords(value)
+  return (
+    <label className="flex min-w-[12rem] flex-1 basis-full items-center gap-2 text-sm text-muted sm:basis-auto">
+      Chords
+      <input
+        aria-label={`Section ${n} chords`}
+        value={value}
+        placeholder="G D | Em C"
+        spellCheck={false}
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={bad.length > 0}
+        className={`${smallInput} min-w-0 flex-1 font-mono text-text ${bad.length ? 'border-danger' : ''}`}
+      />
+      {bad.length > 0 && <span className="shrink-0 text-xs text-danger">Not a chord: {bad.slice(0, 2).join(', ')}</span>}
+    </label>
   )
 }

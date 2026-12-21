@@ -1,5 +1,6 @@
 import type { LatencyMode } from '@shared/types'
 import { SampleBank } from './sampleBank'
+import { playBassNote, type BassNoteSpec } from './bassVoice'
 import { MixerGraph, type MixerLevels } from './mixerGraph'
 import { channelOf, defaultMixer, DEFAULT_ROUTING, type MixerSettings, type OutputPlan, type RoutingSettings } from '@shared/mixer'
 import { DRUM_SOUNDS, isClick, renderSound, type DrumSound } from './synthKit'
@@ -50,7 +51,7 @@ export interface OutputDevice {
 }
 
 interface Voice {
-  src: AudioBufferSourceNode
+  src: { stop(when?: number): void }
   gain: GainNode
   group?: string
   end: number
@@ -445,6 +446,29 @@ export class AudioEngine {
     }
     this.voices.clear()
     this.setStatus({})
+  }
+
+  /**
+   * Plays a bass note at an exact audio-clock time through the Bass channel.
+   * The bass is one string at a time: a new note cuts the one ringing.
+   */
+  playBass(note: BassNoteSpec, time: number): void {
+    const ctx = this.ctx
+    const graph = this.graph
+    if (!ctx || ctx.state === 'closed' || !graph) return
+    const start = Math.max(time, ctx.currentTime)
+    for (const v of this.voices) {
+      if (v.group === 'bass' && v.end > start) {
+        v.gain.gain.cancelScheduledValues(start)
+        v.gain.gain.setTargetAtTime(0, start, 0.006)
+        v.src.stop(start + 0.04)
+        v.end = start
+      }
+    }
+    const h = playBassNote(ctx, graph.strips.bass.input, note, start)
+    const voice: Voice = { src: h, gain: h.gain, group: 'bass', end: h.end }
+    h.onEnded(() => this.voices.delete(voice))
+    this.voices.add(voice)
   }
 
   /** Emergency: silence on the very next audio block, no fade. */

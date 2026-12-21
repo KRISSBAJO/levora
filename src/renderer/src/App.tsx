@@ -1,3 +1,4 @@
+import { MusiciansPage } from './band/MusiciansPage'
 import { AiPage } from './ai/AiPage'
 import { MixerPage } from './mixer/MixerPage'
 import { SetlistsPage } from './setlist/SetlistsPage'
@@ -80,6 +81,8 @@ export function App() {
             settings && <LiveStage settings={settings} stageMode={stageMode} onStageModeChange={setStageMode} />
           ) : route === 'ai-assistant' ? (
             <AiPage />
+          ) : route === 'musicians' ? (
+            <MusiciansPage onNavigate={navigate} />
           ) : route === 'mixer' ? (
             <MixerPage />
           ) : route === 'setlists' ? (

@@ -10,7 +10,9 @@ export const CHANNELS = [
   { id: 'hihat', name: 'Hi-hat', instruments: ['hatClosed', 'hatOpen', 'hatPedal'] },
   { id: 'toms', name: 'Toms', instruments: ['tomHigh', 'tomMid', 'tomFloor'] },
   { id: 'cymbals', name: 'Cymbals', instruments: ['crash', 'crash2', 'ride', 'splash'] },
-  { id: 'percussion', name: 'Percussion', instruments: ['cowbell', 'tambourine', 'shaker'] }
+  { id: 'percussion', name: 'Percussion', instruments: ['cowbell', 'tambourine', 'shaker'] },
+  /** The virtual bass guitarist (Phase 11). */
+  { id: 'bass', name: 'Bass', instruments: [] }
 ] as const satisfies ReadonlyArray<{ id: string; name: string; instruments: readonly InstrumentId[] }>
 
 export type ChannelId = (typeof CHANNELS)[number]['id']
@@ -175,7 +177,8 @@ export function defaultMixer(): MixerSettings {
       hihat: ch({ volume: -4, pan: 0.3, eq: { low: -6, mid: 0, midFreq: 1000, high: 0 }, reverb: 0.08 }),
       toms: ch({ volume: -1, reverb: 0.2 }),
       cymbals: ch({ volume: -4, eq: { low: -6, mid: 0, midFreq: 1000, high: 0 }, reverb: 0.15 }),
-      percussion: ch({ volume: -5, pan: -0.25, reverb: 0.12 })
+      percussion: ch({ volume: -5, pan: -0.25, reverb: 0.12 }),
+      bass: ch({ volume: -2, eq: { low: 2, mid: -1, midFreq: 700, high: 0 }, comp: { on: true, threshold: -20, ratio: 4 }, reverb: 0.02 })
     },
     reverb: { size: 1.8, tone: 6000, level: 0.6 },
     delay: { division: '1/8.', ms: 350, feedback: 0.3, level: 0 },

@@ -132,8 +132,8 @@ export class GroovePlayer {
   }
 
   /** Groove and part of the bar most recently scheduled. */
-  get current(): { groove: Groove; part: PartId } | null {
-    return this.groove && this.part ? { groove: this.groove, part: this.part } : null
+  get current(): { groove: Groove; part: PartId; startBar: number } | null {
+    return this.groove && this.part ? { groove: this.groove, part: this.part, startBar: this.startBar } : null
   }
 
   hitsForBeat(prev: LiveState | null, state: LiveState, opts: { metronome: boolean }): Hit[] {

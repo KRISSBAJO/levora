@@ -1,4 +1,5 @@
 import { DEFAULT_AI, type AiSettings } from './ai/settings'
+import { DEFAULT_BAND, type BandSettings } from './band/settings'
 import { DEFAULT_REMOTE, type RemoteRole, type RemoteSettings, type RemoteState, type RemoteStatus } from './remote'
 import type { HardwareAction } from './hardware'
 import { DEFAULT_ROUTING, defaultMixer, type MixerPreset, type MixerSettings, type RoutingSettings } from './mixer'
@@ -51,6 +52,8 @@ export interface AppSettings {
   remote: RemoteSettings
   /** The AI drummer (Phase 10). */
   ai: AiSettings
+  /** The virtual band (Phase 11). */
+  band: BandSettings
 }
 
 export type GrooveSlots = Record<TimeSignature, { worship: string; praise: string }>
@@ -91,7 +94,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   mixerPresets: [],
   hardware: DEFAULT_HARDWARE,
   remote: DEFAULT_REMOTE,
-  ai: DEFAULT_AI
+  ai: DEFAULT_AI,
+  band: DEFAULT_BAND
 }
 
 export interface AppInfo {

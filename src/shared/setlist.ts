@@ -31,6 +31,8 @@ export interface SongSection {
   intensity: number | null
   /** Played automatically in the section's last bar, leading into what follows. */
   transition: Transition
+  /** Chords for the band, bars separated by "|" ("G D | Em C"); '' = none (the bass stays out). */
+  chords: string
 }
 
 export type SongEnd = 'ending' | 'loop'
@@ -128,7 +130,7 @@ export const localId = (): string => `${Date.now().toString(36)}${(counter++).to
 export const isBuiltInTemplate = (id: string): boolean => id.startsWith(BUILT_IN_PREFIX)
 
 export function newSection(name = 'Verse', bars = 8): SongSection {
-  return { id: localId(), name, bars, repeats: 1, hold: false, feel: null, intensity: null, transition: 'none' }
+  return { id: localId(), name, bars, repeats: 1, hold: false, feel: null, intensity: null, transition: 'none', chords: '' }
 }
 
 export function createSong(id: string, title = 'New song'): Song {
@@ -198,7 +200,8 @@ function sanitizeSection(input: unknown): SongSection {
     hold: s.hold === true,
     feel: s.feel === 'worship' || s.feel === 'praise' ? s.feel : null,
     intensity,
-    transition: TRANSITIONS.includes(s.transition as Transition) ? (s.transition as Transition) : 'none'
+    transition: TRANSITIONS.includes(s.transition as Transition) ? (s.transition as Transition) : 'none',
+    chords: str(s.chords, 400)
   }
 }
 

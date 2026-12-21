@@ -25,6 +25,8 @@ export interface Section {
   /** Applied on the downbeat the section starts. */
   feel?: Feel
   intensity?: number
+  /** Chord line for the band ("G D | Em C"). */
+  chords?: string
 }
 
 /** A song as the stage plays it (see songStage.ts). */

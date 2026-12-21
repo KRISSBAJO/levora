@@ -130,6 +130,7 @@ export function PerformanceProvider({ children }: { children: ReactNode }) {
     value.engine.setLatencyMode(settings.latencyMode)
     value.controller.setMetronome(settings.metronome)
     value.controller.groove.humanizer = settings.ai.smartHumanize ? (value.controller.groove.humanizer ?? new SmartHumanizer()) : null
+    value.controller.band.settings = settings.band
   }, [value, settings])
 
   // Load the chosen kit at startup and whenever another kit is chosen.

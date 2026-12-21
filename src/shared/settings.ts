@@ -1,4 +1,5 @@
 import { sanitizeAi } from './ai/settings'
+import { sanitizeBand } from './band/settings'
 import {
   DEFAULT_SETTINGS,
   LATENCY_MODES,
@@ -66,6 +67,7 @@ export function sanitizeSettings(input: unknown, base: AppSettings = DEFAULT_SET
   if ('hardware' in src) out.hardware = sanitizeHardware(src.hardware, out.hardware)
   if ('remote' in src) out.remote = sanitizeRemote(src.remote, out.remote)
   if ('ai' in src) out.ai = sanitizeAi(src.ai, out.ai)
+  if ('band' in src) out.band = sanitizeBand(src.band)
   return out
 }
 

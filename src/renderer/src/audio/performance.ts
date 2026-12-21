@@ -1,5 +1,7 @@
 import type { TimeSignature } from '@shared/types'
 import { beatMs, initialLiveState, liveReducer, type LiveAction, type LiveState } from '../live/stageLogic'
+import { BandPlayer } from './bandPlayer'
+import type { BassNoteSpec } from './bassVoice'
 import { GroovePlayer, upcoming, type GrooveSource } from './grooveEngine'
 import { BeatScheduler } from './scheduler'
 import type { DrumSound } from './synthKit'
@@ -15,6 +17,8 @@ export interface PerformanceOutput {
   stopAll(fadeSeconds?: number): void
   panic(): void
   onReset(listener: (now: number) => void): () => void
+  /** The virtual bass guitar (absent in tests that only need drums). */
+  playBass?(note: BassNoteSpec, time: number): void
 }
 
 export interface PerformanceStats {
@@ -64,6 +68,8 @@ export class PerformanceController {
   private metronome = false
   /** The drummer. Its groove source and randomness can be replaced (tests, the groove library). */
   readonly groove = new GroovePlayer()
+  /** The rest of the band, on the same clock as the drummer. */
+  readonly band = new BandPlayer()
   private offReset: () => void
   readonly stats: PerformanceStats = { beats: 0, lateBeats: 0, startedAt: null }
 
@@ -187,6 +193,7 @@ export class PerformanceController {
     this.firstBeat = true
     this.prevBeatState = null
     this.groove.reset()
+    this.band.reset()
     this.stats.startedAt = Date.now()
     void this.output.ensureRunning().then(() => {
       // Stopped again while the device was starting.
@@ -240,6 +247,11 @@ export class PerformanceController {
       const length = beatMs(state) / 1000
       for (const hit of hits) {
         this.output.trigger(hit.sound, time + hit.at * length + (hit.shift ?? 0), { velocity: hit.velocity, bus: hit.bus })
+      }
+      if (this.output.playBass) {
+        for (const n of this.band.notesForBeat(state, now)) {
+          this.output.playBass({ midi: n.midi, duration: n.length * length, velocity: n.velocity, tone: n.tone, slideFrom: n.slideFrom }, time + n.at * length)
+        }
       }
     }
     this.prevBeatState = shown
