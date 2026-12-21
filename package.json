@@ -3,6 +3,7 @@
   "productName": "Levora",
   "version": "0.1.0",
   "description": "The intelligent virtual worship musician",
+  "author": "Levora",
   "private": true,
   "main": "./out/main/index.js",
   "scripts": {
@@ -16,6 +17,7 @@
     "dist:mac": "npm run build && electron-builder --mac"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "sql.js": "^1.17.0"
   },
   "devDependencies": {

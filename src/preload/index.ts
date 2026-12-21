@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import { IPC, type LevoraBridge } from '@shared/types'
 import type { HardwareAction } from '@shared/hardware'
 import type { RemoteStatus } from '@shared/remote'
+import type { UpdateStatus } from '@shared/updates'
 
 const bridge: LevoraBridge = {
   getInfo: () => ipcRenderer.invoke(IPC.getInfo),
@@ -19,6 +20,14 @@ const bridge: LevoraBridge = {
   restoreBackup: (token) => ipcRenderer.invoke(IPC.backupRestore, token),
   openBackupsFolder: () => ipcRenderer.invoke(IPC.backupOpenFolder),
   saveSupportReport: () => ipcRenderer.invoke(IPC.supportReport),
+  getUpdateStatus: () => ipcRenderer.invoke(IPC.updateStatus),
+  checkForUpdates: () => ipcRenderer.invoke(IPC.updateCheck),
+  installUpdate: () => ipcRenderer.invoke(IPC.updateInstall),
+  onUpdateStatus: (listener) => {
+    const handler = (_e: unknown, status: UpdateStatus): void => listener(status)
+    ipcRenderer.on(IPC.updateStatusChanged, handler)
+    return () => ipcRenderer.removeListener(IPC.updateStatusChanged, handler)
+  },
   listSamples: () => ipcRenderer.invoke(IPC.listSamples),
   importSample: (name, data) => ipcRenderer.invoke(IPC.importSample, name, data),
   readSample: async (id) => {

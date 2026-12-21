@@ -3,6 +3,9 @@ import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 import { BackupService } from './backup/backupService'
+import { autoUpdater } from 'electron-updater'
+import { UpdateManager } from './updates/updateManager'
+import { CHECK_INTERVAL_MS, FIRST_CHECK_DELAY_MS } from '@shared/updates'
 import { autoBackupDue, BACKUP_EXTENSION, buildSupportReport, supportSettings } from '@shared/backup'
 import type { Kit } from '@shared/kit'
 import { SampleStore } from './kits/sampleStore'
@@ -31,6 +34,8 @@ let remote: RemoteServer | null = null
 let recoveredFromBackup = false
 let backups: BackupService | null = null
 let backupTimer: NodeJS.Timeout | null = null
+let updates: UpdateManager | null = null
+let updateTimer: NodeJS.Timeout | null = null
 /** A performance is running (reported by the renderer). */
 let performing = false
 let powerBlockId: number | null = null
@@ -278,6 +283,7 @@ function registerIpc(): void {
   })
   ipcMain.handle(IPC.setPerforming, (_e, on: unknown) => {
     performing = on === true
+    updates?.performanceChanged(performing)
     // A screen that sleeps or dims mid-song leaves the operator blind.
     if (performing && powerBlockId === null) powerBlockId = powerSaveBlocker.start('prevent-display-sleep')
     if (!performing && powerBlockId !== null) {
@@ -287,6 +293,12 @@ function registerIpc(): void {
   })
   ipcMain.handle(IPC.getSystemIsDark, () => nativeTheme.shouldUseDarkColors)
   registerBackupIpc()
+  ipcMain.handle(IPC.updateStatus, () => updates!.status)
+  ipcMain.handle(IPC.updateCheck, () => updates!.check(true))
+  ipcMain.handle(IPC.updateInstall, () => {
+    quitConfirmed = true
+    updates!.install()
+  })
 
   ipcMain.handle(IPC.listSamples, () => samples!.list())
   ipcMain.handle(IPC.importSample, (_e, name: unknown, data: unknown) => {
@@ -426,6 +438,21 @@ if (!app.requestSingleInstanceLock()) {
     setTimeout(maybeAutoBackup, 90_000)
     backupTimer = setInterval(maybeAutoBackup, 60 * 60 * 1000)
 
+    updates = new UpdateManager({
+      updater: autoUpdater,
+      current: app.getVersion(),
+      // A development run has no installer to update.
+      supported: app.isPackaged,
+      settings: () => settingsRepo!.get().updates,
+      performing: () => performing,
+      onStatus: (status) => {
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(IPC.updateStatusChanged, status)
+      },
+      onError: (message) => logError({ source: 'main', message })
+    })
+    setTimeout(() => void updates?.check(), FIRST_CHECK_DELAY_MS)
+    updateTimer = setInterval(() => void updates?.check(), CHECK_INTERVAL_MS)
+
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0 && settingsRepo) createWindow(settingsRepo.get())
     })
@@ -437,6 +464,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('before-quit', () => {
     if (backupTimer) clearInterval(backupTimer)
+    if (updateTimer) clearInterval(updateTimer)
     void remote?.stop()
     try {
       database?.close()

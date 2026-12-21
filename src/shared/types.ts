@@ -1,3 +1,4 @@
+import { DEFAULT_UPDATES, type UpdateSettings, type UpdateStatus } from './updates'
 import { DEFAULT_BACKUP, type BackupEntry, type BackupStatus, type BackupSettings, type BackupSummary } from './backup'
 import { DEFAULT_AI, type AiSettings } from './ai/settings'
 import { DEFAULT_BAND, type BandSettings } from './band/settings'
@@ -55,6 +56,8 @@ export interface AppSettings {
   ai: AiSettings
   /** Automatic library backups (Phase 12A). */
   backup: BackupSettings
+  /** Automatic app updates (Phase 12B). */
+  updates: UpdateSettings
   /** The virtual band (Phase 11). */
   band: BandSettings
 }
@@ -99,7 +102,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   remote: DEFAULT_REMOTE,
   ai: DEFAULT_AI,
   band: DEFAULT_BAND,
-  backup: DEFAULT_BACKUP
+  backup: DEFAULT_BACKUP,
+  updates: DEFAULT_UPDATES
 }
 
 export interface AppInfo {
@@ -204,6 +208,13 @@ export interface LevoraBridge {
   openBackupsFolder(): Promise<void>
   /** Saves a plain-text report for support: setup and recent errors, not the library. */
   saveSupportReport(): Promise<ExportResult>
+  /* Updates (Phase 12B). */
+  getUpdateStatus(): Promise<UpdateStatus>
+  /** Looks for a new version now (and downloads it if nothing is playing). */
+  checkForUpdates(): Promise<UpdateStatus>
+  /** Restarts into a downloaded update; refused during a performance. */
+  installUpdate(): Promise<void>
+  onUpdateStatus(listener: (status: UpdateStatus) => void): () => void
 }
 
 /** IPC channel names, kept in one place so main and preload cannot drift. */
@@ -254,5 +265,9 @@ export const IPC = {
   backupCheckFolder: 'levora:backup:check-folder',
   backupRestore: 'levora:backup:restore',
   backupOpenFolder: 'levora:backup:open-folder',
-  supportReport: 'levora:support:report'
+  supportReport: 'levora:support:report',
+  updateStatus: 'levora:update:status',
+  updateCheck: 'levora:update:check',
+  updateInstall: 'levora:update:install',
+  updateStatusChanged: 'levora:update:status-changed'
 } as const

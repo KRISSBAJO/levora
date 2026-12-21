@@ -81,3 +81,27 @@ describe('Backup and recovery', () => {
     expect(await screen.findByText('The library in this backup is damaged.')).toBeInTheDocument()
   })
 })
+
+describe('Updates', () => {
+  it('shows a ready update, its notes, and restarts on request', async () => {
+    const ready = { phase: 'ready' as const, current: '1.0.0', version: '1.1.0', notes: 'Better fills', percent: 100, error: null, waitingForPerformance: false, checkedAt: null }
+    vi.spyOn(bridge, 'getUpdateStatus').mockResolvedValue(ready)
+    const install = vi.spyOn(bridge, 'installUpdate').mockResolvedValue()
+    renderApp()
+    const user = userEvent.setup()
+    expect(await screen.findByText(/Version 1.1.0 is ready/)).toBeInTheDocument()
+    expect(screen.getByText('Better fills')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Restart and update' }))
+    expect(install).toHaveBeenCalled()
+  })
+
+  it('says a development build does not update itself, and keeps the settings', async () => {
+    renderApp()
+    const user = userEvent.setup()
+    expect(await screen.findByText(/This build does not update itself/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Check now' })).toBeDisabled()
+    await user.click(screen.getByRole('radio', { name: 'Beta' }))
+    await user.click(screen.getByRole('switch', { name: 'Update automatically' }))
+    await waitFor(() => expect(JSON.parse(window.localStorage.getItem('levora.settings')!).updates).toEqual({ auto: false, channel: 'beta' }))
+  })
+})

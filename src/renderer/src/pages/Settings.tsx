@@ -1,6 +1,7 @@
 import { RemoteSettings } from '../remote/RemoteSettings'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import type { BackupStatus, BackupSummary } from '@shared/backup'
+import type { UpdateChannel, UpdateStatus } from '@shared/updates'
 import {
   MAX_TEMPO,
   MIN_TEMPO,
@@ -132,6 +133,8 @@ export function Settings() {
         </Field>
       </Section>
 
+      <UpdateSettingsSection />
+
       <BackupSettings />
 
       <Section title="About">
@@ -164,7 +167,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
     <div className="flex flex-wrap items-center justify-between gap-4 py-4">
       <div className="min-w-0">
         <div className="font-medium">{label}</div>
-        {hint && <div className="mt-0.5 break-all text-sm text-muted">{hint}</div>}
+        {hint && <div className="mt-0.5 text-sm text-muted [overflow-wrap:anywhere]">{hint}</div>}
       </div>
       {children}
     </div>
@@ -334,6 +337,117 @@ const when = (iso: string): string => {
 }
 const size = (bytes: number): string => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`)
 const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`
+
+function updateLine(u: UpdateStatus): string {
+  switch (u.phase) {
+    case 'unsupported':
+      return 'Updates come with the installed app. This build does not update itself.'
+    case 'idle':
+      return 'Not checked yet.'
+    case 'checking':
+      return 'Checking for a new version…'
+    case 'up-to-date':
+      return `Levora is up to date${u.checkedAt ? ` (checked ${when(u.checkedAt)})` : ''}.`
+    case 'available':
+      return u.waitingForPerformance
+        ? `Version ${u.version} is available. It downloads when the performance ends.`
+        : `Version ${u.version} is available. It downloads when nothing is playing.`
+    case 'downloading':
+      return `Downloading version ${u.version ?? ''}… ${u.percent ?? 0}%`
+    case 'ready':
+      return `Version ${u.version} is ready. It installs when Levora closes, or restart now.`
+    case 'error':
+      return u.error ?? 'The update check failed.'
+  }
+}
+
+/** Phase 12B: automatic updates that never interrupt a service. */
+function UpdateSettingsSection() {
+  const { settings, update } = useSettings()
+  const performing = usePerformance()?.controller
+  const [status, setStatus] = useState<UpdateStatus | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    bridge.getUpdateStatus().then(setStatus).catch(() => {})
+    return bridge.onUpdateStatus(setStatus)
+  }, [])
+
+  if (!settings) return null
+  const updates = settings.updates
+  const supported = status ? status.phase !== 'unsupported' : false
+  const busy = status?.phase === 'checking' || status?.phase === 'downloading'
+  const playing = !!performing && performing.getState().transport !== 'stopped'
+
+  return (
+    <Section title="Updates">
+      <Field label={`Levora ${status?.current ?? ''}`.trim()} hint={status ? updateLine(status) : 'Loading…'}>
+        <div className="flex flex-wrap gap-2">
+          {status?.phase === 'ready' && (
+            <button
+              type="button"
+              disabled={playing}
+              title={playing ? 'Stop the performance first' : undefined}
+              className="min-h-11 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink disabled:opacity-50"
+              onClick={() => {
+                setError(null)
+                bridge.installUpdate().catch((e) => setError(errorMessage(e)))
+              }}
+            >
+              Restart and update
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={!supported || busy}
+            className={BUTTON}
+            onClick={() => {
+              setError(null)
+              bridge
+                .checkForUpdates()
+                .then(setStatus)
+                .catch((e) => setError(errorMessage(e)))
+            }}
+          >
+            Check now
+          </button>
+        </div>
+      </Field>
+      {status?.phase === 'downloading' && (
+        <div className="pb-4">
+          <div role="progressbar" aria-label="Update download" aria-valuenow={status.percent ?? 0} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded-full bg-raised">
+            <div className="h-full bg-accent transition-[width]" style={{ width: `${status.percent ?? 0}%` }} />
+          </div>
+        </div>
+      )}
+      {status?.notes && (status.phase === 'available' || status.phase === 'downloading' || status.phase === 'ready') && (
+        <div className="pb-4">
+          <div className="text-sm font-medium">What's new in {status.version}</div>
+          <p className="mt-1 max-h-40 overflow-auto whitespace-pre-line text-sm text-muted">{status.notes}</p>
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="pb-4 text-sm text-danger">
+          {error}
+        </p>
+      )}
+      <Field label="Update automatically" hint="Checks every few hours when online and downloads when nothing is playing. Never installs during a performance.">
+        <Toggle label="Update automatically" checked={updates.auto} onChange={(auto) => void update({ updates: { ...updates, auto } })} />
+      </Field>
+      <Field label="Channel" hint="Beta gets new versions first, for testing at rehearsal. Churches should stay on Stable.">
+        <Segmented<UpdateChannel>
+          label="Update channel"
+          value={updates.channel}
+          options={[
+            ['stable', 'Stable'],
+            ['beta', 'Beta']
+          ]}
+          onChange={(channel) => void update({ updates: { ...updates, channel } })}
+        />
+      </Field>
+    </Section>
+  )
+}
 
 /** Phase 12A: whole-library backups, checked restore and a support report. */
 function BackupSettings() {

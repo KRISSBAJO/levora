@@ -2,6 +2,7 @@ import type { RemoteStatus } from '@shared/remote'
 import { DEFAULT_SETTINGS, type AppSettings, type LevoraBridge } from '@shared/types'
 import { sanitizeSettings } from '@shared/settings'
 import { buildSupportReport, supportSettings } from '@shared/backup'
+import { initialUpdateStatus } from '@shared/updates'
 import { builtInGrooves } from '@shared/builtinGrooves'
 import { isBuiltInGroove, sanitizeGroove, type Groove } from '@shared/groove'
 import { builtInKit, isBuiltIn, kitSampleIds, sanitizeKit, type Kit, type SampleInfo } from '@shared/kit'
@@ -289,6 +290,19 @@ export function createBrowserBridge(storage: Storage = window.localStorage): Lev
       throw new Error(DESKTOP_ONLY)
     },
     async openBackupsFolder() {},
+    // Only the installed desktop app updates itself.
+    async getUpdateStatus() {
+      return initialUpdateStatus('browser-preview', false)
+    },
+    async checkForUpdates() {
+      return initialUpdateStatus('browser-preview', false)
+    },
+    async installUpdate() {
+      throw new Error('Only the installed Levora app updates itself.')
+    },
+    onUpdateStatus() {
+      return () => {}
+    },
     async saveSupportReport() {
       const s = read()
       const info = await this.getInfo()

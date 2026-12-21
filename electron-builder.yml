@@ -9,26 +9,56 @@ files:
   - package.json
 asarUnpack:
   - node_modules/sql.js/dist/*.wasm
+
+# Automatic updates (Phase 12B): releases are published on GitHub, and the
+# installed app reads latest.yml / latest-mac.yml / latest-linux.yml there.
+publish:
+  provider: github
+  owner: KRISSBAJO
+  repo: levora
+  releaseType: release
+
 win:
+  icon: build/icon.ico
   target:
     - target: nsis
       arch: [x64]
   artifactName: Levora-Setup-${version}.${ext}
+  # Signing is used when CSC_LINK / CSC_KEY_PASSWORD (or a cloud signing
+  # service) are set in the release environment; see RELEASING.md.
 nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
+  createStartMenuShortcut: true
   shortcutName: Levora
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  # Uninstalling never deletes the church's library (kits, songs, backups).
+  deleteAppDataOnUninstall: false
+  differentialPackage: true
+
 mac:
+  icon: build/icon.png
   category: public.app-category.music
+  hardenedRuntime: true
   target:
+    # dmg to install; zip is what automatic updates download.
     - target: dmg
+      arch: [arm64, x64]
+    - target: zip
       arch: [arm64, x64]
   artifactName: Levora-${version}-${arch}.${ext}
   # Microphone access is needed from Phase 10 (live listening).
   extendInfo:
-    NSMicrophoneUsageDescription: Levora listens to live music to follow tempo and sections.
+    NSMicrophoneUsageDescription: Levora listens to live music to follow tempo, sections and chords.
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+
 linux:
-  target: [AppImage]
+  icon: build/icon.png
+  target: [AppImage, deb]
   category: Audio
+  maintainer: Levora
+  synopsis: The intelligent virtual worship musician
