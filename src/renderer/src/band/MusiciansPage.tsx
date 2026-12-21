@@ -3,9 +3,13 @@ import { bassBar, styleFor } from '@shared/band/bass'
 import { badChords, parseChord, parseChordLine, transposeLine } from '@shared/band/harmony'
 import { keysBar, soundFor } from '@shared/band/keys'
 import { organBar, organStyleFor } from '@shared/band/organ'
+import { percussionBar } from '@shared/band/percussion'
 import {
   BASS_STYLES,
   DRAWBAR_NAMES,
+  ENSEMBLES,
+  HAND_DRUMS,
+  drumsFor,
   DRAWBAR_PRESETS,
   KEYS_SOUNDS,
   ORGAN_STYLES,
@@ -13,7 +17,8 @@ import {
   type BandSettings,
   type BassStyle,
   type KeysSettings,
-  type OrganSettings
+  type OrganSettings,
+  type PercussionSettings
 } from '@shared/band/settings'
 import { usePerformance, useLiveState } from '../audio/PerformanceContext'
 import type { PerformanceController } from '../audio/performance'
@@ -34,7 +39,7 @@ const DEMO_KICK = [
 ]
 
 const COMING: Array<{ name: string; parts: string }> = [
-  { name: 'Percussionist', parts: 'Talking drum, congas, bongos, shekere, djembe' }
+  { name: 'Band coordination', parts: 'Key detection and transposition, the keys and organ sharing space, arrangement by section' }
 ]
 
 /** The virtual band: which musicians play, and how. */
@@ -74,6 +79,7 @@ export function MusiciansPage({ onNavigate }: { onNavigate(id: RouteId): void })
           <Card title="Chords for free play" hint="Songs carry their own chords, one line per section (Setlists › Songs). With no song on the stage the band plays these.">
             <ChordLineField value={band.vamp} onChange={(vamp) => set({ vamp })} />
           </Card>
+          <PercussionCard band={band} set={set} onNavigate={onNavigate} />
           <Card title="Coming to the band">
             <ul className="flex flex-col gap-3">
               {COMING.map((c) => (
@@ -205,6 +211,101 @@ function KeysCard({
         now, like the bass.
       </p>
     </Card>
+  )
+}
+
+function PercussionCard({ band, set, onNavigate }: { band: BandSettings; set(patch: Partial<BandSettings>): void; onNavigate(id: RouteId): void }) {
+  const perc = band.percussion
+  const setPerc = (patch: Partial<PercussionSettings>): void => set({ percussion: { ...perc, ...patch } })
+  const none = !Object.values(perc.drums).some(Boolean)
+  return (
+    <Card
+      title="Percussionist"
+      badge={
+        <label className="flex items-center gap-2 text-sm font-medium">
+          {perc.on ? 'Playing' : 'Off'}
+          <Switch label="Percussionist plays" checked={perc.on} onChange={(on) => setPerc({ on })} />
+        </label>
+      }
+    >
+      <div role="radiogroup" aria-label="Ensemble" className="flex flex-col gap-2">
+        {ENSEMBLES.map((e) => (
+          <button
+            key={e.id}
+            type="button"
+            role="radio"
+            aria-checked={perc.ensemble === e.id}
+            onClick={() => setPerc({ ensemble: e.id, drums: drumsFor(e.id) })}
+            className={`rounded-xl border px-3 py-2.5 text-left ${perc.ensemble === e.id ? 'border-accent bg-accent-soft' : 'border-line hover:bg-raised'}`}
+          >
+            <div className="font-semibold">{e.name}</div>
+            <div className="mt-0.5 text-xs text-muted">{e.description}</div>
+          </button>
+        ))}
+      </div>
+      <h3 className="mt-5 text-sm font-semibold">Drums in the ensemble</h3>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        {HAND_DRUMS.map((d) => (
+          <label key={d.id} className="flex items-center justify-between gap-2 rounded-xl border border-line px-3 py-2 text-sm font-medium">
+            {d.name}
+            <Switch label={d.name} checked={perc.drums[d.id]} onChange={(v) => setPerc({ drums: { ...perc.drums, [d.id]: v } })} />
+          </label>
+        ))}
+      </div>
+      {none && <p className="mt-2 text-sm text-danger">No drums selected: the percussionist has nothing to play.</p>}
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <TryPercussion perc={perc} />
+        <button type="button" onClick={() => onNavigate('mixer')} className="min-h-10 rounded-xl border border-line px-4 text-sm font-semibold hover:bg-raised">
+          Level in the Mixer
+        </button>
+      </div>
+      <p className="mt-4 text-xs text-muted">
+        Needs no chords: plays with the drummer from the first bar, in 4/4, 3/4 and the 6/8 and 12/8 bell feel. Gets busier with intensity, the
+        talking drum calling from intensity 3; it carries the groove through drum breaks and rolls into each new section. Synthesized for now.
+      </p>
+    </Card>
+  )
+}
+
+/** Four bars of the ensemble at rising intensity, with a fill and an ending. */
+function TryPercussion({ perc }: { perc: PercussionSettings }) {
+  const perf = usePerformance()
+  const [busy, setBusy] = useState(false)
+  if (!perf) return null
+  const play = async (): Promise<void> => {
+    if (busy) return
+    const { engine, controller } = perf
+    if (controller.getState().transport !== 'stopped') return
+    setBusy(true)
+    await engine.ensureRunning(false)
+    const beat = 60 / 100
+    const t0 = engine.now() + 0.1
+    const parts = ['mainA', 'mainA', 'mainB', 'fill', 'ending'] as const
+    parts.forEach((part, bar) => {
+      const hits = percussionBar({
+        barIndex: bar,
+        beatsPerBar: 4,
+        compound: false,
+        swing: 0,
+        ensemble: perc.ensemble,
+        drums: perc.drums,
+        intensity: [2, 3, 4, 4, 4][bar],
+        part,
+        seed: bar
+      })
+      for (const h of hits) engine.playPerc({ sound: h.sound, velocity: h.velocity, pitch: h.pitch, bend: h.bend }, t0 + (bar * 4 + h.at) * beat)
+    })
+    setTimeout(() => setBusy(false), (parts.length * 4 + 1) * beat * 1000)
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => void play()}
+      disabled={busy}
+      className="min-h-10 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink disabled:opacity-60"
+    >
+      {busy ? 'Playing…' : 'Hear the ensemble'}
+    </button>
   )
 }
 

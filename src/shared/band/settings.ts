@@ -61,6 +61,37 @@ export interface OrganSettings {
   rotary: RotaryMode
 }
 
+export type HandDrum = 'talking' | 'congas' | 'bongos' | 'shekere' | 'djembe'
+export type Ensemble = 'worship' | 'gospel' | 'highlife' | 'afrobeat' | 'full'
+
+export const HAND_DRUMS: { id: HandDrum; name: string }[] = [
+  { id: 'talking', name: 'Talking drum' },
+  { id: 'congas', name: 'Congas' },
+  { id: 'bongos', name: 'Bongos' },
+  { id: 'shekere', name: 'Shekere' },
+  { id: 'djembe', name: 'Djembe' }
+]
+
+export const ENSEMBLES: { id: Ensemble; name: string; description: string; drums: HandDrum[] }[] = [
+  { id: 'worship', name: 'Worship', description: 'Soft congas and shekere under slow songs', drums: ['congas', 'shekere'] },
+  { id: 'gospel', name: 'Gospel', description: 'Conga tumbao, bongo martillo and shekere', drums: ['congas', 'bongos', 'shekere'] },
+  { id: 'highlife', name: 'Highlife', description: 'Bright congas and bongos with the talking drum answering', drums: ['talking', 'congas', 'bongos', 'shekere'] },
+  { id: 'afrobeat', name: 'Afrobeat', description: 'Djembe and congas, the talking drum calling', drums: ['talking', 'congas', 'shekere', 'djembe'] },
+  { id: 'full', name: 'Full African ensemble', description: 'Every drum, for high praise', drums: ['talking', 'congas', 'bongos', 'shekere', 'djembe'] }
+]
+
+export interface PercussionSettings {
+  on: boolean
+  ensemble: Ensemble
+  /** Which hand drums play (choosing an ensemble sets these). */
+  drums: Record<HandDrum, boolean>
+}
+
+export const drumsFor = (ensemble: Ensemble): Record<HandDrum, boolean> => {
+  const set = ENSEMBLES.find((e) => e.id === ensemble)!.drums
+  return Object.fromEntries(HAND_DRUMS.map((d) => [d.id, set.includes(d.id)])) as Record<HandDrum, boolean>
+}
+
 export interface BassSettings {
   on: boolean
   style: BassStyle
@@ -70,6 +101,7 @@ export interface BandSettings {
   bass: BassSettings
   keys: KeysSettings
   organ: OrganSettings
+  percussion: PercussionSettings
   /** Chords for free play (no song loaded), e.g. "G | C | Em | D". */
   vamp: string
 }
@@ -78,6 +110,7 @@ export const DEFAULT_BAND: BandSettings = {
   bass: { on: false, style: 'follow' },
   keys: { on: false, sound: 'follow', padUnder: false },
   organ: { on: false, style: 'follow', drawbars: [8, 8, 8, 0, 0, 0, 0, 0, 0], rotary: 'auto' },
+  percussion: { on: false, ensemble: 'gospel', drums: drumsFor('gospel') },
   vamp: ''
 }
 
@@ -88,6 +121,9 @@ export function sanitizeBand(input: unknown): BandSettings {
   const b = obj(s.bass)
   const k = obj(s.keys)
   const o = obj(s.organ)
+  const p = obj(s.percussion)
+  const ensemble: Ensemble = ENSEMBLES.some((e) => e.id === p.ensemble) ? (p.ensemble as Ensemble) : 'gospel'
+  const drums = obj(p.drums)
   const bars = Array.isArray(o.drawbars) && o.drawbars.length === 9 ? o.drawbars : DEFAULT_BAND.organ.drawbars
   return {
     bass: {
@@ -104,6 +140,13 @@ export function sanitizeBand(input: unknown): BandSettings {
       style: ORGAN_STYLES.some((x) => x.id === o.style) ? (o.style as OrganStyle) : DEFAULT_BAND.organ.style,
       drawbars: bars.map((b: unknown) => (typeof b === 'number' && Number.isFinite(b) ? Math.max(0, Math.min(8, Math.round(b))) : 0)),
       rotary: ROTARY_MODES.some((x) => x.id === o.rotary) ? (o.rotary as RotaryMode) : DEFAULT_BAND.organ.rotary
+    },
+    percussion: {
+      on: p.on === true,
+      ensemble,
+      drums: p.drums && typeof p.drums === 'object'
+        ? (Object.fromEntries(HAND_DRUMS.map((d) => [d.id, drums[d.id] === true])) as Record<HandDrum, boolean>)
+        : drumsFor(ensemble)
     },
     vamp: typeof s.vamp === 'string' ? s.vamp.slice(0, 400) : ''
   }

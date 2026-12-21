@@ -3,6 +3,7 @@ import { SampleBank } from './sampleBank'
 import { playBassNote, type BassNoteSpec } from './bassVoice'
 import { playKeysNote, type KeysNoteSpec, type KeysVoiceHandle } from './keysVoice'
 import { playOrganNote, RotarySpeaker, type OrganNoteSpec } from './organVoice'
+import { playPercHit, type PercHitSpec } from './percVoice'
 import { MixerGraph, type MixerLevels } from './mixerGraph'
 import { channelOf, defaultMixer, DEFAULT_ROUTING, type MixerSettings, type OutputPlan, type RoutingSettings } from '@shared/mixer'
 import { DRUM_SOUNDS, isClick, renderSound, type DrumSound } from './synthKit'
@@ -512,6 +513,17 @@ export class AudioEngine {
     this.playHeld(`organ:${note.drawbars.join('')}:${note.midi}`, !note.swell, time, note.duration, 'organ', (c, start) =>
       playOrganNote(c, rotary.input, note, start)
     )
+  }
+
+  /** Plays a hand-drum stroke at an exact audio-clock time through the Hand percussion channel. */
+  playPerc(hit: PercHitSpec, time: number): void {
+    const ctx = this.ctx
+    const graph = this.graph
+    if (!ctx || ctx.state === 'closed' || !graph) return
+    const h = playPercHit(ctx, graph.strips.hand.input, hit, Math.max(time, ctx.currentTime))
+    const voice: Voice = { src: h, gain: h.gain, group: 'hand', end: h.end }
+    h.onEnded(() => this.voices.delete(voice))
+    this.voices.add(voice)
   }
 
   /** The organ's rotary speaker speed, from `time`. */

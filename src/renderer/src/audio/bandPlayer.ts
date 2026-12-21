@@ -1,19 +1,21 @@
 /**
  * The virtual band on the shared musical clock: the performance controller
  * asks it, beat by beat, what the musicians play, right after the drummer.
- * The bass guitarist (11A), keyboardist (11B) and organist (11C) so far.
+ * The bass guitarist (11A), keyboardist (11B), organist (11C) and percussionist (11D).
  */
 import { bassBar, kickSteps, styleFor, type BassNote } from '@shared/band/bass'
 import { keysBar, soundFor, type KeysNote } from '@shared/band/keys'
 import { organBar, organStyleFor, type OrganNote } from '@shared/band/organ'
+import { percussionBar, type PercHit } from '@shared/band/percussion'
 import { parseChordLine, type Chord } from '@shared/band/harmony'
 import { DEFAULT_BAND, type BandSettings } from '@shared/band/settings'
-import { beatsInBar, type Groove, type PartId } from '@shared/groove'
+import { beatsInBar, isCompound, type Groove, type PartId } from '@shared/groove'
 import type { LiveState } from '../live/stageLogic'
 import { nextBarState } from './grooveEngine'
 
 /** A note for this beat: `at` is in beats from the start of the beat. */
 export type BeatNote = (BassNote & { instrument: 'bass' }) | (KeysNote & { instrument: 'keys' }) | (OrganNote & { instrument: 'organ' })
+  | (PercHit & { instrument: 'hand' })
 
 export type RotarySpeed = 'slow' | 'fast' | 'off'
 
@@ -72,8 +74,8 @@ export class BandPlayer {
   }
 
   notesForBeat(state: LiveState, current: { groove: Groove; part: PartId; startBar: number } | null): BeatNote[] {
-    const { bass, keys, organ } = this.settings
-    if ((!bass.on && !keys.on && !organ.on) || state.transport !== 'playing' || !current) return []
+    const { bass, keys, organ, percussion } = this.settings
+    if ((!bass.on && !keys.on && !organ.on && !percussion.on) || state.transport !== 'playing' || !current) return []
     const bpb = beatsInBar(state.timeSignature)
     const key = `${state.bar}:${state.sectionIndex}:${state.barInSection}`
     if (state.beat === 1 || key !== this.barKey) {
@@ -138,6 +140,21 @@ export class BandPlayer {
         this.organVoicing = o.voicing
         if (o.rotary !== this.rotary) this.rotaryChange = this.rotary = o.rotary
         for (const n of o.notes) this.bar.push({ ...n, instrument: 'organ' })
+      }
+      if (percussion.on) {
+        // The hand drums need no chords: they play with the drummer, counting bars from the song's start.
+        const hits = percussionBar({
+          barIndex: state.bar - 1,
+          beatsPerBar: bpb,
+          compound: isCompound(state.timeSignature),
+          swing: groove.swing,
+          ensemble: percussion.ensemble,
+          drums: percussion.drums,
+          intensity: state.intensity,
+          part,
+          seed: seed + 29
+        })
+        for (const h of hits) this.bar.push({ ...h, instrument: 'hand' })
       }
     }
     const from = state.beat - 1

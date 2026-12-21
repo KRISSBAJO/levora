@@ -122,7 +122,7 @@ export const NAV_ITEMS: NavItem[] = [
     group: 'band',
     phase: 11,
     purpose: 'Manage the virtual band.',
-    planned: ['African percussionist', 'Key detection and band coordination']
+    planned: ['Key detection and band coordination']
   },
   {
     id: 'ai-assistant',

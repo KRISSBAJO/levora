@@ -70,6 +70,19 @@ describe('Musicians screen', () => {
     expect(screen.getByLabelText('Organ now')).toHaveTextContent('No chords yet')
   })
 
+  it('selects the percussionist, an ensemble and its drums', async () => {
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('switch', { name: 'Percussionist plays' }))
+    await waitFor(() => expect(saved().band.percussion.on).toBe(true))
+    await user.click(within(screen.getByRole('radiogroup', { name: 'Ensemble' })).getByRole('radio', { name: /^Afrobeat/ }))
+    await waitFor(() => expect(saved().band.percussion).toMatchObject({ ensemble: 'afrobeat', drums: { djembe: true, talking: true, bongos: false } }))
+    expect(screen.getByRole('switch', { name: 'Djembe' })).toHaveAttribute('aria-checked', 'true')
+    await user.click(screen.getByRole('switch', { name: 'Bongos' }))
+    await waitFor(() => expect(saved().band.percussion.drums.bongos).toBe(true))
+    for (const name of ['Talking drum', 'Congas', 'Bongos', 'Shekere', 'Djembe']) await user.click(screen.getByRole('switch', { name }))
+    expect(screen.getByText(/No drums selected/)).toBeInTheDocument()
+  })
+
   it('checks and transposes the free-play chords', async () => {
     const user = userEvent.setup()
     const field = await screen.findByLabelText('Free-play chords')
