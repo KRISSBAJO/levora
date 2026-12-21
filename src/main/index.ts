@@ -1,5 +1,10 @@
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron'
+import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import type { Kit } from '@shared/kit'
+import { SampleStore } from './kits/sampleStore'
+import { KitRepository } from './kits/kitRepository'
+import { buildKitPackage, MAX_PACKAGE_BYTES, parseKitPackage } from './kits/kitPackage'
 import { IPC, type AppInfo, type AppSettings, type ErrorReport } from '@shared/types'
 import { sanitizeSettings } from '@shared/settings'
 import { LevoraDatabase } from './db/database'
@@ -9,6 +14,8 @@ let mainWindow: BrowserWindow | null = null
 let database: LevoraDatabase | null = null
 let settingsRepo: SettingsRepository | null = null
 let errorRepo: ErrorLogRepository | null = null
+let samples: SampleStore | null = null
+let kits: KitRepository | null = null
 let recoveredFromBackup = false
 
 const databasePath = (): string => join(app.getPath('userData'), 'levora.db')
@@ -104,6 +111,51 @@ function registerIpc(): void {
   ipcMain.handle(IPC.openDataFolder, () => shell.openPath(app.getPath('userData')))
   ipcMain.handle(IPC.getSystemIsDark, () => nativeTheme.shouldUseDarkColors)
 
+  ipcMain.handle(IPC.listSamples, () => samples!.list())
+  ipcMain.handle(IPC.importSample, (_e, name: unknown, data: unknown) => {
+    if (typeof name !== 'string' || !(data instanceof ArrayBuffer || ArrayBuffer.isView(data))) {
+      throw new Error('Invalid sample upload.')
+    }
+    const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+    return samples!.import(name, bytes)
+  })
+  ipcMain.handle(IPC.readSample, (_e, id: string) => samples!.read(id))
+  ipcMain.handle(IPC.deleteSample, (_e, id: string) => {
+    const users = kits!.kitsUsingSample(id)
+    if (users.length) throw new Error(`Still used by: ${users.join(', ')}`)
+    samples!.delete(id)
+  })
+  ipcMain.handle(IPC.listKits, () => kits!.list())
+  ipcMain.handle(IPC.saveKit, (_e, kit: unknown) => kits!.save(kit))
+  ipcMain.handle(IPC.deleteKit, (_e, id: string) => kits!.delete(id))
+  ipcMain.handle(IPC.exportKit, async (_e, id: string) => {
+    const kit = kits!.get(id)
+    if (!kit) throw new Error('Kit not found.')
+    const result = await dialog.showSaveDialog(mainWindow!, {
+      title: 'Export drum kit',
+      defaultPath: `${kit.name.replace(/[\\/:*?"<>|]/g, '-')}.levorakit`,
+      filters: [{ name: 'Levora kit', extensions: ['levorakit'] }]
+    })
+    if (result.canceled || !result.filePath) return { saved: false }
+    const text = buildKitPackage(kit, (sid) => ({ name: samples!.get(sid)?.name ?? 'Sample', bytes: samples!.read(sid) }))
+    writeFileSync(result.filePath, text)
+    return { saved: true, path: result.filePath }
+  })
+  ipcMain.handle(IPC.importKit, async (): Promise<Kit | null> => {
+    const result = await dialog.showOpenDialog(mainWindow!, {
+      title: 'Import drum kit',
+      properties: ['openFile'],
+      filters: [{ name: 'Levora kit', extensions: ['levorakit'] }]
+    })
+    const path = result.filePaths[0]
+    if (result.canceled || !path) return null
+    if (statSync(path).size > MAX_PACKAGE_BYTES) throw new Error('The kit file is too large.')
+    const pkg = parseKitPackage(readFileSync(path, 'utf8'))
+    for (const s of pkg.samples) samples!.import(s.name, s.bytes)
+    // Always a new kit, so importing never overwrites one already here.
+    return kits!.save({ ...pkg.kit, id: '' })
+  })
+
   nativeTheme.on('updated', () => {
     mainWindow?.webContents.send(IPC.systemTheme, nativeTheme.shouldUseDarkColors)
   })
@@ -135,6 +187,8 @@ if (!app.requestSingleInstanceLock()) {
     }
     settingsRepo = new SettingsRepository(database)
     errorRepo = new ErrorLogRepository(database)
+    samples = new SampleStore(database, join(app.getPath('userData'), 'samples'))
+    kits = new KitRepository(database)
     if (recoveredFromBackup) {
       logError({ source: 'main', message: 'Database restored from backup after a failed load' })
     }

@@ -25,6 +25,8 @@ export interface AppSettings {
   clickVolume: number
   /** Play the metronome click during the performance, not just the count-in. */
   metronome: boolean
+  /** The drum kit the band plays; '' means the built-in kit. */
+  activeKitId: string
 }
 
 export type TimeSignature = '4/4' | '3/4' | '6/8' | '12/8' | '2/4'
@@ -46,7 +48,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   latencyMode: 'interactive',
   masterVolume: 0.8,
   clickVolume: 0.7,
-  metronome: false
+  metronome: false,
+  activeKitId: ''
 }
 
 export interface AppInfo {
@@ -70,8 +73,25 @@ export interface ErrorReport {
   context?: string
 }
 
+import type { Kit, SampleInfo } from './kit'
+
+export type ExportResult = { saved: true; path: string } | { saved: false }
+
 /** The API exposed on window.levora by the preload script. */
 export interface LevoraBridge {
+  listSamples(): Promise<SampleInfo[]>
+  /** Stores a WAV file in the library. Rejects with a readable message for bad files. */
+  importSample(name: string, data: ArrayBuffer): Promise<SampleInfo>
+  readSample(id: string): Promise<ArrayBuffer>
+  /** Refuses while a kit still uses the sample. */
+  deleteSample(id: string): Promise<void>
+  listKits(): Promise<Kit[]>
+  saveKit(kit: Kit): Promise<Kit>
+  deleteKit(id: string): Promise<void>
+  /** Opens a save dialog and writes a .levorakit file. */
+  exportKit(id: string): Promise<ExportResult>
+  /** Opens a file dialog and imports a .levorakit file; null if cancelled. */
+  importKit(): Promise<Kit | null>
   getInfo(): Promise<AppInfo>
   getSettings(): Promise<AppSettings>
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>
@@ -91,5 +111,14 @@ export const IPC = {
   reportError: 'levora:report-error',
   openDataFolder: 'levora:open-data-folder',
   systemTheme: 'levora:system-theme',
-  getSystemIsDark: 'levora:get-system-is-dark'
+  getSystemIsDark: 'levora:get-system-is-dark',
+  listSamples: 'levora:samples:list',
+  importSample: 'levora:samples:import',
+  readSample: 'levora:samples:read',
+  deleteSample: 'levora:samples:delete',
+  listKits: 'levora:kits:list',
+  saveKit: 'levora:kits:save',
+  deleteKit: 'levora:kits:delete',
+  exportKit: 'levora:kits:export',
+  importKit: 'levora:kits:import'
 } as const

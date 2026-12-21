@@ -9,6 +9,18 @@ const bridge: LevoraBridge = {
   reportError: (report) => ipcRenderer.invoke(IPC.reportError, report),
   openDataFolder: () => ipcRenderer.invoke(IPC.openDataFolder),
   getSystemIsDark: () => ipcRenderer.invoke(IPC.getSystemIsDark),
+  listSamples: () => ipcRenderer.invoke(IPC.listSamples),
+  importSample: (name, data) => ipcRenderer.invoke(IPC.importSample, name, data),
+  readSample: async (id) => {
+    const bytes: Uint8Array = await ipcRenderer.invoke(IPC.readSample, id)
+    return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
+  },
+  deleteSample: (id) => ipcRenderer.invoke(IPC.deleteSample, id),
+  listKits: () => ipcRenderer.invoke(IPC.listKits),
+  saveKit: (kit) => ipcRenderer.invoke(IPC.saveKit, kit),
+  deleteKit: (id) => ipcRenderer.invoke(IPC.deleteKit, id),
+  exportKit: (id) => ipcRenderer.invoke(IPC.exportKit, id),
+  importKit: () => ipcRenderer.invoke(IPC.importKit),
   onSystemThemeChange: (listener) => {
     const handler = (_e: Electron.IpcRendererEvent, isDark: boolean): void => listener(isDark)
     ipcRenderer.on(IPC.systemTheme, handler)

@@ -28,7 +28,7 @@ export function Home({ onNavigate }: { onNavigate(id: RouteId): void }) {
         <Status
           ok
           label="Audio engine"
-          detail="Sample-accurate clock, count-in, metronome and emergency stop. Placeholder kit until Phase 3."
+          detail="Sample-accurate clock, count-in, metronome and emergency stop. Plays your kit from the Drum Studio."
         />
       </section>
 

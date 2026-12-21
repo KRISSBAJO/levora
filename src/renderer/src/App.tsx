@@ -6,6 +6,8 @@ import { Home } from './pages/Home'
 import { Planned } from './pages/Planned'
 import { Settings } from './pages/Settings'
 import { LiveStage } from './live/LiveStage'
+import { DrumStudio } from './drum/DrumStudio'
+import { MyLibrary } from './pages/MyLibrary'
 import { useSettings } from './settings/SettingsContext'
 
 /** Below this width (tablets, small laptops) navigation collapses to icons. */
@@ -63,6 +65,10 @@ export function App() {
             <Home onNavigate={navigate} />
           ) : route === 'live-stage' ? (
             settings && <LiveStage settings={settings} stageMode={stageMode} onStageModeChange={setStageMode} />
+          ) : route === 'drum-studio' ? (
+            <DrumStudio />
+          ) : route === 'my-library' ? (
+            <MyLibrary onNavigate={navigate} />
           ) : route === 'settings' ? (
             <Settings />
           ) : (

@@ -28,5 +28,27 @@ export const MIGRATIONS: Migration[] = [
       );
       CREATE INDEX error_log_created_at ON error_log (created_at);
     `
+  },
+  {
+    version: 2,
+    name: 'drum-kits',
+    sql: `
+      CREATE TABLE samples (
+        id          TEXT PRIMARY KEY,
+        name        TEXT NOT NULL,
+        bytes       INTEGER NOT NULL,
+        duration    REAL NOT NULL,
+        sample_rate INTEGER NOT NULL,
+        channels    INTEGER NOT NULL,
+        created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      );
+
+      CREATE TABLE kits (
+        id         TEXT PRIMARY KEY,
+        name       TEXT NOT NULL,
+        data       TEXT NOT NULL,
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      );
+    `
   }
 ]

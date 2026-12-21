@@ -648,7 +648,11 @@ function AudioStatus({ status }: { status: EngineStatus | null }) {
       <span className={`size-2 rounded-full ${tone}`} aria-hidden="true" />
       <span className="text-text">{text[state]}</span>
       {status?.deviceWarning && <span className="text-accent">· {status.deviceWarning}</span>}
-      <span className="ml-auto">Placeholder synth kit · recorded drum samples arrive in Phase 3</span>
+      <span className="ml-auto">
+        Kit: <span className="text-text">{status?.kitName ?? '…'}</span>
+        {status?.kitLoading && ' · loading samples…'}
+        {!!status?.kitErrors && <span className="text-accent"> · {status.kitErrors} sample(s) missing, built-in sound used</span>}
+      </span>
     </div>
   )
 }

@@ -6,7 +6,7 @@ Desktop app (Electron + React + TypeScript + Tailwind CSS) for Windows and macOS
 
 ## Status
 
-**Phases 1–2 of 12 complete** (Foundation, Audio Engine), plus the Live Stage screen from Phase 5.
+**Phases 1–3 of 12 complete** (Foundation, Audio Engine, Virtual Acoustic Drum Kit), plus the Live Stage screen from Phase 5.
 
 | Area | What's in place |
 |---|---|
@@ -21,8 +21,11 @@ Desktop app (Electron + React + TypeScript + Tailwind CSS) for Windows and macOS
 | Live Stage | Play, Stop, Count In (1–2 bars), Worship/Praise, Fill, Repeat, Build, Bring Down, Break, Ending, Tap tempo, Lock, Stage mode, Panic. Changes land on the next downbeat; Stop and Panic are never blocked |
 | Audio settings | Output device, latency mode, master and click volume, metronome, test sound |
 | Recovery | Resumes after the OS takes the device, rebuilds a frozen or lost audio context and keeps the musical position, falls back to the default output if the chosen device is unplugged |
-| Sounds | A synthesized placeholder kit and grooves until Phase 3 (recorded samples) and Phase 4 (pattern engine) |
-| Tests | Vitest, 59 tests: storage and recovery, settings, stage rules, scheduler (including a simulated 4-hour service with timer jitter), sample memory, grooves, performance controller, UI |
+| Drum Studio | Interactive kit with 16 pieces (kick, snare, cross-stick, three hi-hat sounds, three toms, two crashes, ride, splash, cowbell, tambourine, shaker): click, tap or keyboard to play. Per piece: tune ±12 semitones, volume, pan, decay, velocity layers with round-robin samples. Hi-hat choke. Drag WAV files onto a drum |
+| Kits | Built-in kit (read-only; first edit makes a copy), New, Duplicate, Rename, Delete, Import/Export as a single `.levorakit` file with its samples, checked by SHA-256 |
+| My Library | Every kit and sample on this computer, with length, format, size, which kits use it; unused samples can be removed |
+| Sounds | The built-in kit is synthesized. Levora ships no recorded samples yet: real drums come from WAV files you are licensed to use. Grooves are placeholders until Phase 4 |
+| Tests | Vitest, 84 tests: WAV parsing, kit model, sample store, kit storage, `.levorakit` round-trip and tamper detection, Drum Studio UI, storage and recovery, settings, stage rules, scheduler (including a simulated 4-hour service with timer jitter), sample memory, grooves, performance controller, UI |
 
 ## Commands
 

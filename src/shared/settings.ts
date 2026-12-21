@@ -39,6 +39,7 @@ export function sanitizeSettings(input: unknown, base: AppSettings = DEFAULT_SET
   if (isUnit(src.masterVolume)) out.masterVolume = src.masterVolume
   if (isUnit(src.clickVolume)) out.clickVolume = src.clickVolume
   if (typeof src.metronome === 'boolean') out.metronome = src.metronome
+  if (typeof src.activeKitId === 'string' && src.activeKitId.length <= 100) out.activeKitId = src.activeKitId
   return out
 }
 

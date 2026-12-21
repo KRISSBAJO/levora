@@ -3,25 +3,16 @@
  * heard and tested before Phase 3 brings recorded, licensed samples. It is
  * generated once at startup, so it needs no files and works fully offline.
  */
-export const DRUM_SOUNDS = [
-  'kick',
-  'snare',
-  'rim',
-  'hatClosed',
-  'hatOpen',
-  'ride',
-  'crash',
-  'tomHigh',
-  'tomMid',
-  'tomFloor',
-  'click',
-  'clickAccent'
-] as const
+import { INSTRUMENT_IDS, type InstrumentId } from '@shared/kit'
 
-export type DrumSound = (typeof DRUM_SOUNDS)[number]
+export const CLICK_SOUNDS = ['click', 'clickAccent'] as const
+export type ClickSound = (typeof CLICK_SOUNDS)[number]
 
-/** Sounds that cut each other off (a closed hi-hat stops an open one). */
-export const CHOKE_GROUP: Partial<Record<DrumSound, string>> = { hatOpen: 'hihat', hatClosed: 'hihat' }
+/** Every kit instrument plus the metronome clicks. */
+export const DRUM_SOUNDS: readonly DrumSound[] = [...INSTRUMENT_IDS, ...CLICK_SOUNDS]
+export type DrumSound = InstrumentId | ClickSound
+
+export const isClick = (s: DrumSound): s is ClickSound => s === 'click' || s === 'clickAccent'
 
 export type MakeBuffer = (channels: number, length: number, sampleRate: number) => {
   getChannelData(ch: number): Float32Array
@@ -95,6 +86,32 @@ const RECIPES: Record<DrumSound, Recipe> = {
   },
   hatClosed: { seconds: 0.09, render: metallic(55, 0.85) },
   hatOpen: { seconds: 0.6, render: metallic(6, 0.8) },
+  hatPedal: {
+    seconds: 0.12,
+    render: (t, i, rand, st) => metallic(40, 0.7)(t, i, rand, st) * (t < 0.004 ? t / 0.004 : 1) * 0.8
+  },
+  crash2: { seconds: 2.2, render: metallic(1.9, 0.82) },
+  splash: { seconds: 0.9, render: metallic(5.5, 0.92) },
+  cowbell: {
+    seconds: 0.4,
+    render: (t) => (Math.sign(Math.sin(TAU * 562 * t)) * 0.5 + Math.sign(Math.sin(TAU * 845 * t)) * 0.5) * Math.exp(-t * 12) * 0.6
+  },
+  tambourine: {
+    seconds: 0.35,
+    render: (t, i, rand, st) =>
+      (metallic(12, 0.95)(t, i, rand, st) + Math.sin(TAU * 7000 * t) * 0.2 * Math.exp(-t * 20)) * (t < 0.002 ? t / 0.002 : 1)
+  },
+  shaker: {
+    seconds: 0.16,
+    render: (t, _i, rand, st) => {
+      const n = rand()
+      const hp = n - st.prev
+      st.prev = n
+      // Soft attack, quick release: the sound of seeds moving, not a hit.
+      const env = t < 0.03 ? t / 0.03 : Math.exp(-(t - 0.03) * 32)
+      return hp * env
+    }
+  },
   ride: {
     seconds: 1.6,
     render: (t, i, rand, st) =>

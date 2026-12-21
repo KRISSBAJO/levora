@@ -1,5 +1,7 @@
 import { DEFAULT_SETTINGS, type AppSettings, type LevoraBridge } from '@shared/types'
 import { sanitizeSettings } from '@shared/settings'
+import { builtInKit, isBuiltIn, kitSampleIds, sanitizeKit, type Kit, type SampleInfo } from '@shared/kit'
+import { parseWav } from '@shared/wav'
 
 declare global {
   interface Window {
@@ -23,7 +25,60 @@ export function createBrowserBridge(storage: Storage = window.localStorage): Lev
   }
   const media = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: dark)') : null
 
+  // Samples and kits live in memory here: the browser preview is for UI work.
+  const sampleData = new Map<string, { info: SampleInfo; bytes: ArrayBuffer }>()
+  const kits = new Map<string, Kit>()
+  const sha256 = async (data: ArrayBuffer): Promise<string> =>
+    Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('')
+
   return {
+    async listSamples() {
+      return [...sampleData.values()].map((s) => s.info)
+    },
+    async importSample(name, data) {
+      const wav = parseWav(new Uint8Array(data))
+      const id = await sha256(data)
+      const info: SampleInfo = {
+        id,
+        name: name.replace(/\.wav$/i, ''),
+        bytes: data.byteLength,
+        durationSeconds: wav.durationSeconds,
+        sampleRate: wav.sampleRate,
+        channels: wav.channels
+      }
+      sampleData.set(id, { info, bytes: data.slice(0) })
+      return info
+    },
+    async readSample(id) {
+      const s = sampleData.get(id)
+      if (!s) throw new Error('Sample file is missing from the library.')
+      return s.bytes.slice(0)
+    },
+    async deleteSample(id) {
+      const users = [...kits.values()].filter((k) => kitSampleIds(k).includes(id)).map((k) => k.name)
+      if (users.length) throw new Error(`Still used by: ${users.join(', ')}`)
+      sampleData.delete(id)
+    },
+    async listKits() {
+      return [builtInKit(), ...[...kits.values()].sort((a, b) => a.name.localeCompare(b.name))]
+    },
+    async saveKit(kit) {
+      const id = !kit.id || isBuiltIn(kit) ? crypto.randomUUID() : kit.id
+      const saved = { ...sanitizeKit({ ...kit, id }), updatedAt: new Date().toISOString() }
+      kits.set(id, saved)
+      return saved
+    },
+    async deleteKit(id) {
+      kits.delete(id)
+    },
+    async exportKit() {
+      return { saved: false as const }
+    },
+    async importKit() {
+      return null
+    },
     async getInfo() {
       return {
         name: 'Levora',

@@ -1,6 +1,21 @@
 import type { LatencyMode } from '@shared/types'
 import { SampleBank } from './sampleBank'
-import { CHOKE_GROUP, DRUM_SOUNDS, renderSound, type DrumSound } from './synthKit'
+import { DRUM_SOUNDS, isClick, renderSound, type DrumSound } from './synthKit'
+import {
+  CHOKE_GROUPS,
+  builtInKit,
+  kitSampleIds,
+  pickLayer,
+  semitonesToRate,
+  type Kit
+} from '@shared/kit'
+
+export interface KitLoadResult {
+  loaded: number
+  failed: { sampleId: string; error: string }[]
+}
+
+const synthKey = (sound: DrumSound): string => `synth:${sound}`
 
 export type EngineState = 'unavailable' | 'idle' | 'running' | 'suspended' | 'recovering' | 'error'
 
@@ -17,6 +32,10 @@ export interface EngineStatus {
   voices: number
   sampleMemoryBytes: number
   message: string | null
+  kitName: string
+  kitLoading: boolean
+  /** Samples of the active kit that could not be loaded (the built-in sound plays instead). */
+  kitErrors: number
 }
 
 export interface OutputDevice {
@@ -78,8 +97,14 @@ export class AudioEngine {
     recoveries: 0,
     voices: 0,
     sampleMemoryBytes: 0,
-    message: null
+    message: null,
+    kitName: builtInKit().name,
+    kitLoading: false,
+    kitErrors: 0
   }
+  private kit: Kit = builtInKit()
+  private roundRobin = new Map<string, number>()
+  private kitToken = 0
 
   static supported(): boolean {
     return typeof window !== 'undefined' && typeof window.AudioContext === 'function'
@@ -185,11 +210,13 @@ export class AudioEngine {
     this.clickBus = click
     this.lastClock = { audio: -1, wall: performance.now() }
 
-    if (!this.bank.has('kick')) {
+    if (!this.bank.has(synthKey('kick'))) {
       for (const sound of DRUM_SOUNDS) {
-        this.bank.add(sound, renderSound(sound, ctx.sampleRate, (ch, len, rate) => ctx.createBuffer(ch, len, rate)), {
-          pinned: true
-        })
+        this.bank.add(
+          synthKey(sound),
+          renderSound(sound, ctx.sampleRate, (ch, len, rate) => ctx.createBuffer(ch, len, rate)),
+          { pinned: true }
+        )
       }
     }
     if (this.status.deviceId) void this.applySink(this.status.deviceId)
@@ -271,42 +298,134 @@ export class AudioEngine {
 
   /* ---------- playing ---------- */
 
-  /** Schedules a sound at an exact audio-clock time. */
+  /**
+   * Schedules a sound at an exact audio-clock time. For kit instruments the
+   * active kit decides the sample (velocity layer, then round-robin), tuning,
+   * level, pan and decay; with no sample assigned the built-in sound plays.
+   */
   trigger(sound: DrumSound, time: number, opts: { velocity: number; bus: 'drums' | 'click' }): void {
     const ctx = this.ctx
-    const buffer = this.bank.get(sound)
-    if (!ctx || !buffer || ctx.state === 'closed') return
+    if (!ctx || ctx.state === 'closed') return
+    const velocity = Math.max(0, Math.min(1, opts.velocity))
 
-    const group = CHOKE_GROUP[sound]
-    if (group) {
+    let buffer: AudioBuffer | undefined
+    let rate = 1
+    let level = velocity * velocity // perceived loudness is closer to velocity squared
+    let pan = 0
+    let decay = 1
+    if (isClick(sound)) {
+      buffer = this.bank.get(synthKey(sound))
+    } else {
+      const inst = this.kit.instruments[sound]
+      const layer = pickLayer(inst.layers, velocity)
+      if (layer) {
+        const key = `${sound}:${layer.maxVelocity}`
+        const n = this.roundRobin.get(key) ?? 0
+        this.roundRobin.set(key, n + 1)
+        buffer = this.bank.get(layer.samples[n % layer.samples.length].sampleId)
+      }
+      buffer ??= this.bank.get(synthKey(sound))
+      rate = semitonesToRate(inst.tune)
+      level *= inst.volume
+      pan = inst.pan
+      decay = inst.decay
+    }
+    if (!buffer) return
+
+    const start = Math.max(time, ctx.currentTime)
+    const choke = isClick(sound) ? undefined : CHOKE_GROUPS[sound]
+    if (choke?.chokes) {
       for (const v of this.voices) {
-        if (v.group === group && v.end > time) {
-          v.gain.gain.setTargetAtTime(0, Math.max(time, ctx.currentTime), 0.008)
+        if (v.group === choke.group && v.end > start) {
+          v.gain.gain.setTargetAtTime(0, start, 0.008)
           try {
-            v.src.stop(Math.max(time, ctx.currentTime) + 0.06)
+            v.src.stop(start + 0.06)
           } catch {
             /* already stopped */
           }
-          v.end = time
+          v.end = start
         }
       }
     }
 
     const src = ctx.createBufferSource()
     src.buffer = buffer
+    src.playbackRate.value = rate
     const gain = ctx.createGain()
-    // Perceived loudness is closer to the square of velocity.
-    gain.gain.value = opts.velocity * opts.velocity
+    gain.gain.value = level
     src.connect(gain)
-    gain.connect(opts.bus === 'click' ? this.clickBus! : this.drumsBus!)
-    const start = Math.max(time, ctx.currentTime)
+    let out: AudioNode = gain
+    if (pan !== 0) {
+      const panner = ctx.createStereoPanner()
+      panner.pan.value = pan
+      gain.connect(panner)
+      out = panner
+    }
+    out.connect(opts.bus === 'click' ? this.clickBus! : this.drumsBus!)
+
     src.start(start)
-    const voice: Voice = { src, gain, group, end: start + buffer.duration }
+    let length = buffer.duration / rate
+    if (decay < 1) {
+      // Shorter decay: hold the attack, then fade the tail away early.
+      const hold = length * decay * 0.35
+      gain.gain.setValueAtTime(level, start + hold)
+      gain.gain.setTargetAtTime(0, start + hold, (length * decay) / 6)
+      length = Math.min(length, hold + length * decay)
+      src.stop(start + length + 0.02)
+    }
+    const voice: Voice = { src, gain, group: choke?.group, end: start + length }
     src.onended = () => {
+      if (out !== gain) out.disconnect()
       gain.disconnect()
       this.voices.delete(voice)
     }
     this.voices.add(voice)
+  }
+
+  /** Plays one hit now: Drum Studio pads and keyboard. */
+  async audition(sound: DrumSound, velocity = 0.85): Promise<void> {
+    await this.ensureRunning(false)
+    this.trigger(sound, this.now() + 0.005, { velocity, bus: 'drums' })
+  }
+
+  /* ---------- kits ---------- */
+
+  getKit(): Kit {
+    return this.kit
+  }
+
+  /**
+   * Makes `kit` the one that plays. Every sample it uses is decoded now and
+   * pinned in memory, so nothing is decoded during a song. The kit switches
+   * at once; any sample still loading plays the built-in sound until ready.
+   */
+  async setKit(kit: Kit, fetchSample: (id: string) => Promise<ArrayBuffer>): Promise<KitLoadResult> {
+    const token = ++this.kitToken
+    const previous = new Set(kitSampleIds(this.kit))
+    const wanted = kitSampleIds(kit)
+    this.kit = kit
+    this.roundRobin.clear()
+    this.setStatus({ kitName: kit.name, kitLoading: wanted.length > 0, kitErrors: 0 })
+
+    const result: KitLoadResult = { loaded: 0, failed: [] }
+    if (AudioEngine.supported()) {
+      if (!this.ctx || this.ctx.state === 'closed') this.build()
+      const ctx = this.ctx!
+      await Promise.all(
+        wanted.map(async (id) => {
+          try {
+            await this.bank.load(id, () => fetchSample(id), (bytes) => ctx.decodeAudioData(bytes), { pinned: true })
+            result.loaded++
+          } catch (err) {
+            result.failed.push({ sampleId: id, error: (err as Error).message })
+          }
+        })
+      )
+    }
+    if (token !== this.kitToken) return result // a newer kit was chosen meanwhile
+    for (const id of previous) if (!wanted.includes(id)) this.bank.setPinned(id, false)
+    this.setStatus({ kitLoading: false, kitErrors: result.failed.length })
+    return result
   }
 
   /** Stops every sound, including ones scheduled for the future. */
