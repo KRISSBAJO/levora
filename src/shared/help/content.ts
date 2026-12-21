@@ -1,0 +1,784 @@
+/**
+ * Levora's help (Phase 12C): guides, hands-on tutorials and troubleshooting.
+ *
+ * One source for the Help screen in the app (offline) and for
+ * docs/USER_GUIDE.md, which is generated from it (npm run docs).
+ * Screen and button names here must match the app.
+ */
+
+export type HelpBlock =
+  | { kind: 'p'; text: string }
+  | { kind: 'steps'; items: string[] }
+  | { kind: 'list'; items: string[] }
+  | { kind: 'keys'; rows: [key: string, does: string][] }
+  | { kind: 'tip'; text: string }
+  | { kind: 'warn'; text: string }
+
+export interface HelpSection {
+  heading: string
+  blocks: HelpBlock[]
+}
+
+export type HelpCategory = 'start' | 'perform' | 'prepare' | 'sound' | 'band' | 'care'
+
+export interface HelpGuide {
+  id: string
+  title: string
+  summary: string
+  category: HelpCategory
+  /** The screen this guide is about (a route id), for "Open the screen". */
+  screen?: string
+  sections: HelpSection[]
+}
+
+export interface TutorialStep {
+  id: string
+  title: string
+  text: string
+  /** The screen to open for this step. */
+  screen?: string
+}
+
+export interface Tutorial {
+  id: string
+  title: string
+  summary: string
+  minutes: number
+  steps: TutorialStep[]
+}
+
+export const CATEGORIES: { id: HelpCategory; label: string }[] = [
+  { id: 'start', label: 'Getting started' },
+  { id: 'perform', label: 'Leading worship' },
+  { id: 'prepare', label: 'Preparing services' },
+  { id: 'sound', label: 'Sound and hardware' },
+  { id: 'band', label: 'The band and AI' },
+  { id: 'care', label: 'Looking after Levora' }
+]
+
+export const TUTORIALS: Tutorial[] = [
+  {
+    id: 'first-rehearsal',
+    title: 'Your first rehearsal',
+    summary: 'Get sound out, play a groove and learn the controls you need on a Sunday.',
+    minutes: 10,
+    steps: [
+      {
+        id: 'sound',
+        title: 'Check the sound',
+        screen: 'settings',
+        text: 'In Settings › Audio, choose the output (speakers, headphones or the church desk). Start with the master volume low and raise it at the desk.'
+      },
+      {
+        id: 'play',
+        title: 'Press Play',
+        screen: 'live-stage',
+        text: 'On the Live Stage, press Play (or Space). Levora plays the Worship groove at the tempo shown. Press Stop (S) to finish at the end of the bar.'
+      },
+      {
+        id: 'tempo',
+        title: 'Set the tempo',
+        screen: 'live-stage',
+        text: 'Use − and + beside the tempo, or tap T four times with the worship leader. The change lands on the beat; the band never jumps.'
+      },
+      {
+        id: 'feel',
+        title: 'Change the feel and the energy',
+        screen: 'live-stage',
+        text: 'Press Praise (P) for an up-tempo song and Worship (W) to come back. Build (↑) and Bring Down (↓) move the intensity from 1 to 5 one step at a time.'
+      },
+      {
+        id: 'transitions',
+        title: 'Play a fill and an ending',
+        screen: 'live-stage',
+        text: 'Fill (F) plays a fill into the next bar. Break (B) drops out for a bar so the congregation can be heard. Ending (E) plays an ending and stops.'
+      },
+      {
+        id: 'panic',
+        title: 'Know where Panic is',
+        screen: 'live-stage',
+        text: 'Panic (Esc) silences everything at once, even when the stage is locked or the AI is driving. Press it once now so your hands know where it is.'
+      },
+      {
+        id: 'lock',
+        title: 'Lock the stage for the service',
+        screen: 'live-stage',
+        text: 'Lock (L) stops accidental taps changing the song; Stop and Panic still work. Stage mode (M) hides everything else and fills the screen.'
+      }
+    ]
+  },
+  {
+    id: 'prepare-service',
+    title: "Prepare Sunday's service",
+    summary: 'Add songs with their tempo and arrangement, put them in a service and load it on the stage.',
+    minutes: 15,
+    steps: [
+      {
+        id: 'song',
+        title: 'Add a song',
+        screen: 'setlists',
+        text: 'Setlists › Songs › + New song. Enter its title, tempo, time signature, starting feel and intensity. If you do not know the tempo, tap it on the Live Stage first.'
+      },
+      {
+        id: 'arrangement',
+        title: 'Shape the arrangement',
+        screen: 'setlists',
+        text: 'Add the sections (Intro, Verse, Chorus, Bridge, Tag…), set how many bars each has, and move them into order. Choose "hold" for a section that repeats until you move on.'
+      },
+      {
+        id: 'chords',
+        title: 'Add chords for the band (optional)',
+        screen: 'setlists',
+        text: "Type each section's chords with | between bars, for example G D | Em C. Levora finds the key, and the bass, keys and organ follow the chords."
+      },
+      {
+        id: 'service',
+        title: 'Build the service',
+        screen: 'setlists',
+        text: 'Setlists › Services › + New service, from a template or empty. Fill each slot with a song, add Spontaneous worship where the leader may flow, and reorder with the arrows.'
+      },
+      {
+        id: 'rehearse',
+        title: 'Rehearse it',
+        screen: 'setlists',
+        text: 'Rehearsal mode plays a song slower so the team can learn it, and nothing is added to the history.'
+      },
+      {
+        id: 'load',
+        title: 'Load it on the stage',
+        screen: 'setlists',
+        text: 'Press Load on stage. The stage shows each song in order; [ and ] move between songs while nothing is playing. Levora remembers the service if the computer restarts.'
+      }
+    ]
+  },
+  {
+    id: 'build-band',
+    title: 'Add the band',
+    summary: 'Bring in bass, keys, organ and percussion with the drummer, and control them live.',
+    minutes: 10,
+    steps: [
+      {
+        id: 'chords',
+        title: 'Give the band chords',
+        screen: 'musicians',
+        text: "The band plays the song's chords. For free play, type a chord loop on the Musicians screen, for example G | D | Em | C."
+      },
+      {
+        id: 'choose',
+        title: 'Choose your musicians',
+        screen: 'musicians',
+        text: "Switch on Bass, Keys, Organ and Percussion as you need them, and pick each one's style. \"Hear this sound\" plays a short example."
+      },
+      {
+        id: 'arrangement',
+        title: 'Choose how the band builds',
+        screen: 'musicians',
+        text: 'Under Band coordination, "Build with the song" starts with keys and organ, brings in bass at intensity 2 and percussion at 3. "Everyone plays" keeps them all in.'
+      },
+      {
+        id: 'stage',
+        title: 'Control the band on stage',
+        screen: 'live-stage',
+        text: "The Band strip on the Live Stage takes any musician in or out with one tap, and moves the band up or down a semitone (−½ / +½) to match the leader's key."
+      },
+      {
+        id: 'mix',
+        title: 'Balance the band',
+        screen: 'mixer',
+        text: 'In the Mixer each musician has its own channel. Keep the band under the live singers: the choir and worship leader are the music, and Levora supports them.'
+      }
+    ]
+  }
+]
+
+export const GUIDES: HelpGuide[] = [
+  {
+    id: 'welcome',
+    title: 'Welcome to Levora',
+    summary: 'What Levora does, what it needs, and the promises it keeps on stage.',
+    category: 'start',
+    screen: 'home',
+    sections: [
+      {
+        heading: 'What Levora is',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'Levora is a virtual worship drummer, with an optional band of bass, keys, organ and percussion. An operator runs it from the Live Stage, following the worship leader. The choir and the worship leader stay live.'
+          }
+        ]
+      },
+      {
+        heading: 'Promises on stage',
+        blocks: [
+          {
+            kind: 'list',
+            items: [
+              'It works offline. Losing the internet never interrupts a service.',
+              'Panic (Esc) always silences everything at once, whatever else is happening, including the AI.',
+              'Timing comes from the audio clock, not the screen, so it stays steady for hours.',
+              'Kits, grooves, songs and services are saved as you go and survive a crash or power cut.',
+              'Updates never install during a performance.'
+            ]
+          }
+        ]
+      },
+      {
+        heading: 'What you need',
+        blocks: [
+          {
+            kind: 'list',
+            items: [
+              'A Windows, Mac or Linux computer (a laptop is fine).',
+              'A way into the sound system: a cable from the headphone output, or better, a USB audio interface.',
+              'Optional: a MIDI foot pedal or pads, phones for the remote, a microphone or line input for the AI to listen.'
+            ]
+          },
+          { kind: 'tip', text: 'New to Levora? Start with the tutorial "Your first rehearsal".' }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'live-stage',
+    title: 'The Live Stage',
+    summary: 'Every control for running worship, from Play to Panic.',
+    category: 'perform',
+    screen: 'live-stage',
+    sections: [
+      {
+        heading: 'Transport',
+        blocks: [
+          {
+            kind: 'list',
+            items: [
+              'Play starts at once. Count In plays one or two bars of click first (choose 1 bar or 2 bars).',
+              '"Start with intro" plays the groove\'s intro before the main pattern.',
+              'Stop finishes at the end of the bar, so it never cuts mid-beat.',
+              'Panic stops instantly and clears everything queued.'
+            ]
+          }
+        ]
+      },
+      {
+        heading: 'Feel and intensity',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'Worship is the gentle feel and Praise the energetic one. Each time signature has a groove for each, chosen in the Groove Library. Intensity runs from 1 (softest) to 5 (fullest); Build and Bring Down move it one step at the next bar.'
+          }
+        ]
+      },
+      {
+        heading: 'Transitions',
+        blocks: [
+          {
+            kind: 'list',
+            items: [
+              'Fill: a fill into the next bar.',
+              'Repeat: play the current section again instead of moving on.',
+              'Break: the drums and band drop out for a bar.',
+              "Ending: the groove's ending, then stop."
+            ]
+          },
+          { kind: 'p', text: 'Up Next shows what happens at the next bar, so you can act early.' }
+        ]
+      },
+      {
+        heading: 'Songs and sections',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'With a service loaded, the top shows the song and the section bar its arrangement. Tap a section to jump to it at the next bar. Between songs, the arrows (or [ and ]) move to the previous or next song.'
+          }
+        ]
+      },
+      {
+        heading: 'Keyboard shortcuts',
+        blocks: [
+          {
+            kind: 'keys',
+            rows: [
+              ['Space', 'Play'],
+              ['S', 'Stop (at the end of the bar)'],
+              ['Esc', 'Panic: silence everything now'],
+              ['C', 'Count in'],
+              ['T', 'Tap tempo'],
+              ['W / P', 'Worship / Praise feel'],
+              ['↑ / ↓', 'Build / Bring down'],
+              ['F', 'Fill'],
+              ['R', 'Repeat the section'],
+              ['B', 'Break'],
+              ['E', 'Ending'],
+              ['K', 'Click (metronome) on or off'],
+              ['L', 'Lock or unlock the stage'],
+              ['M or F11', 'Stage mode (full screen)'],
+              ['[ / ]', 'Previous / next song (while stopped)'],
+              ['Ctrl+B', 'Show or hide the navigation labels'],
+              ['Ctrl+,', 'Settings'],
+              ['F1', 'Help']
+            ]
+          },
+          {
+            kind: 'tip',
+            text: 'Shortcuts do nothing while you are typing in a box. Keys and pedals assigned in Mixer › Controllers come first.'
+          }
+        ]
+      },
+      {
+        heading: 'Lock and stage mode',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'Lock stops accidental changes during the service; Stop, Panic and unlocking still work. Stage mode hides the navigation and fills the screen. The screen is kept awake while playing.'
+          },
+          {
+            kind: 'warn',
+            text: 'Close other programs before a service, and turn off system sounds and notifications: they can come through the church speakers.'
+          }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'setlists',
+    title: 'Songs and services',
+    summary: 'The song library, arrangements, chords, services, rehearsal and history.',
+    category: 'prepare',
+    screen: 'setlists',
+    sections: [
+      {
+        heading: 'Songs',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'Each song keeps its tempo, time signature, key, starting feel and intensity, how it ends, notes, and an arrangement of sections. "Add the example songs" fills an empty library so you can try things.'
+          },
+          {
+            kind: 'list',
+            items: [
+              'Sections repeat a set number of times, or "hold" until you move on (for spontaneous moments).',
+              'Chords are typed per section with | between bars, for example "G D | Em C". Levora shows the key they are in, and "Use" fills it in.',
+              'Transpose the whole song a semitone at a time, chords and key together.'
+            ]
+          }
+        ]
+      },
+      {
+        heading: 'Services',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'A service is the running order for a day: songs, spontaneous worship and notes. Start from a template (Templates tab) or from empty; the slots still to fill are counted at the top. Load on stage sends it to the Live Stage. Services can be exported and imported as .levoraset files to share them.'
+          }
+        ]
+      },
+      {
+        heading: 'Rehearsal and history',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'Rehearsal mode slows a song to a chosen percentage and keeps it out of the history. The History tab lists each song played on stage with its service, length, tempo and how it ended.'
+          }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'grooves',
+    title: 'Grooves and patterns',
+    summary: 'Choose grooves from the library and write your own in the Pattern Editor.',
+    category: 'prepare',
+    screen: 'groove-library',
+    sections: [
+      {
+        heading: 'Groove Library',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'Fifty built-in grooves in twelve styles: contemporary worship, Nigerian praise, Yoruba, Igbo, African, Ghanaian, South African, American and Caribbean gospel, hymns, prophetic worship and celebration. Filter by style, time signature and feel, and preview at any intensity.'
+          },
+          {
+            kind: 'steps',
+            items: [
+              'Find a groove and preview it.',
+              'Press "Use for Worship" or "Use for Praise" to put it on the Live Stage for its time signature.',
+              'The stage now plays it whenever that feel is chosen.'
+            ]
+          }
+        ]
+      },
+      {
+        heading: 'Pattern Editor',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'A step sequencer for your own grooves: each part (intro, Main A and B, fills, break, ending) with per-note velocity, swing and humanize, at soft, medium and high intensity. Built-in grooves stay safe: editing one makes a copy. MIDI files can be imported as a starting point.'
+          }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'drum-kits',
+    title: 'Drum kits and sounds',
+    summary: 'Play and tune the kit, load your own WAV samples, and share kits.',
+    category: 'sound',
+    screen: 'drum-studio',
+    sections: [
+      {
+        heading: 'Drum Studio',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'Click, tap or use the keyboard to play each of the 16 pieces. For each piece set the tuning (±12 semitones), volume, pan and decay. The hi-hat chokes like a real one.'
+          }
+        ]
+      },
+      {
+        heading: 'Your own sounds',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              'Duplicate the built-in kit (the built-in kit itself cannot be changed).',
+              'Drag WAV files onto a drum. Several files make velocity layers and round-robin variations, so repeated hits do not sound robotic.',
+              'Make it the kit "Playing in the band" to use it on the Live Stage.'
+            ]
+          },
+          {
+            kind: 'warn',
+            text: "Only use samples you are licensed to use. Levora's built-in sounds are synthesized, so they can be shared freely."
+          },
+          {
+            kind: 'p',
+            text: 'Export a kit as a .levorakit file to give it to another church, with every sound inside. Import checks the file is complete and undamaged before adding it.'
+          }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'mixer',
+    title: 'Mixer, outputs and controllers',
+    summary: 'Balance every instrument, send a click to the musicians, and use pedals and pads.',
+    category: 'sound',
+    screen: 'mixer',
+    sections: [
+      {
+        heading: 'Mixer',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'Each drum group and each musician has a channel with level, pan, EQ, compression and reverb, and a master limiter protects the speakers. Save mixes as presets for different rooms.'
+          }
+        ]
+      },
+      {
+        heading: 'Outputs',
+        blocks: [
+          {
+            kind: 'p',
+            text: "With an audio interface that has more than two outputs, send the House mix (to the congregation) and the Musicians' mix with the click (to in-ear monitors) to different outputs. Normally the click is never heard in the house."
+          },
+          {
+            kind: 'tip',
+            text: 'If the chosen device is unplugged, Levora falls back to the system default and says so.'
+          }
+        ]
+      },
+      {
+        heading: 'Controllers',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              'Connect a MIDI foot pedal, pad or keyboard. It appears under MIDI devices.',
+              'Next to an action (Play, Fill, Build…), choose to learn it, then press the pedal or key.',
+              'Drum pads play the kit, using how hard you hit.'
+            ]
+          },
+          { kind: 'p', text: 'Computer keys can be assigned the same way. Esc always stays Panic.' }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'remote',
+    title: 'Phone remote',
+    summary: 'Control the stage, or just watch it, from phones on the church Wi-Fi.',
+    category: 'perform',
+    screen: 'settings',
+    sections: [
+      {
+        heading: 'Pair a phone',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              'Settings › Phone remote: turn it on.',
+              'Press "Pair a phone". On the phone (on the same Wi-Fi), open the address shown and enter the pairing code.',
+              'Choose what it can do: control the stage (play, stop, build…), or watch only (the song, section and beat; good for musicians).'
+            ]
+          },
+          {
+            kind: 'p',
+            text: 'Paired phones are remembered until you forget them. Repeated wrong codes lock pairing for a while, and the remote only works on the local network, never across the internet. It needs the desktop app.'
+          }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'ai',
+    title: 'The AI drummer',
+    summary: 'Recommendations, live listening and spoken cues, with you always in charge.',
+    category: 'band',
+    screen: 'ai-assistant',
+    sections: [
+      {
+        heading: 'Modes',
+        blocks: [
+          {
+            kind: 'list',
+            items: [
+              'Off: nothing changes on its own (the default).',
+              'Suggest: ideas appear on the stage, and you tap "Do it".',
+              'Auto: it makes the change itself, within the limits you set (confidence needed, furthest tempo change).'
+            ]
+          },
+          {
+            kind: 'p',
+            text: 'Whatever you press wins over the AI. It goes quiet after Stop or Panic and never overrides them. Everything it does is listed in the AI activity log.'
+          }
+        ]
+      },
+      {
+        heading: 'Listening',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'With an input chosen, Levora follows the live tempo and the energy of the room, and can follow the chords a live player plays. A line from the keyboard or desk works better than a microphone in the room.'
+          }
+        ]
+      },
+      {
+        heading: 'Spoken cues',
+        blocks: [
+          {
+            kind: 'keys',
+            rows: [
+              ['"One more time"', 'Repeat the section'],
+              ['"Take it higher"', 'Build'],
+              ['"Bring it down"', 'Bring down'],
+              ['"Everybody clap"', 'Praise feel'],
+              ['"Let\'s worship"', 'Worship feel'],
+              ['"Hold it"', 'Break'],
+              ['"Let\'s finish"', 'Ending']
+            ]
+          },
+          {
+            kind: 'warn',
+            text: 'Spoken cues need a speech recognizer. Levora has no offline one yet; where the system provides one, it may send audio to an online service. Everything else the AI does stays on this computer.'
+          }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'band',
+    title: 'The virtual band',
+    summary: 'Bass, keys, organ and percussion that follow the drummer and the chords.',
+    category: 'band',
+    screen: 'musicians',
+    sections: [
+      {
+        heading: 'The musicians',
+        blocks: [
+          {
+            kind: 'list',
+            items: [
+              'Bass: follows the kick and the chords, from simple roots to gospel runs.',
+              'Keys: piano, electric piano, pads or strings, from held chords to comping as the intensity rises.',
+              'Organ: a drawbar organ with a rotary speaker, for worship swells or gospel stabs.',
+              'Percussion: talking drum, congas, bongos, shekere and djembe, in worship, gospel, highlife and African ensembles. It needs no chords.'
+            ]
+          },
+          { kind: 'p', text: 'Every musician is off until you choose it. The sounds are synthesized for now.' }
+        ]
+      },
+      {
+        heading: 'Playing together',
+        blocks: [
+          {
+            kind: 'p',
+            text: "All musicians share the drummer's clock and the song's chords. When piano and organ both play, the organ holds higher chords and the keys' pad steps aside. With \"Follow the live chords\", the band plays the chords a live keyboard or guitar plays instead of the chart."
+          }
+        ]
+      },
+      {
+        heading: 'Key',
+        blocks: [
+          {
+            kind: 'p',
+            text: "Move the whole band with −½ and +½ on the Band strip. If the input hears the leader in another key, Levora suggests the move; it never moves the band on its own."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'backup',
+    title: 'Backups and recovery',
+    summary: "Keep the church's library safe and get it back after a disaster.",
+    category: 'care',
+    screen: 'settings',
+    sections: [
+      {
+        heading: 'Automatic backups',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'Levora backs up the whole library once a day when it has changed, never while playing, into the backups folder (Settings › Backup and recovery). It keeps the number you choose; backups you save yourself are never removed.'
+          },
+          {
+            kind: 'tip',
+            text: 'Once a month, use "Save a backup…" to put a copy on a USB stick or in a cloud folder. A backup on the same computer does not help if the computer is lost.'
+          }
+        ]
+      },
+      {
+        heading: 'Restore',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              'Install Levora on the new or repaired computer.',
+              'Settings › Backup and recovery › "Restore from a file…", and choose the .levorabackup file.',
+              'Check what it holds (kits, sounds, songs, services) and press "Restore and restart".'
+            ]
+          },
+          {
+            kind: 'p',
+            text: 'The whole file is checked before anything changes, and the current library is saved first, so a restore can be undone from the backups folder.'
+          }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'updates',
+    title: 'Installing and updating',
+    summary: 'Install Levora, keep it up to date safely, and choose Stable or Beta.',
+    category: 'care',
+    screen: 'settings',
+    sections: [
+      {
+        heading: 'Installing',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'Run the installer for your computer. On Windows you can choose the folder, and uninstalling keeps the library. A test version that is not yet signed may show a Windows SmartScreen warning ("More info", then "Run anyway").'
+          }
+        ]
+      },
+      {
+        heading: 'Updates',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'When online, Levora checks every few hours (Settings › Updates). A new version downloads only when nothing is playing, and installs when Levora closes or when you press "Restart and update". It never restarts by itself, and never during a performance.'
+          },
+          {
+            kind: 'tip',
+            text: 'Keep the church computer on Stable. Use Beta on a rehearsal computer to try new versions first.'
+          }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'troubleshooting',
+    title: 'Troubleshooting',
+    summary: 'No sound, delays, crackles, and getting help.',
+    category: 'care',
+    sections: [
+      {
+        heading: 'No sound',
+        blocks: [
+          {
+            kind: 'list',
+            items: [
+              'Check the status bar shows "Audio running". If not, click anywhere in Levora: the system needs a first click before it allows sound.',
+              'Settings › Audio: check the output device and the master volume.',
+              'Mixer: check the master and channel faders, and that nothing is muted.',
+              "Check the cable, the desk channel and the computer's own volume."
+            ]
+          }
+        ]
+      },
+      {
+        heading: 'Sound is late, or crackles',
+        blocks: [
+          {
+            kind: 'list',
+            items: [
+              'Late (you press and hear it a moment after): choose the lowest latency mode in Settings › Audio, and use a USB audio interface.',
+              'Crackles: choose a safer latency mode, close other programs, plug the laptop in and set its power mode to best performance.',
+              'Bluetooth speakers and headphones always add a delay; use a cable.'
+            ]
+          }
+        ]
+      },
+      {
+        heading: 'Something went wrong',
+        blocks: [
+          {
+            kind: 'list',
+            items: [
+              'Press Panic, then Play. If the audio froze, Levora rebuilds it and keeps the musical position.',
+              'If the library could not be opened, Levora uses its last good copy and says so in Settings › Storage.',
+              'For help, use "Save a support report…" in Settings › Backup and recovery and send the file. It holds the version, setup and recent errors, not your songs or names.'
+            ]
+          }
+        ]
+      },
+      {
+        heading: 'Before every service',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              'Plug the laptop into power, and turn off sleep, notifications and system sounds.',
+              'Open the Live Stage and check the readiness line at the top.',
+              'Play a few bars at low volume with the sound engineer.',
+              'Load the service and Lock the stage.'
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]
+
+/** Every searchable line of a guide, lower-cased, for the Help search. */
+export function guideText(g: HelpGuide): string {
+  const parts: string[] = [g.title, g.summary]
+  for (const s of g.sections) {
+    parts.push(s.heading)
+    for (const b of s.blocks) {
+      if (b.kind === 'p' || b.kind === 'tip' || b.kind === 'warn') parts.push(b.text)
+      else if (b.kind === 'keys') parts.push(...b.rows.flat())
+      else parts.push(...b.items)
+    }
+  }
+  return parts.join('\n').toLowerCase()
+}
+
+/** Guides matching every word of the query, those with a word in the title first. */
+export function searchGuides(query: string, guides: HelpGuide[] = GUIDES): HelpGuide[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  if (!words.length) return guides
+  const inTitle = (g: HelpGuide): number => Number(words.some((w) => g.title.toLowerCase().includes(w)))
+  return guides.filter((g) => words.every((w) => guideText(g).includes(w))).sort((a, b) => inTitle(b) - inTitle(a))
+}

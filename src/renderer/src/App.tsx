@@ -1,3 +1,4 @@
+import { HelpPage } from './help/HelpPage'
 import { MusiciansPage } from './band/MusiciansPage'
 import { AiPage } from './ai/AiPage'
 import { MixerPage } from './mixer/MixerPage'
@@ -53,6 +54,10 @@ export function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'F1') {
+        e.preventDefault()
+        return navigate('help')
+      }
       const mod = e.ctrlKey || e.metaKey
       if (!mod) return
       if (e.key === 'b') {
@@ -97,6 +102,8 @@ export function App() {
             <MyLibrary onNavigate={navigate} />
           ) : route === 'settings' ? (
             <Settings />
+          ) : route === 'help' ? (
+            <HelpPage onNavigate={navigate} />
           ) : (
             <Planned item={item} />
           )}

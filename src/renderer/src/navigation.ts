@@ -13,6 +13,7 @@ export type RouteId =
   | 'marketplace'
   | 'my-library'
   | 'settings'
+  | 'help'
 
 export interface NavItem {
   id: RouteId
@@ -166,7 +167,19 @@ export const NAV_GROUPS: Record<NavItem['group'], string> = {
   system: 'System'
 }
 
+/** Help sits below the navigation, outside the roadmap's twelve destinations. */
+export const HELP_ITEM: NavItem = {
+  id: 'help',
+  label: 'Help',
+  icon: 'help',
+  group: 'system',
+  phase: 12,
+  purpose: 'Guides, tutorials and troubleshooting',
+  planned: []
+}
+
 export function findRoute(id: string | null | undefined): NavItem {
+  if (id === 'help') return HELP_ITEM
   return NAV_ITEMS.find((n) => n.id === id) ?? NAV_ITEMS[0]
 }
 

@@ -74,6 +74,19 @@ export function Sidebar({ active, expanded, onNavigate, onToggle }: Props) {
 
       <button
         type="button"
+        title={expanded ? undefined : 'Help (F1)'}
+        aria-label="Help"
+        aria-current={active === 'help' ? 'page' : undefined}
+        onClick={() => onNavigate('help')}
+        className={`mx-3 flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm transition-colors ${
+          active === 'help' ? 'bg-accent-soft font-semibold text-accent' : 'text-muted hover:bg-raised hover:text-text'
+        } ${expanded ? '' : 'justify-center'}`}
+      >
+        <Icon name="help" />
+        {expanded && <span>Help</span>}
+      </button>
+      <button
+        type="button"
         onClick={onToggle}
         aria-label={expanded ? 'Collapse navigation' : 'Expand navigation'}
         className="mx-3 mb-3 flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm text-muted hover:bg-raised hover:text-text"
