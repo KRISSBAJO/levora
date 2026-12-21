@@ -52,7 +52,7 @@ function Fader({
 }
 
 function Toggle({ on, label, children, tone, onClick }: { on: boolean; label: string; children: ReactNode; tone: 'mute' | 'solo' | 'plain'; onClick(): void }) {
-  const lit = tone === 'mute' ? 'bg-danger text-white' : tone === 'solo' ? 'bg-amber-400 text-black' : 'bg-accent text-accent-ink'
+  const lit = tone === 'mute' ? 'bg-danger text-white' : tone === 'solo' ? 'bg-warn text-black' : 'bg-accent text-accent-ink'
   return (
     <button
       type="button"
@@ -144,8 +144,8 @@ export function MixerConsole() {
   return (
     <div className="flex flex-col gap-4">
       {soloed.length > 0 && (
-        <div role="status" className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-400/60 bg-amber-400/10 px-4 py-2 text-sm">
-          <span className="font-semibold text-amber-300">Solo: {soloed.map((c) => c.name).join(', ')}.</span>
+        <div role="status" className="flex flex-wrap items-center gap-3 rounded-2xl border border-warn/60 bg-warn/10 px-4 py-2 text-sm">
+          <span className="font-semibold text-warn">Solo: {soloed.map((c) => c.name).join(', ')}.</span>
           <span className="text-muted">The house hears only the soloed channels.</span>
           <button
             type="button"
@@ -158,7 +158,7 @@ export function MixerConsole() {
                 }
               }))
             }
-            className="ml-auto min-h-9 rounded-lg bg-amber-400 px-3 font-semibold text-black"
+            className="ml-auto min-h-9 rounded-lg bg-warn px-3 font-semibold text-black"
           >
             Clear solo
           </button>

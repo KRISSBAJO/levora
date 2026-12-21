@@ -3,20 +3,20 @@
  * RemoteServer. All text from the server is set with textContent.
  */
 
-export const REMOTE_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#e9a23b"/><path d="M10 34h9l5-12 8 24 6-16 4 8h12" fill="none" stroke="#14110d" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+export const REMOTE_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a99dff"/><stop offset="1" stop-color="#5a45e6"/></linearGradient></defs><rect width="32" height="32" fill="#07080d"/><path d="M5 28V15.5C5 9.4 9.9 4.5 16 4.5S27 9.4 27 15.5V28z" fill="url(#g)"/><g fill="#fff"><rect x="10" y="19" width="3" height="6" rx="1.5" opacity=".7"/><rect x="14.5" y="15.5" width="3" height="9.5" rx="1.5" opacity=".85"/><rect x="19" y="11.5" width="3" height="13.5" rx="1.5"/></g></svg>`
 
 export const REMOTE_MANIFEST = JSON.stringify({
   name: 'Levora Remote',
   short_name: 'Levora',
   start_url: '/',
   display: 'standalone',
-  background_color: '#0b0d12',
-  theme_color: '#0b0d12',
+  background_color: '#07080d',
+  theme_color: '#07080d',
   icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' }]
 })
 
 const CSS = `
-:root{--bg:#0b0d12;--surface:#141821;--raised:#1c212c;--line:#2a303c;--text:#f2efe9;--muted:#9aa3b2;--accent:#e9a23b;--ink:#14110d;--ok:#4ade80;--danger:#ef5b5b;color-scheme:dark}
+:root{--bg:#07080d;--surface:#0f111a;--raised:#171a26;--line:#262a3c;--text:#eceaf4;--muted:#8a8fa6;--accent:#9184ff;--ink:#0c0a1f;--ok:#41c98f;--danger:#f2555a;color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 body{min-height:100dvh;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none;touch-action:manipulation}
@@ -265,7 +265,7 @@ export function remotePage(): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b0d12">
+<meta name="theme-color" content="#07080d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="/manifest.webmanifest">

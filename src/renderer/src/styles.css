@@ -3,36 +3,48 @@
 /* Short screens (tablets in landscape, 768 px laptops): the stage tightens so everything, Panic included, stays in view. */
 @custom-variant short (@media (max-height: 860px));
 
-/* Levora's palette: a dark stage with warm light. Every colour is a variable so
-   the light theme is a swap of values, not a second set of classes. */
+/* Levora's palette: a night sanctuary lit in royal violet. Every colour is a
+   variable, so the light theme is a swap of values, not a second set of classes.
+   --warn is for cautions (missing samples, things to check): the accent is
+   never used to warn. */
 :root,
 [data-theme='dark'] {
-  --bg: #0b0d12;
-  --surface: #12151c;
-  --raised: #1a1e28;
-  --line: #262b37;
-  --text: #ecebe6;
-  --muted: #8d93a3;
-  --accent: #e9a23b;
-  --accent-ink: #1a1206;
-  --accent-soft: rgb(233 162 59 / 0.14);
-  --ok: #4fbf8a;
-  --danger: #ef5d5d;
+  --bg: #07080d;
+  --surface: #0f111a;
+  --raised: #171a26;
+  --line: #222637;
+  --line-strong: #30364b;
+  --text: #eceaf4;
+  --muted: #8a8fa6;
+  --accent: #9184ff;
+  --accent-2: #6d5cf5;
+  --accent-ink: #0c0a1f;
+  --accent-soft: rgb(145 132 255 / 0.14);
+  --glow: rgb(145 132 255 / 0.35);
+  --ok: #41c98f;
+  --warn: #f0b44c;
+  --danger: #f2555a;
+  --panel-top: rgb(255 255 255 / 0.035);
   color-scheme: dark;
 }
 
 [data-theme='light'] {
-  --bg: #f6f5f2;
+  --bg: #f4f3f8;
   --surface: #ffffff;
-  --raised: #efede8;
-  --line: #dedad2;
-  --text: #191b21;
-  --muted: #646a78;
-  --accent: #b86e0c;
+  --raised: #eeedf5;
+  --line: #dddbe8;
+  --line-strong: #c6c3d6;
+  --text: #17162a;
+  --muted: #5f6078;
+  --accent: #5b48e8;
+  --accent-2: #4434c9;
   --accent-ink: #ffffff;
-  --accent-soft: rgb(184 110 12 / 0.11);
-  --ok: #1f8a58;
-  --danger: #c93636;
+  --accent-soft: rgb(91 72 232 / 0.1);
+  --glow: rgb(91 72 232 / 0.25);
+  --ok: #17885a;
+  --warn: #a86a00;
+  --danger: #cf2f39;
+  --panel-top: rgb(255 255 255 / 0.6);
   color-scheme: light;
 }
 
@@ -41,14 +53,26 @@
   --color-surface: var(--surface);
   --color-raised: var(--raised);
   --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
   --color-text: var(--text);
   --color-muted: var(--muted);
   --color-accent: var(--accent);
+  --color-accent-2: var(--accent-2);
   --color-accent-ink: var(--accent-ink);
   --color-accent-soft: var(--accent-soft);
   --color-ok: var(--ok);
+  --color-warn: var(--warn);
   --color-danger: var(--danger);
-  --font-sans: 'Segoe UI Variable', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: 'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Inter', 'Helvetica Neue', Arial, sans-serif;
+  --font-display: 'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+}
+
+/* A crisper console: corners are tighter than Tailwind's defaults everywhere. */
+@theme {
+  --radius-lg: 0.4375rem;
+  --radius-xl: 0.625rem;
+  --radius-2xl: 0.75rem;
+  --radius-3xl: 1rem;
 }
 
 html,
@@ -60,6 +84,7 @@ body,
 body {
   margin: 0;
   background: var(--bg);
+  font-feature-settings: 'cv11', 'ss01';
   color: var(--text);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -104,4 +129,38 @@ input {
   user-select: none;
   -webkit-touch-callout: none;
   overscroll-behavior: contain;
+}
+
+/* Panels: a hairline frame with light falling from the top edge. */
+.panel {
+  background: linear-gradient(180deg, var(--panel-top), transparent 120px), var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-3xl);
+}
+
+/* Big numbers (bar, beat, tempo) read like a hardware display. */
+.readout {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum', 'zero';
+  letter-spacing: -0.02em;
+}
+
+/* What is playing is lit: violet light, not a flat block of colour. */
+.lit {
+  background: linear-gradient(155deg, var(--accent), var(--accent-2));
+  border-color: transparent;
+  color: var(--accent-ink);
+  box-shadow: 0 10px 30px -12px var(--glow), inset 0 1px 0 rgb(255 255 255 / 0.25);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+}
+
+/* Every framed card in the app gets the same light from the top edge as the stage panels. */
+.border.bg-surface {
+  background-image: linear-gradient(180deg, var(--panel-top), transparent 140px);
 }

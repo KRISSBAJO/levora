@@ -6,6 +6,7 @@ import { SetlistsPage } from './setlist/SetlistsPage'
 import { bridge } from './bridge'
 import { useCallback, useEffect, useState } from 'react'
 import { Sidebar } from './components/Sidebar'
+import { StatusBar } from './components/StatusBar'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { findRoute, type RouteId } from './navigation'
 import { Home } from './pages/Home'
@@ -78,7 +79,8 @@ export function App() {
       {!(stageMode && route === 'live-stage') && (
         <Sidebar active={route} expanded={expanded} onNavigate={navigate} onToggle={toggleSidebar} />
       )}
-      <main className="min-w-0 flex-1 overflow-y-auto" key={route}>
+      <div className="flex min-w-0 flex-1 flex-col">
+      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto" key={route}>
         <ErrorBoundary area={item.label} resetKey={route}>
           {route === 'home' ? (
             <Home onNavigate={navigate} />
@@ -109,6 +111,8 @@ export function App() {
           )}
         </ErrorBoundary>
       </main>
+      <StatusBar />
+      </div>
     </div>
   )
 }

@@ -74,7 +74,7 @@ function createWindow(settings: AppSettings): void {
     minHeight: 720,
     show: false,
     title: 'Levora',
-    backgroundColor: dark ? '#0b0d12' : '#f6f5f2',
+    backgroundColor: dark ? '#07080d' : '#f4f3f8',
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),

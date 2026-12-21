@@ -1,20 +1,20 @@
 /* Levora website. Warm ivory pages, deep "stage" sections for the product. */
 :root {
-  --paper: #f6f1e7;
-  --paper-2: #efe7d8;
-  --ink: #1b1712;
-  --ink-2: #4a4237;
-  --muted: #776c5d;
-  --line: #ddd2bf;
-  --accent: #e9a23b;
-  --accent-deep: #b86e0c;
-  --ink-on-accent: #1a1206;
-  --stage: #121419;
-  --stage-2: #1b1e26;
-  --stage-line: #2b2f3a;
-  --on-stage: #f3eee4;
-  --on-stage-muted: #a8a194;
-  --danger: #e5534b;
+  --paper: #f6f4fb;
+  --paper-2: #eeebf7;
+  --ink: #17162a;
+  --ink-2: #45445e;
+  --muted: #6c6b85;
+  --line: #dcd8ec;
+  --accent: #9184ff;
+  --accent-deep: #5b48e8;
+  --ink-on-accent: #0c0a1f;
+  --stage: #07080d;
+  --stage-2: #12141e;
+  --stage-line: #252a3b;
+  --on-stage: #eceaf4;
+  --on-stage-muted: #9a9fb5;
+  --danger: #f2555a;
   --radius: 18px;
   --display: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
   --sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -190,7 +190,7 @@ summary:focus-visible {
 /* Hero */
 .hero {
   padding: 72px 0 56px;
-  background: radial-gradient(1100px 520px at 85% 10%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%), var(--paper);
+  background: radial-gradient(1100px 520px at 85% 10%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 70%), var(--paper);
 }
 .hero-grid {
   display: grid;
@@ -250,7 +250,7 @@ summary:focus-visible {
   border-radius: 22px;
   padding: 10px;
   background: var(--stage);
-  box-shadow: 0 30px 80px -30px rgba(40, 25, 5, 0.55), 0 0 0 1px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 30px 80px -30px rgba(30, 20, 80, 0.45), 0 0 0 1px rgba(0, 0, 0, 0.08);
   transform: perspective(1600px) rotateY(-6deg) rotateX(2deg);
 }
 .frame img {
@@ -330,7 +330,7 @@ figcaption {
 }
 .shot img {
   border-radius: var(--radius);
-  box-shadow: 0 24px 60px -28px rgba(40, 25, 5, 0.5), 0 0 0 1px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 24px 60px -28px rgba(30, 20, 80, 0.4), 0 0 0 1px rgba(0, 0, 0, 0.08);
 }
 .shot.wide {
   margin-top: 48px;
@@ -380,7 +380,7 @@ figcaption {
   padding: 6px 12px;
   border-radius: 999px;
   border: 1px solid var(--line);
-  background: #fffaf1;
+  background: #ffffff;
   font-size: 0.9rem;
 }
 .small {
@@ -403,7 +403,7 @@ figcaption {
 .card {
   border-radius: var(--radius);
   padding: 26px;
-  background: #fffaf1;
+  background: #ffffff;
   border: 1px solid var(--line);
 }
 .card p {
@@ -431,7 +431,7 @@ figcaption {
   padding: 14px 16px;
   border-radius: 14px;
   border: 1px solid var(--line);
-  background: #fffaf1;
+  background: #ffffff;
 }
 .modes dt {
   font-weight: 700;
@@ -529,7 +529,7 @@ figcaption {
 .how li {
   padding: 28px;
   border-top: 3px solid var(--ink);
-  background: #fffaf1;
+  background: #ffffff;
   border-radius: 0 0 var(--radius) var(--radius);
 }
 .how .num {

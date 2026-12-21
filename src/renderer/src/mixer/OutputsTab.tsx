@@ -196,7 +196,7 @@ export function OutputsTab() {
           {!plan.clickInMain && plan.monitor.length === 0 && <li className="rounded-xl bg-raised px-3 py-2 text-muted">The click is not sent anywhere.</li>}
         </ul>
         {plan.warning && (
-          <p role="alert" className="rounded-xl border border-amber-400/50 bg-amber-400/10 px-3 py-2 text-sm text-amber-200">
+          <p role="alert" className="rounded-xl border border-warn/50 bg-warn/10 px-3 py-2 text-sm text-warn">
             {plan.warning}
           </p>
         )}

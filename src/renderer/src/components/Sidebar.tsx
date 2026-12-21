@@ -1,18 +1,20 @@
+import type { ReactNode } from 'react'
 import { NAV_GROUPS, NAV_ITEMS, type NavItem, type RouteId } from '../navigation'
-import { Icon, LevoraMark } from './Icon'
+import { Icon, LevoraMark, type IconName } from './Icon'
 import { useLiveState, usePerformance } from '../audio/PerformanceContext'
 import type { PerformanceController } from '../audio/performance'
 
-/** Pulsing dot on Live Stage while music plays, so it is visible from every screen. */
+/** "Live" on Live Stage while music plays, so it is visible from every screen. */
 function LiveDot({ controller, expanded }: { controller: PerformanceController; expanded: boolean }) {
   const state = useLiveState(controller)
   if (state.transport === 'stopped') return null
-  return (
-    <span
-      role="status"
-      aria-label="Performance running"
-      className={`size-2.5 shrink-0 animate-pulse rounded-full bg-ok ${expanded ? '' : 'absolute top-2 right-2'}`}
-    />
+  return expanded ? (
+    <span role="status" aria-label="Performance running" className="flex items-center gap-1 rounded-full bg-ok/15 px-1.5 py-px text-[10px] font-bold uppercase tracking-wider text-ok">
+      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-ok" aria-hidden="true" />
+      Live
+    </span>
+  ) : (
+    <span role="status" aria-label="Performance running" className="absolute top-1.5 right-1.5 h-2 w-2 animate-pulse rounded-full bg-ok" />
   )
 }
 
@@ -30,70 +32,89 @@ export function Sidebar({ active, expanded, onNavigate, onToggle }: Props) {
     <nav
       aria-label="Main"
       className={`flex h-full shrink-0 flex-col border-r border-line bg-surface transition-[width] duration-200 ${
-        expanded ? 'w-60' : 'w-[76px]'
+        expanded ? 'w-56' : 'w-[68px]'
       }`}
     >
-      <div className="flex h-16 items-center gap-3 px-6">
-        <LevoraMark />
-        {expanded && <span className="text-lg font-semibold tracking-tight">Levora</span>}
+      <div className={`flex h-14 shrink-0 items-center gap-2.5 ${expanded ? 'px-4' : 'justify-center'}`}>
+        <LevoraMark size={26} />
+        {expanded && <span className="font-display text-[17px] font-semibold tracking-tight">Levora</span>}
       </div>
 
-      <div className="flex-1 overflow-y-auto px-3 pb-3">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden px-2.5 pb-3">
         {groups.map((group) => (
           <div key={group} className="mt-4 first:mt-1">
             {expanded ? (
-              <div className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
-                {NAV_GROUPS[group]}
-              </div>
+              <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted/80">{NAV_GROUPS[group]}</div>
             ) : (
-              <div className="mx-3 mb-2 border-t border-line first:hidden" />
+              <div className="mx-2 mb-2 border-t border-line" />
             )}
-            {NAV_ITEMS.filter((n) => n.group === group).map((item) => {
-              const isActive = item.id === active
-              return (
-                <button
+            <div className="flex flex-col gap-px">
+              {NAV_ITEMS.filter((n) => n.group === group).map((item) => (
+                <NavButton
                   key={item.id}
-                  type="button"
-                  title={expanded ? undefined : item.label}
-                  aria-label={item.label}
-                  aria-current={isActive ? 'page' : undefined}
+                  icon={item.icon}
+                  label={item.label}
+                  active={item.id === active}
+                  expanded={expanded}
                   onClick={() => onNavigate(item.id)}
-                  className={`group relative flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm transition-colors ${
-                    isActive ? 'bg-accent-soft font-semibold text-accent' : 'text-muted hover:bg-raised hover:text-text'
-                  } ${expanded ? '' : 'justify-center'}`}
                 >
-                  <Icon name={item.icon} />
-                  {expanded && <span className="flex-1 truncate">{item.label}</span>}
                   {item.id === 'live-stage' && perf && <LiveDot controller={perf.controller} expanded={expanded} />}
-                </button>
-              )
-            })}
+                </NavButton>
+              ))}
+            </div>
           </div>
         ))}
       </div>
 
-      <button
-        type="button"
-        title={expanded ? undefined : 'Help (F1)'}
-        aria-label="Help"
-        aria-current={active === 'help' ? 'page' : undefined}
-        onClick={() => onNavigate('help')}
-        className={`mx-3 flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm transition-colors ${
-          active === 'help' ? 'bg-accent-soft font-semibold text-accent' : 'text-muted hover:bg-raised hover:text-text'
-        } ${expanded ? '' : 'justify-center'}`}
-      >
-        <Icon name="help" />
-        {expanded && <span>Help</span>}
-      </button>
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-label={expanded ? 'Collapse navigation' : 'Expand navigation'}
-        className="mx-3 mb-3 flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm text-muted hover:bg-raised hover:text-text"
-      >
-        <Icon name="chevron" className={expanded ? '' : 'rotate-180'} />
-        {expanded && <span>Collapse</span>}
-      </button>
+      <div className="flex shrink-0 flex-col gap-px border-t border-line px-2.5 py-2">
+        <NavButton icon="help" label="Help" title="Help (F1)" active={active === 'help'} expanded={expanded} onClick={() => onNavigate('help')} />
+        <button
+          type="button"
+          onClick={onToggle}
+          title={expanded ? 'Collapse (Ctrl+B)' : 'Expand (Ctrl+B)'}
+          aria-label={expanded ? 'Collapse navigation' : 'Expand navigation'}
+          className={`flex min-h-9 items-center gap-3 rounded-lg px-2.5 text-[13px] text-muted hover:bg-raised hover:text-text ${expanded ? '' : 'justify-center'}`}
+        >
+          <Icon name="chevron" size={18} className={expanded ? '' : 'rotate-180'} />
+          {expanded && <span>Collapse</span>}
+        </button>
+      </div>
     </nav>
+  )
+}
+
+function NavButton({
+  icon,
+  label,
+  title,
+  active,
+  expanded,
+  onClick,
+  children
+}: {
+  icon: IconName
+  label: string
+  title?: string
+  active: boolean
+  expanded: boolean
+  onClick(): void
+  children?: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      title={expanded ? title : (title ?? label)}
+      aria-label={label}
+      aria-current={active ? 'page' : undefined}
+      onClick={onClick}
+      className={`relative flex min-h-10 w-full items-center gap-3 rounded-lg px-2.5 text-left text-[13.5px] transition-colors ${
+        active ? 'bg-raised font-semibold text-text' : 'text-muted hover:bg-raised/60 hover:text-text'
+      } ${expanded ? '' : 'justify-center'}`}
+    >
+      {active && <span className="absolute top-2 bottom-2 left-0 w-[3px] rounded-full bg-accent" aria-hidden="true" />}
+      <Icon name={icon} size={19} className={active ? 'text-accent' : ''} />
+      {expanded && <span className="flex-1 truncate">{label}</span>}
+      {children}
+    </button>
   )
 }

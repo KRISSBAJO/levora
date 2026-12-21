@@ -59,19 +59,25 @@ export function Icon({ name, size = 20, className = '' }: { name: IconName; size
   )
 }
 
-/** The Levora mark: a beat pulse rising into a crown of light. */
+/**
+ * The Levora mark: a sanctuary arch, and inside it three bars rising, as the
+ * music builds with the room. ("Levora", from levare: to lift up.)
+ */
 export function LevoraMark({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="9" fill="var(--accent)" />
-      <path
-        d="M6 19h4l2.5-6 3.5 11 3-15 2.5 10H26"
-        fill="none"
-        stroke="var(--accent-ink)"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      <defs>
+        <linearGradient id="levora-mark" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#a99dff" />
+          <stop offset="1" stopColor="#5a45e6" />
+        </linearGradient>
+      </defs>
+      <path d="M3 29V15C3 7.8 8.8 2 16 2s13 5.8 13 13v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" fill="url(#levora-mark)" />
+      <g fill="#fff">
+        <rect x="9" y="19" width="3.4" height="7" rx="1.7" opacity="0.7" />
+        <rect x="14.3" y="15" width="3.4" height="11" rx="1.7" opacity="0.85" />
+        <rect x="19.6" y="10" width="3.4" height="16" rx="1.7" />
+      </g>
     </svg>
   )
 }
