@@ -31,6 +31,7 @@ export function createBrowserBridge(storage: Storage = window.localStorage): Lev
   const sampleData = new Map<string, { info: SampleInfo; bytes: ArrayBuffer }>()
   const kits = new Map<string, Kit>()
   const grooves = new Map<string, Groove>()
+  let wakeLock: { release(): Promise<void> } | null = null
   const sha256 = async (data: ArrayBuffer): Promise<string> =>
     Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)))
       .map((b) => b.toString(16).padStart(2, '0'))
@@ -125,6 +126,33 @@ export function createBrowserBridge(storage: Storage = window.localStorage): Lev
       console.error('[levora]', report)
     },
     async openDataFolder() {},
+    async setFullScreen(on) {
+      try {
+        if (on && !document.fullscreenElement) await document.documentElement.requestFullscreen?.()
+        if (!on && document.fullscreenElement) await document.exitFullscreen?.()
+      } catch {
+        /* the browser refused (no user gesture): stage mode still hides the navigation */
+      }
+    },
+    onFullScreenChange(listener) {
+      const handler = (): void => listener(!!document.fullscreenElement)
+      document.addEventListener('fullscreenchange', handler)
+      return () => document.removeEventListener('fullscreenchange', handler)
+    },
+    async setPerforming(on) {
+      // Keep the screen on where the browser allows it.
+      try {
+        if (on && !wakeLock) {
+          const nav = navigator as Navigator & { wakeLock?: { request(type: 'screen'): Promise<{ release(): Promise<void> }> } }
+          wakeLock = (await nav.wakeLock?.request('screen')) ?? null
+        } else if (!on && wakeLock) {
+          await wakeLock.release()
+          wakeLock = null
+        }
+      } catch {
+        /* not available */
+      }
+    },
     async getSystemIsDark() {
       return media?.matches ?? true
     },

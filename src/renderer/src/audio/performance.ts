@@ -1,6 +1,6 @@
 import type { TimeSignature } from '@shared/types'
 import { beatMs, initialLiveState, liveReducer, type LiveAction, type LiveState } from '../live/stageLogic'
-import { GroovePlayer, type GrooveSource } from './grooveEngine'
+import { GroovePlayer, upcoming, type GrooveSource } from './grooveEngine'
 import { BeatScheduler } from './scheduler'
 import type { DrumSound } from './synthKit'
 import { createTickSource, type TickSource } from './timer'
@@ -115,6 +115,11 @@ export class PerformanceController {
 
   setPlayIntro(on: boolean): void {
     this.groove.playIntro = on
+  }
+
+  /** Groove and part of the next bar, as the operator sees the state now. */
+  upcoming(): ReturnType<typeof upcoming> {
+    return upcoming(this.display, this.groove.source, this.groove.playIntro)
   }
 
   /* ---------- operator actions ---------- */

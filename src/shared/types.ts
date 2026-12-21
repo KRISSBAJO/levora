@@ -112,6 +112,15 @@ export interface LevoraBridge {
   /** Saves a groove; one without an id, or a built-in one, is saved as a new groove. */
   saveGroove(groove: Groove): Promise<Groove>
   deleteGroove(id: string): Promise<void>
+  /** Full screen for stage mode. */
+  setFullScreen(on: boolean): Promise<void>
+  /** Called when full screen changes, including from the OS (F11, window controls). */
+  onFullScreenChange(listener: (on: boolean) => void): () => void
+  /**
+   * Tells the app a performance is running: the display is kept awake and,
+   * if the setting is on, quitting asks first.
+   */
+  setPerforming(on: boolean): Promise<void>
   getInfo(): Promise<AppInfo>
   getSettings(): Promise<AppSettings>
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>
@@ -143,5 +152,8 @@ export const IPC = {
   importKit: 'levora:kits:import',
   listGrooves: 'levora:grooves:list',
   saveGroove: 'levora:grooves:save',
-  deleteGroove: 'levora:grooves:delete'
+  deleteGroove: 'levora:grooves:delete',
+  setFullScreen: 'levora:window:set-full-screen',
+  fullScreenChanged: 'levora:window:full-screen-changed',
+  setPerforming: 'levora:performance:set-performing'
 } as const

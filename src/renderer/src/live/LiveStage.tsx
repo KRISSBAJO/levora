@@ -1,9 +1,11 @@
 import { PART_LABEL } from '@shared/groove'
 import { TIME_SIGNATURES, type TimeSignature } from '@shared/types'
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { AppSettings } from '@shared/types'
 import { Icon, type IconName } from '../components/Icon'
 import { useSettings } from '../settings/SettingsContext'
+import { useOnline } from '../useOnline'
+import { readiness, type Readiness } from './readiness'
 import { useEngineStatus, useLiveState, usePerformance } from '../audio/PerformanceContext'
 import type { EngineStatus } from '../audio/engine'
 import type { PerformanceController } from '../audio/performance'
@@ -56,8 +58,12 @@ function LiveStageView({
   const playing = state.transport === 'playing'
 
   return (
-    <div className="flex h-full min-h-[640px] flex-col gap-4 p-4 lg:p-5">
-      <AudioStatus status={engineStatus} />
+    <div
+      className="stage-surface flex h-full min-h-[600px] flex-col gap-4 p-4 short:gap-3 short:p-3 lg:p-5 short:lg:p-3"
+      // A long press on a touchscreen opens the context menu: never on stage.
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <AudioStatus status={engineStatus} state={state} controller={controller} />
 
       {/* Header: where we are */}
       <header className="grid grid-cols-[1fr_auto_auto] items-stretch gap-4">
@@ -96,7 +102,7 @@ function LiveStageView({
       <SectionStrip state={state} dispatch={dispatch} />
 
       {/* Controls */}
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(190px,0.8fr)_minmax(0,2.4fr)_minmax(210px,0.9fr)] gap-4">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(190px,0.8fr)_minmax(0,2.4fr)_minmax(210px,0.9fr)] gap-4 short:gap-3">
         {/* Transport */}
         <Panel title="Transport">
           <div className="flex h-full flex-col gap-3">
@@ -115,6 +121,7 @@ function LiveStageView({
               sub="End now"
               shortcut="S"
               size="lg"
+              immediate
               onClick={() => dispatch({ type: 'stop' })}
             />
             <div className="flex flex-col gap-2 rounded-2xl border border-line bg-bg/40 p-2">
@@ -207,14 +214,17 @@ function LiveStageView({
         </Panel>
 
         {/* Next + safety */}
-        <div className="flex min-h-0 flex-col gap-4">
-          <Panel title="Now" grow={false}>
+        <div className="flex min-h-0 flex-col gap-4 short:gap-3">
+          {/* Information may scroll on a short screen; Panic below it never moves out of view. */}
+          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto short:gap-3">
+          <Panel title="Now" grow={false} className="short:hidden">
             <NowSummary state={state} />
           </Panel>
           <Panel title="Up next" grow={false}>
             <p className="text-lg font-semibold leading-snug text-accent" aria-live="polite">
               {describeNext(state)}
             </p>
+            <UpcomingGroove state={state} controller={controller} />
           </Panel>
           <Panel title="Stage" grow={false}>
             <div className="flex flex-col gap-2">
@@ -243,12 +253,12 @@ function LiveStageView({
             {state.locked && <p className="mt-2 text-xs text-muted">Locked: only Stop and Panic respond.</p>}
           </Panel>
 
-          <div className="flex-1" />
+          </div>
 
           <button
             type="button"
-            onClick={() => dispatch({ type: 'panic' })}
-            className="group flex min-h-40 flex-col items-center justify-center gap-2 rounded-3xl border-2 border-danger bg-danger px-4 text-white shadow-[0_0_0_6px_rgb(239_93_93/0.12)] transition-transform active:scale-[0.98]"
+            {...pressHandlers(() => dispatch({ type: 'panic' }), true)}
+            className="group flex min-h-40 shrink-0 flex-col items-center justify-center gap-2 rounded-3xl border-2 border-danger short:min-h-32 bg-danger px-4 text-white shadow-[0_0_0_6px_rgb(239_93_93/0.12)] transition-transform active:scale-[0.98]"
           >
             <Icon name="octagon" size={40} />
             <span className="text-2xl font-black tracking-[0.18em]">PANIC</span>
@@ -338,7 +348,7 @@ function TempoBlock({ state, dispatch }: { state: LiveState; dispatch(a: LiveAct
       <button
         type="button"
         disabled={state.locked}
-        onClick={() => dispatch({ type: 'tap', at: performance.now() })}
+        {...pressHandlers(() => dispatch({ type: 'tap', at: performance.now() }), true)}
         className="flex min-h-14 flex-col items-center justify-center rounded-xl border border-line bg-raised px-4 font-semibold active:bg-accent active:text-accent-ink"
       >
         Tap
@@ -397,6 +407,7 @@ function StageButton({
   state = 'idle',
   size = 'md',
   disabled,
+  immediate,
   onClick
 }: {
   icon: IconName
@@ -406,6 +417,8 @@ function StageButton({
   state?: ButtonState
   size?: 'md' | 'lg' | 'xl'
   disabled?: boolean
+  /** Act the moment a finger or mouse goes down, not on release (Stop, Panic, Tap). */
+  immediate?: boolean
   onClick(): void
 }) {
   const tone: Record<ButtonState, string> = {
@@ -415,19 +428,19 @@ function StageButton({
     queued: 'border-accent border-dashed bg-transparent text-accent',
     active: 'border-accent bg-accent-soft text-accent animate-pulse'
   }
-  const sizes = { md: 'min-h-24 gap-1.5', lg: 'min-h-24 gap-1.5', xl: 'min-h-36 flex-1 gap-2' }
+  const sizes = { md: 'min-h-24 gap-1.5 short:min-h-16 short:gap-1', lg: 'min-h-24 gap-1.5 short:min-h-16 short:gap-1', xl: 'min-h-36 flex-1 gap-2 short:min-h-24' }
   return (
     <button
       type="button"
       aria-pressed={state === 'on' || state === 'go' || state === 'active'}
       disabled={disabled}
-      onClick={onClick}
+      {...pressHandlers(onClick, immediate)}
       className={`relative flex flex-col items-center justify-center rounded-2xl border-2 px-2 text-center transition-colors active:scale-[0.98] disabled:opacity-40 ${tone[state]} ${sizes[size]}`}
     >
       {state === 'queued' && <QueuedBadge />}
       <Icon name={icon} size={size === 'xl' ? 40 : 26} />
       <span className={`font-semibold ${size === 'xl' ? 'text-2xl' : 'text-base'}`}>{label}</span>
-      {sub && <span className={`text-xs ${state === 'on' ? 'text-accent-ink/75' : 'text-muted'}`}>{sub}</span>}
+      {sub && <span className={`text-xs short:hidden ${state === 'on' ? 'text-accent-ink/75' : 'text-muted'}`}>{sub}</span>}
       {shortcut && <Kbd onAccent={state === 'on'}>{shortcut}</Kbd>}
     </button>
   )
@@ -466,13 +479,13 @@ function FeelButton({
       aria-pressed={current}
       disabled={state.locked}
       onClick={() => dispatch({ type: 'feel', feel })}
-      className={`relative flex min-h-40 flex-col items-start justify-between rounded-3xl border-2 p-5 text-left transition-colors active:scale-[0.99] disabled:opacity-40 ${tone[look]}`}
+      className={`relative flex min-h-40 flex-col items-start justify-between rounded-3xl border-2 p-5 text-left short:min-h-28 short:p-4 transition-colors active:scale-[0.99] disabled:opacity-40 ${tone[look]}`}
     >
       {queued && <QueuedBadge />}
       <Icon name={icon} size={34} />
       <span>
         <span className="block text-3xl font-semibold tracking-tight">{label}</span>
-        <span className={`mt-1 block text-sm ${look === 'on' ? 'text-accent-ink/75' : 'text-muted'}`}>
+        <span className={`mt-1 block pr-8 text-sm ${look === 'on' ? 'text-accent-ink/75' : 'text-muted'}`}>
           {current ? (state.transport === 'playing' ? 'Playing now' : 'Selected') : sub}
         </span>
       </span>
@@ -623,11 +636,11 @@ function NowSummary({ state }: { state: LiveState }) {
 
 /* ---------- small pieces ---------- */
 
-function Panel({ title, children, grow = true }: { title: string; children: ReactNode; grow?: boolean }) {
+function Panel({ title, children, grow = true, className = '' }: { title: string; children: ReactNode; grow?: boolean; className?: string }) {
   return (
-    <section className={`flex min-h-0 flex-col rounded-3xl border border-line bg-surface p-4 ${grow ? 'h-full' : ''}`}>
+    <section className={`flex min-h-0 flex-col rounded-3xl border border-line bg-surface p-4 short:p-3 ${grow ? 'h-full' : 'shrink-0'} ${className}`}>
       <SubHeading>{title}</SubHeading>
-      <div className="mt-3 min-h-0 flex-1">{children}</div>
+      <div className="mt-3 min-h-0 flex-1 short:mt-2">{children}</div>
     </section>
   )
 }
@@ -665,7 +678,15 @@ function Kbd({ children, onAccent, light }: { children: ReactNode; onAccent?: bo
   )
 }
 
-function AudioStatus({ status }: { status: EngineStatus | null }) {
+function AudioStatus({ status, state: live, controller }: { status: EngineStatus | null; state: LiveState; controller: PerformanceController }) {
+  const online = useOnline()
+  const next = controller.upcoming()
+  const ready = readiness({
+    status,
+    grooveName: live.grooveName || next?.groove.name || '',
+    desktop: !!window.levora,
+    online
+  })
   const state = status?.state ?? 'unavailable'
   const tone =
     state === 'running' || state === 'idle' || state === 'suspended'
@@ -682,12 +703,13 @@ function AudioStatus({ status }: { status: EngineStatus | null }) {
     unavailable: 'No audio output on this system'
   }
   return (
-    <div
-      role="status"
-      className="flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-xs text-muted"
-    >
+    <div className="relative flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-xs text-muted">
+      <ReadinessBadge ready={ready} />
+      <span className="h-4 w-px bg-line" aria-hidden="true" />
       <span className={`size-2 rounded-full ${tone}`} aria-hidden="true" />
-      <span className="text-text">{text[state]}</span>
+      <span role="status" className="text-text">
+        {text[state]}
+      </span>
       {status?.deviceWarning && <span className="text-accent">· {status.deviceWarning}</span>}
       <span className="ml-auto">
         Kit: <span className="text-text">{status?.kitName ?? '…'}</span>
@@ -695,6 +717,112 @@ function AudioStatus({ status }: { status: EngineStatus | null }) {
         {!!status?.kitErrors && <span className="text-accent"> · {status.kitErrors} sample(s) missing, built-in sound used</span>}
       </span>
     </div>
+  )
+}
+
+/**
+ * Click handlers for a button. With `immediate`, a mouse, pen or finger acts
+ * on press (no waiting for release, no accidental drag-off); the keyboard
+ * (Enter / Space) still works through click.
+ */
+function pressHandlers(action: () => void, immediate?: boolean) {
+  if (!immediate) return { onClick: action }
+  return {
+    onPointerDown: (e: ReactPointerEvent) => {
+      if (e.button !== 0) return
+      e.preventDefault()
+      action()
+    },
+    onClick: (e: ReactMouseEvent) => {
+      // detail 0: activated from the keyboard, not a pointer that already acted.
+      if (e.detail === 0) action()
+    }
+  }
+}
+
+/** Second line of "Up next": which groove and part the next bar plays. */
+function UpcomingGroove({ state, controller }: { state: LiveState; controller: PerformanceController }) {
+  const next = controller.upcoming()
+  let text: string
+  if (!next) text = state.transport === 'playing' ? 'The song ends after this bar.' : ''
+  else {
+    const what = `${next.groove.name} · ${PART_LABEL[next.part]}`
+    if (state.transport === 'stopped') text = `Play starts with ${what}`
+    else if (state.transport === 'count-in') text = `After the count-in: ${what}`
+    else if (next.groove.name === state.grooveName && next.part === state.part) text = `Groove continues: ${PART_LABEL[next.part]}`
+    else text = `Next bar: ${what}`
+  }
+  if (!text) return null
+  return (
+    <p className="mt-1.5 line-clamp-2 text-sm text-muted" title={text} data-testid="upcoming-groove">
+      {text}
+    </p>
+  )
+}
+
+function ReadinessBadge({ ready }: { ready: Readiness }) {
+  const [open, setOpen] = useState(false)
+  // It covers part of the stage: any tap elsewhere (or a performance key) closes it.
+  useEffect(() => {
+    if (!open) return
+    const close = (e: Event): void => {
+      if (!(e.target as Element | null)?.closest?.('[data-readiness]')) setOpen(false)
+    }
+    window.addEventListener('pointerdown', close, true)
+    window.addEventListener('keydown', close, true)
+    return () => {
+      window.removeEventListener('pointerdown', close, true)
+      window.removeEventListener('keydown', close, true)
+    }
+  }, [open])
+  const tone = { ok: 'bg-ok/15 text-ok', warn: 'bg-accent-soft text-accent', fail: 'bg-danger/15 text-danger' }[ready.level]
+  const mark = { ok: '✓', warn: '!', fail: '×' }
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label={`Readiness: ${ready.summary}`}
+        data-readiness
+        onClick={() => setOpen((o) => !o)}
+        className={`flex min-h-7 items-center gap-1.5 rounded-full px-2.5 font-semibold ${tone}`}
+      >
+        <Icon name="wave" size={14} /> {ready.summary}
+      </button>
+      {open && (
+        <div
+          role="dialog"
+          data-readiness
+          aria-label="Stage readiness"
+          className="absolute left-0 top-full z-30 mt-2 w-[26rem] rounded-2xl border border-line bg-surface p-4 text-sm shadow-2xl"
+        >
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-text">Stage readiness</span>
+            <button type="button" aria-label="Close" onClick={() => setOpen(false)} className="text-muted hover:text-text">
+              ×
+            </button>
+          </div>
+          <ul className="mt-3 space-y-2">
+            {ready.checks.map((c) => (
+              <li key={c.id} className="flex gap-3">
+                <span
+                  className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                    { ok: 'bg-ok/15 text-ok', warn: 'bg-accent-soft text-accent', fail: 'bg-danger/15 text-danger' }[c.level]
+                  }`}
+                  aria-hidden="true"
+                >
+                  {mark[c.level]}
+                </span>
+                <span>
+                  <span className="font-semibold text-text">{c.label}</span>
+                  <span className="block text-muted">{c.detail}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
   )
 }
 
@@ -710,6 +838,7 @@ function useStageKeys(
     const onKey = (e: KeyboardEvent): void => {
       const el = e.target as HTMLElement | null
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return
+      if (e.key === 'F11') return void (e.preventDefault(), toggleStageMode())
       if (e.ctrlKey || e.metaKey || e.altKey) return
 
       // Silence first: these work even when locked.

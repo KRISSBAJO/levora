@@ -24,6 +24,13 @@ const bridge: LevoraBridge = {
   listGrooves: () => ipcRenderer.invoke(IPC.listGrooves),
   saveGroove: (groove) => ipcRenderer.invoke(IPC.saveGroove, groove),
   deleteGroove: (id) => ipcRenderer.invoke(IPC.deleteGroove, id),
+  setFullScreen: (on) => ipcRenderer.invoke(IPC.setFullScreen, on),
+  setPerforming: (on) => ipcRenderer.invoke(IPC.setPerforming, on),
+  onFullScreenChange: (listener) => {
+    const handler = (_e: Electron.IpcRendererEvent, on: boolean): void => listener(on)
+    ipcRenderer.on(IPC.fullScreenChanged, handler)
+    return () => ipcRenderer.removeListener(IPC.fullScreenChanged, handler)
+  },
   onSystemThemeChange: (listener) => {
     const handler = (_e: Electron.IpcRendererEvent, isDark: boolean): void => listener(isDark)
     ipcRenderer.on(IPC.systemTheme, handler)

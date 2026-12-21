@@ -49,8 +49,15 @@ export function PerformanceProvider({ children }: { children: ReactNode }) {
     const loadKit = (kit: Kit): Promise<KitLoadResult> => engine.setKit(kit, (id) => bridge.readSample(id))
     const preview = new PatternPreview(engine)
     // The stage always wins: starting a song stops any preview loop.
+    // The app is told when a performance runs: screen kept awake, quit asks first.
+    let performing = false
     controller.subscribe(() => {
-      if (controller.getState().transport !== 'stopped') preview.stop()
+      const on = controller.getState().transport !== 'stopped'
+      if (on) preview.stop()
+      if (on !== performing) {
+        performing = on
+        void bridge.setPerforming(on).catch(() => undefined)
+      }
     })
     setValue({ engine, controller, loadKit, preview })
     // Development builds only: lets the engine be inspected from devtools.

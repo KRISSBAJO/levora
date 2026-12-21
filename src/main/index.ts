@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, powerSaveBlocker, shell } from 'electron'
 import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Kit } from '@shared/kit'
@@ -19,6 +19,10 @@ let samples: SampleStore | null = null
 let kits: KitRepository | null = null
 let grooves: GrooveRepository | null = null
 let recoveredFromBackup = false
+/** A performance is running (reported by the renderer). */
+let performing = false
+let powerBlockId: number | null = null
+let quitConfirmed = false
 
 const databasePath = (): string => join(app.getPath('userData'), 'levora.db')
 
@@ -48,8 +52,9 @@ function createWindow(settings: AppSettings): void {
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 900,
-    minWidth: 900,
-    minHeight: 620,
+    // The Live Stage is designed for tablets in landscape (1024 × 768) and up.
+    minWidth: 1024,
+    minHeight: 720,
     show: false,
     title: 'Levora',
     backgroundColor: dark ? '#0b0d12' : '#f6f5f2',
@@ -65,6 +70,26 @@ function createWindow(settings: AppSettings): void {
   })
 
   mainWindow.once('ready-to-show', () => mainWindow?.show())
+
+  // Stage mode can be left with F11 or the OS controls: keep the renderer in step.
+  mainWindow.on('enter-full-screen', () => mainWindow?.webContents.send(IPC.fullScreenChanged, true))
+  mainWindow.on('leave-full-screen', () => mainWindow?.webContents.send(IPC.fullScreenChanged, false))
+
+  // Closing during a performance asks first (a stray click must not end a service).
+  mainWindow.on('close', (event) => {
+    if (!performing || quitConfirmed || !settingsRepo?.get().confirmQuitDuringPerformance) return
+    const choice = dialog.showMessageBoxSync(mainWindow!, {
+      type: 'warning',
+      buttons: ['Keep playing', 'Stop and quit'],
+      defaultId: 0,
+      cancelId: 0,
+      title: 'Levora is playing',
+      message: 'A performance is playing.',
+      detail: 'Quitting now stops the music for everyone. Keep playing, or stop and quit?'
+    })
+    if (choice === 0) event.preventDefault()
+    else quitConfirmed = true
+  })
 
   // Open external links in the user's browser, never inside Levora.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -111,6 +136,18 @@ function registerIpc(): void {
   ipcMain.handle(IPC.resetSettings, () => settingsRepo!.reset())
   ipcMain.handle(IPC.reportError, (_e, report: ErrorReport) => logError({ ...report, source: 'renderer' }))
   ipcMain.handle(IPC.openDataFolder, () => shell.openPath(app.getPath('userData')))
+  ipcMain.handle(IPC.setFullScreen, (_e, on: unknown) => {
+    mainWindow?.setFullScreen(on === true)
+  })
+  ipcMain.handle(IPC.setPerforming, (_e, on: unknown) => {
+    performing = on === true
+    // A screen that sleeps or dims mid-song leaves the operator blind.
+    if (performing && powerBlockId === null) powerBlockId = powerSaveBlocker.start('prevent-display-sleep')
+    if (!performing && powerBlockId !== null) {
+      powerSaveBlocker.stop(powerBlockId)
+      powerBlockId = null
+    }
+  })
   ipcMain.handle(IPC.getSystemIsDark, () => nativeTheme.shouldUseDarkColors)
 
   ipcMain.handle(IPC.listSamples, () => samples!.list())

@@ -13,7 +13,7 @@
 import { beatsInBar, type Groove, type PartId } from '@shared/groove'
 import { builtInGrooveId, builtInGrooves } from '@shared/builtinGrooves'
 import type { TimeSignature } from '@shared/types'
-import type { Feel, LiveState } from '../live/stageLogic'
+import { liveReducer, type Feel, type LiveState } from '../live/stageLogic'
 import type { DrumSound } from './synthKit'
 
 export interface Hit {
@@ -78,6 +78,33 @@ export function choosePart(g: Groove, state: LiveState, playIntro: boolean): Par
   if (playIntro && intro && intro.tracks.length > 0 && state.bar <= intro.bars) return 'intro'
   if (state.intensity >= 4 && g.parts.mainB && g.parts.mainB.tracks.length > 0) return 'mainB'
   return 'mainA'
+}
+
+/**
+ * The state of the next bar the band will play: after the count-in or Play
+ * when stopped, otherwise the next downbeat with everything queued applied.
+ * Null when the song ends before then.
+ */
+export function nextBarState(state: LiveState): LiveState | null {
+  if (state.transport === 'stopped' || state.transport === 'count-in') {
+    const start = state.transport === 'stopped' ? liveReducer({ ...state, locked: false }, { type: 'play' }) : state
+    return { ...start, transport: 'playing', bar: 1, beat: 1, activeEvent: null, feel: state.nextFeel ?? state.feel }
+  }
+  let s = state
+  for (let i = 0; i < 32; i++) {
+    s = liveReducer({ ...s, locked: false }, { type: 'tick' })
+    if (s.transport !== 'playing') return null
+    if (s.beat === 1) return s
+  }
+  return null
+}
+
+/** What the drummer will play in the next bar: groove and part, or null if the song ends. */
+export function upcoming(state: LiveState, source: GrooveSource, playIntro: boolean): { groove: Groove; part: PartId } | null {
+  const next = nextBarState(state)
+  if (!next) return null
+  const groove = source(next.timeSignature, next.feel)
+  return { groove, part: choosePart(groove, next, playIntro) }
 }
 
 /** Follows the performance bar by bar and says what to play on each beat. */

@@ -1,3 +1,4 @@
+import { bridge } from './bridge'
 import { useCallback, useEffect, useState } from 'react'
 import { Sidebar } from './components/Sidebar'
 import { ErrorBoundary } from './components/ErrorBoundary'
@@ -20,7 +21,14 @@ const routeFromHash = (): RouteId => findRoute(window.location.hash.replace(/^#\
 export function App() {
   const { settings, update } = useSettings()
   const [route, setRoute] = useState<RouteId>(routeFromHash)
-  const [stageMode, setStageMode] = useState(false)
+  const [stageMode, setStageModeState] = useState(false)
+  // Stage mode is full screen with no navigation: nothing on screen but the band.
+  const setStageMode = useCallback((on: boolean) => {
+    setStageModeState(on)
+    void bridge.setFullScreen(on).catch(() => undefined)
+  }, [])
+  // Leaving full screen another way (F11, window controls) leaves stage mode too.
+  useEffect(() => bridge.onFullScreenChange((on) => !on && setStageModeState(false)), [])
   const compact = useMediaQuery(`(max-width: ${COMPACT_WIDTH - 1}px)`)
 
   const navigate = useCallback((id: RouteId) => {

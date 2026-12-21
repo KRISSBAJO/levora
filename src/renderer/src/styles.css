@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* Short screens (tablets in landscape, 768 px laptops): the stage tightens so everything, Panic included, stays in view. */
+@custom-variant short (@media (max-height: 860px));
+
 /* Levora's palette: a dark stage with warm light. Every colour is a variable so
    the light theme is a swap of values, not a second set of classes. */
 :root,
@@ -83,4 +86,22 @@ select {
   background: var(--line);
   border-radius: 999px;
   border: 2px solid var(--bg);
+}
+
+/* Touchscreens: buttons respond at once (no double-tap zoom delay) and never flash grey. */
+button,
+[role='button'],
+a,
+select,
+input {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The stage is played like an instrument: no text selection, callouts or long-press menus. */
+.stage-surface {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  overscroll-behavior: contain;
 }
