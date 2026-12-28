@@ -1,3 +1,4 @@
+import {libraryStore} from './drum/libraryStore'
 import type { RemoteStatus } from '@shared/remote'
 import { DEFAULT_SETTINGS, type AppSettings, type LevoraBridge } from '@shared/types'
 import { sanitizeSettings } from '@shared/settings'
@@ -45,10 +46,15 @@ export function createBrowserBridge(storage: Storage = window.localStorage): Lev
   }
   const media = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: dark)') : null
 
-  // Samples and kits live in memory here: the browser preview is for UI work.
-  const sampleData = new Map<string, { info: SampleInfo; bytes: ArrayBuffer }>()
-  const kits = new Map<string, Kit>()
-  const grooves = new Map<string, Groove>()
+  const samples=libraryStore<SampleInfo>('samples')
+  const sampleData=libraryStore<ArrayBuffer>('audio')
+  const kits=libraryStore<Kit>('kits')
+  const grooveKey = 'levora.customGrooves'
+  const readGrooves = (): Map<string,Groove> => {
+    const stored: Groove[] = JSON.parse(storage.getItem(grooveKey) || '[]')
+    return new Map(stored.map(g=>[g.id,sanitizeGroove(g)]))
+  }
+  const writeGrooves = (items: Map<string,Groove>) => storage.setItem(grooveKey, JSON.stringify([...items.values()]))
   let wakeLock: { release(): Promise<void> } | null = null
   // Songs, setlists and history persist in browser storage, so a reload keeps the service.
   type Store = Record<LibraryKind, Record<string, unknown>>
@@ -74,7 +80,7 @@ export function createBrowserBridge(storage: Storage = window.localStorage): Lev
 
   return {
     async listSamples() {
-      return [...sampleData.values()].map((s) => s.info)
+      return samples.all()
     },
     async importSample(name, data) {
       const wav = parseWav(new Uint8Array(data))
@@ -87,31 +93,37 @@ export function createBrowserBridge(storage: Storage = window.localStorage): Lev
         sampleRate: wav.sampleRate,
         channels: wav.channels
       }
-      sampleData.set(id, { info, bytes: data.slice(0) })
+      await sampleData.set(id, data.slice(0))
+      await samples.set(id,info)
       return info
     },
     async readSample(id) {
-      const s = sampleData.get(id)
+      const s = await sampleData.get(id)
       if (!s) throw new Error('Sample file is missing from the library.')
-      return s.bytes.slice(0)
+      return s.slice(0)
     },
     async deleteSample(id) {
-      const users = [...kits.values()].filter((k) => kitSampleIds(k).includes(id)).map((k) => k.name)
+      const users = (await kits.all()).filter((k) => kitSampleIds(k).includes(id)).map((k) => k.name)
       if (users.length) throw new Error(`Still used by: ${users.join(', ')}`)
-      sampleData.delete(id)
+      await samples.delete(id)
+      await sampleData.delete(id)
     },
     async listGrooves() {
-      return [...builtInGrooves(), ...[...grooves.values()].sort((a, b) => a.name.localeCompare(b.name))]
+      return [...builtInGrooves(), ...[...readGrooves().values()].sort((a, b) => a.name.localeCompare(b.name))]
     },
     async saveGroove(groove) {
       const id = !groove.id || isBuiltInGroove(groove) ? crypto.randomUUID() : groove.id
       const saved = { ...sanitizeGroove({ ...groove, id }), updatedAt: new Date().toISOString() }
+      const grooves=readGrooves()
       grooves.set(id, saved)
+      writeGrooves(grooves)
       return saved
     },
     async deleteGroove(id) {
       if (isBuiltInGroove(id)) throw new Error('Built-in grooves cannot be deleted.')
+      const grooves=readGrooves()
       grooves.delete(id)
+      writeGrooves(grooves)
     },
     async listLibrary(kind) {
       const lib = readLib()
@@ -176,16 +188,16 @@ export function createBrowserBridge(storage: Storage = window.localStorage): Lev
       })
     },
     async listKits() {
-      return [builtInKit(), ...[...kits.values()].sort((a, b) => a.name.localeCompare(b.name))]
+      return [builtInKit(), ...(await kits.all()).sort((a, b) => a.name.localeCompare(b.name))]
     },
     async saveKit(kit) {
       const id = !kit.id || isBuiltIn(kit) ? crypto.randomUUID() : kit.id
       const saved = { ...sanitizeKit({ ...kit, id }), updatedAt: new Date().toISOString() }
-      kits.set(id, saved)
+      await kits.set(id, saved)
       return saved
     },
     async deleteKit(id) {
-      kits.delete(id)
+      await kits.delete(id)
     },
     async exportKit() {
       return { saved: false as const }

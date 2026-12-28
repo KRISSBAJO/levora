@@ -7,6 +7,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { detectKey, semitonesBetween, transposedKey, type KeyEstimate, type Musician } from '@shared/band/coordination'
 import { parseChordLine } from '@shared/band/harmony'
 import type { BandSettings } from '@shared/band/settings'
+import {KEYS_SOUNDS,ENSEMBLES,drumsFor} from '@shared/band/settings'
 import { useHeard } from '../ai/AiContext'
 import { usePerformance } from '../audio/PerformanceContext'
 import type { PerformanceController } from '../audio/performance'
@@ -61,7 +62,7 @@ function useStage(controller: PerformanceController | null): LiveState | null {
   return useSyncExternalStore(controller?.subscribe ?? noop, () => controller?.getSnapshot() ?? null)
 }
 
-/** The band on the Live Stage: who is in, the chord, the key and transposition. Hidden when no musician is selected. */
+/** Keep the line-up available even when starting with drums alone. */
 export function BandStrip() {
   const perf = usePerformance()
   const { settings, update } = useSettings()
@@ -69,36 +70,55 @@ export function BandStrip() {
   const isMuted = useMutes(controller)
   const live = useStage(controller)
   const heard = useHeard()
-  const move = useTranspose(settings?.band, update)
+  const active=perf?.stageBand??settings?.band
+  const move = useTranspose(active, perf?.adjustStageBand?({band})=>perf.adjustStageBand?.(band):update)
   if (!settings || !controller || !live) return null
-  const band = settings.band
-  const selected = MUSICIANS.filter((m) => band[m.id].on)
-  if (!selected.length) return null
+  const band = active!
+  const selected = MUSICIANS
+  const set=(patch:Partial<BandSettings>)=>perf?.adjustStageBand?perf.adjustStageBand({...band,...patch}):void update({band:{...band,...patch}})
+  const free=!live.sections.some(s=>s.chords)
   const chord = controller.band.chordNow(live)
   const written = chartKey(live, band)
   const setTranspose = (transpose: number): void => move(() => transpose)
   const suggest =
     heard.key && heard.key.confidence >= 0.3 && written && !band.followLive ? semitonesBetween(written, heard.key) : null
   return (
-    <div role="region" aria-label="Band" className="flex min-h-11 flex-wrap items-center gap-2 rounded-xl border border-line bg-surface px-2 py-1.5 text-sm">
-      <span className="shrink-0 rounded-lg bg-raised px-2 py-1 text-xs font-bold uppercase tracking-wider text-muted">Band</span>
-      <div role="group" aria-label="Musicians on stage" className="flex gap-1">
+    <fieldset disabled={live.locked} role="region" aria-label="Band" className="flex min-w-0 min-h-11 flex-wrap items-center gap-2 rounded-xl border border-line bg-surface px-2 py-1.5 text-sm">
+      <span className="shrink-0 rounded-lg bg-raised px-2 py-1 text-xs font-bold uppercase tracking-wider text-muted">Live layers</span>
+      <div role="group" aria-label="Musicians on stage" className="flex flex-wrap gap-1">
         {selected.map((m) => {
-          const playing = !isMuted(m.id)
+          const playing = band[m.id].on && !isMuted(m.id)
           return (
             <button
               key={m.id}
               type="button"
               aria-pressed={playing}
               title={playing ? `Take the ${m.name.toLowerCase()} out` : `Bring the ${m.name.toLowerCase()} back`}
-              onPointerDown={() => controller.band.setMuted(m.id, playing)}
-              className={`min-h-8 rounded-lg border px-2.5 text-xs font-bold ${playing ? 'border-accent bg-accent-soft text-accent' : 'border-line text-muted line-through'}`}
+              onClick={()=>{
+                if(band[m.id].on)controller.band.setMuted(m.id,playing)
+                else {
+                  controller.band.setMuted(m.id,false)
+                  set({[m.id]:{...band[m.id],on:true}})
+                }
+              }}
+              className={`min-h-8 rounded-lg border px-2.5 text-xs font-bold ${playing ? 'border-accent bg-accent-soft text-accent' : 'border-line text-muted'}`}
             >
-              {m.name}
+              {!playing&&<span aria-hidden="true">+ </span>}{m.name}
             </button>
           )
         })}
       </div>
+      {band.keys.on&&<select className="rounded-lg bg-raised p-2 text-xs" aria-label="Keys sound" value={band.keys.sound} onChange={e=>set({keys:{...band.keys,sound:e.target.value as BandSettings['keys']['sound']}})}>
+        {KEYS_SOUNDS.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>}
+      {band.percussion.on&&<select className="rounded-lg bg-raised p-2 text-xs" aria-label="Percussion ensemble" value={band.percussion.ensemble} onChange={e=>{
+        const ensemble=e.target.value as BandSettings['percussion']['ensemble']
+        set({percussion:{...band.percussion,ensemble,drums:drumsFor(ensemble)}})
+      }}>{ENSEMBLES.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>}
+      {selected.some(m=>band[m.id].on)&&<button className="rounded-lg border border-line p-2 text-xs" title="Switch between intensity-based and unrestricted layers" onClick={()=>set({arrangement:band.arrangement==='build'?'everyone':'build'})}>{band.arrangement==='build'?'Follow intensity':'All layers'}</button>}
+      {free&&<select className="rounded-lg bg-raised p-2 text-xs" aria-label="Free play chords" value={band.vamp} onChange={e=>set({vamp:e.target.value})}>
+        <option value="">Choose chords</option>
+        {Array.from(new Set(['C | G | Am | F','G | D | Em | C','F | C | Dm | Bb','D | A | Bm | G',band.vamp])).filter(Boolean).map(v=><option key={v}>{v}</option>)}</select>}
+      {!controller.band.chordsFor(live).length&&!chord&&selected.some(m=>m.id!=='percussion'&&band[m.id].on&&!isMuted(m.id))&&<span className="text-accent text-xs">Harmony needs chords for this section</span>}
       {chord && (
         <span className="flex items-baseline gap-1.5" aria-label="Band chord">
           <span className="font-mono text-lg font-semibold">{chord.symbol}</span>
@@ -124,7 +144,7 @@ export function BandStrip() {
           Hearing {heard.key!.name}: move the band {transposeLabel(suggest).replace('As written', 'back')}
         </button>
       )}
-    </div>
+    </fieldset>
   )
 }
 

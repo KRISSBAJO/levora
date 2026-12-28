@@ -23,6 +23,26 @@ const nextBar = (s: LiveState): LiveState => ticks(s, 4 - s.beat + 1)
 const loaded = (sg = song()): LiveState => run(initialLiveState({ bpm: 72, timeSignature: '4/4' }), { type: 'load-song', song: songToStage(sg) })
 
 describe('song arrangement on stage', () => {
+  it('queues a chorus until beat one, including its feel, level and first bar', () => {
+    const playing = ticks(run(loaded(), { type:'play' }, { type:'repeat' }), 2)
+    const cue = run(playing, { type:'jump-section', index:1 })
+    expect(describeNext(cue)).toContain('Chorus')
+    expect(ticks(cue,1)).toMatchObject({ sectionIndex:0, beat:4, feel:'worship' })
+    expect(nextBar(cue)).toMatchObject({ sectionIndex:1, barInSection:1, beat:1, repeat:false,
+      intensity:4, feel:'praise', nextSection:null })
+    expect(run(cue,{ type:'jump-section', index:1 }).nextSection).toBeNull()
+    for (const type of ['stop','panic'] as const) {
+      expect(run(cue,{type})).toMatchObject({ transport:'stopped', nextSection:null, sectionIndex:0 })
+    }
+  })
+
+  it('keeps a rehearsal cue through Play and Count In', () => {
+    const ready = run(loaded(), {type:'jump-section',index:1})
+    const direct = run(ready,{type:'play'})
+    expect(direct).toMatchObject({sectionIndex:1, feel:'praise', intensity:4})
+    expect(ticks(run(ready,{type:'count-in'}),4)).toEqual(direct)
+    expect(run(ready,{type:'build'},{type:'play'}).intensity).toBe(5)
+  })
   it('expands repeats; only the last copy carries the transition', () => {
     expect(songSections(song())).toEqual([
       { name: 'Verse', bars: 2, transition: 'fill' },

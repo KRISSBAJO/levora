@@ -1,3 +1,7 @@
+import {transcribe,stopWhisper} from './transcribe'
+import {parseEnv} from 'node:util'
+import {assembly} from './assembly'
+import {aceClient} from '../shared/aceClient'
 import { app, BrowserWindow, screen, dialog, ipcMain, nativeTheme, powerSaveBlocker, shell } from 'electron'
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -75,7 +79,7 @@ function createWindow(settings: AppSettings): void {
     minHeight: 720,
     show: false,
     title: 'Levora',
-    backgroundColor: dark ? '#07080d' : '#f4f3f8',
+    backgroundColor: dark ? '#0c0c0e' : '#f7f5f1',
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -131,7 +135,7 @@ function createWindow(settings: AppSettings): void {
   if (!app.isPackaged && process.env['ELECTRON_RENDERER_URL']) {
     void mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
   } else {
-    void mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+    void mainWindow.loadFile(join(__dirname, '../renderer/index.html'), { hash: '/studio' })
   }
 }
 
@@ -246,6 +250,11 @@ async function applyRemote(settings: AppSettings): Promise<void> {
 }
 
 function registerIpc(): void {
+  ipcMain.handle(IPC.ace,(_e,action,value)=>aceClient(action,value))
+  ipcMain.handle(IPC.analysisAsset, async (_,name:string) => {
+    if(name!=='htdemucs.onnx'&&name!=='ort-wasm-simd-threaded.wasm') throw Error('Unknown asset')
+    return (await import('node:fs/promises')).readFile(join(__dirname,'../renderer/models',name))
+  })
   ipcMain.handle(IPC.getInfo, (): AppInfo => ({
     name: app.getName(),
     version: app.getVersion(),
@@ -280,6 +289,26 @@ function registerIpc(): void {
   })
   ipcMain.handle(IPC.reportError, (_e, report: ErrorReport) => logError({ ...report, source: 'renderer' }))
   ipcMain.handle(IPC.openDataFolder, () => shell.openPath(app.getPath('userData')))
+  ipcMain.handle(IPC.account,async(event,data)=>{
+    if(!mainWindow||event.sender!==mainWindow.webContents)throw Error('Invalid account request')
+    let origin=process.env.LEVORA_AUTH_ORIGIN
+    if(!origin){
+      try{origin=parseEnv(readFileSync(join(homedir(),'levora','.env'),'utf8')).LEVORA_AUTH_ORIGIN}catch{}
+    }
+    if(!origin||new URL(origin).protocol!=='https:')return {error:'Cloud accounts are not connected. Use a local profile or continue offline.'}
+    const res=await fetch(new URL('/account',origin),{method:'POST',redirect:'error',signal:AbortSignal.timeout(20000),
+      headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+    return await res.json()
+  })
+  ipcMain.handle(IPC.assembly,(event,audio,key,provider)=>{
+    if(!mainWindow||event.sender!==mainWindow.webContents||typeof key!=='string')throw Error('Invalid transcription request')
+    if(provider!=='AssemblyAI'&&provider!=='Deepgram')throw Error('Invalid provider')
+    return assembly(audio,key,provider)
+  })
+  ipcMain.handle(IPC.transcribe,(event,audio)=>{
+    if(!mainWindow||event.sender!==mainWindow.webContents)throw Error('Invalid transcription request')
+    return transcribe(audio)
+  })
   ipcMain.handle(IPC.displayList,event=>{
     if(!mainWindow||event.sender!==mainWindow.webContents)return []
     const desk=screen.getDisplayMatching(mainWindow.getBounds()).id
@@ -502,6 +531,7 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   app.on('before-quit', () => {
+    stopWhisper()
     if (backupTimer) clearInterval(backupTimer)
     if (updateTimer) clearInterval(updateTimer)
     void remote?.stop()

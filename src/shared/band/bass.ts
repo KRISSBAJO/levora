@@ -74,7 +74,15 @@ export function bassBar(i: BassBarInput): BassNote[] {
 
   if (i.style === 'african') {
     // A moving ostinato: root, fifth and octave around the beat; the kick's "one" is shared.
-    const shape4 = [
+    // Answer the two-bar motif with a shorter syncopation, then leave room for fills.
+    const phrase=bpb===4 && bar.length===1 && i.intensity>=3 ? i.barIndex%4 : 0
+    const shape4 = phrase===1 ? [
+      {at:0,interval:0},{at:.75,interval:12},{at:1.5,interval:7},{at:2.5,interval:0},{at:3.25,interval:7}
+    ] : phrase===2 ? [
+      {at:0,interval:0},{at:1,interval:7},{at:1.75,interval:12},{at:2.5,interval:7},{at:3.5,interval:0}
+    ] : phrase===3 ? [
+      {at:0,interval:0},{at:1.5,interval:7},{at:2.25,interval:12},{at:3,interval:0}
+    ] : [
       { at: 0, interval: 0 },
       { at: 1.5, interval: 7 },
       { at: 2, interval: 12 },
@@ -135,6 +143,20 @@ export function bassBar(i: BassBarInput): BassNote[] {
     }
   })
 
+  if(i.style==='african' && bpb===4 && i.intensity>=3){
+    for(const note of out){
+      if(note.at===0)continue
+      const strong=i.kick.some(k=>Math.abs(posOf(k.step)-note.at)<.04)
+      note.velocity*=strong?.96:.78+rand()*.12
+      note.length*=strong?.96:.64+rand()*.21
+    }
+    const pickup=out[out.length-1]
+    if(bar.length===1 && i.nextChord && pickup && pickup.at>=3 && i.barIndex%4===3 && i.part!=='fill' && i.part!=='fillLong'){
+      pickup.midi=bassMidi(i.nextChord.bass)+1
+      pickup.at=3.5
+      pickup.length=.37
+    }
+  }
   // Gospel runs: walk up into the next chord in the last beat when it changes.
   const lastChord = chordAtBeat(bpb - 0.01)
   const runs = i.style === 'gospel' || i.part === 'fill' || i.part === 'fillLong'

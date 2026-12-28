@@ -1,3 +1,4 @@
+import {cleanScore,type ScoreEdits} from './score'
 /**
  * Groove model: what the virtual drummer plays.
  *
@@ -79,6 +80,8 @@ export interface Groove {
   feel: Feel
   genre: GenreId
   /** One line on where the groove comes from and when to use it. */
+  fullBand?: boolean
+  score?:ScoreEdits
   description: string
   /** Suggested tempo. The stage keeps its own tempo. */
   bpm: number
@@ -169,6 +172,8 @@ export function sanitizeGroove(input: unknown): Groove {
     timeSignature,
     feel: src.feel === 'praise' ? 'praise' : 'worship',
     genre: GENRE_IDS.includes(src.genre as GenreId) ? (src.genre as GenreId) : 'contemporary',
+    ...(src.score ? {score:cleanScore(src.score)} : {}),
+    ...(src.fullBand===true?{fullBand:true}:{}),
     description: typeof src.description === 'string' ? src.description.trim().slice(0, 240) : '',
     bpm: Math.round(clamp(src.bpm, 30, 260, 90)),
     stepsPerBeat,

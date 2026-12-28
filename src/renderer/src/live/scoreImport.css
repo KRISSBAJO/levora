@@ -1,0 +1,17 @@
+.song-shelf dialog.score-import{margin:auto;width:min(92vw,530px);background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:24px;max-height:90vh;overflow:auto;font-size:14px;font-weight:500}
+.score-import::backdrop{background:#000a}
+.score-import form,.score-import label{display:grid;gap:12px;text-align:left}
+.score-import label{gap:5px}
+.score-import h2{font-size:21px;font-weight:700}
+.score-import p{color:var(--muted);font-size:13px;white-space:normal}
+.score-import p[role=alert]{color:#ffa692}
+.score-import strong{color:var(--accent)}
+.song-shelf .score-import :is(input,select,textarea){display:block;min-width:0;width:100%;padding:9px;background:#161619;color:#fff;border:1px solid #48484c;border-radius:7px}
+.score-import input::file-selector-button{color:var(--accent);margin-right:10px;cursor:pointer}
+.score-fields{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:12px}
+.score-import footer{display:flex;justify-content:flex-end;gap:12px}
+.song-shelf .score-import footer button{padding:9px 14px;margin:0;border:1px solid var(--line);border-radius:8px;font-size:14px}
+.song-shelf .score-import button[type=submit]{background:var(--accent);color:#141416}
+.score-import button:disabled{opacity:.55}
+.song-shelf header{flex-wrap:wrap}
+.song-shelf .score-import label{display:grid;align-items:stretch;padding:0;background:transparent;border:0;height:auto}

@@ -35,14 +35,24 @@ export function Sidebar({ active, expanded, onNavigate, onToggle }: Props) {
         expanded ? 'w-56' : 'w-[68px]'
       }`}
     >
-      <div className={`flex h-14 shrink-0 items-center gap-2.5 ${expanded ? 'px-4' : 'justify-center'}`}>
-        <LevoraMark size={26} />
-        {expanded && <span className="font-display text-[17px] font-semibold tracking-tight">Levora</span>}
+      <div className={`flex h-[76px] short:h-14 shrink-0 items-center gap-2.5 ${expanded ? 'px-4' : 'justify-center'}`}>
+        {expanded && <LevoraMark size={32} />}
+        {expanded && <span className="font-display text-[24px] font-extrabold tracking-[-0.06em]">Levora</span>}
+        <button type="button" onClick={onToggle} aria-expanded={expanded}
+          aria-label={expanded ? 'Collapse navigation' : 'Expand navigation'}
+          title={expanded ? 'Collapse navigation (Ctrl+B)' : 'Expand navigation (Ctrl+B)'}
+          className={`grid size-10 shrink-0 place-items-center rounded-lg border border-accent/40 bg-accent-soft text-accent hover:bg-accent hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-accent ${expanded ? 'ml-auto' : ''}`}>
+          <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="2" y="3" width="20" height="18" rx="3"/>
+            <path d="M9 3v18"/>
+            <path d={expanded ? 'M17 9l-3 3 3 3' : 'M14 9l3 3-3 3'}/>
+          </svg>
+        </button>
       </div>
 
       <div className="flex-1 overflow-y-auto overflow-x-hidden px-2.5 pb-3">
         {groups.map((group) => (
-          <div key={group} className="mt-4 first:mt-1">
+          <div key={group} className="mt-5 short:mt-3 first:mt-1">
             {expanded ? (
               <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted/80">{NAV_GROUPS[group]}</div>
             ) : (
@@ -68,16 +78,6 @@ export function Sidebar({ active, expanded, onNavigate, onToggle }: Props) {
 
       <div className="flex shrink-0 flex-col gap-px border-t border-line px-2.5 py-2">
         <NavButton icon="help" label="Help" title="Help (F1)" active={active === 'help'} expanded={expanded} onClick={() => onNavigate('help')} />
-        <button
-          type="button"
-          onClick={onToggle}
-          title={expanded ? 'Collapse (Ctrl+B)' : 'Expand (Ctrl+B)'}
-          aria-label={expanded ? 'Collapse navigation' : 'Expand navigation'}
-          className={`flex min-h-9 items-center gap-3 rounded-lg px-2.5 text-[13px] text-muted hover:bg-raised hover:text-text ${expanded ? '' : 'justify-center'}`}
-        >
-          <Icon name="chevron" size={18} className={expanded ? '' : 'rotate-180'} />
-          {expanded && <span>Collapse</span>}
-        </button>
       </div>
     </nav>
   )
@@ -107,8 +107,8 @@ function NavButton({
       aria-label={label}
       aria-current={active ? 'page' : undefined}
       onClick={onClick}
-      className={`relative flex min-h-10 w-full items-center gap-3 rounded-lg px-2.5 text-left text-[13.5px] transition-colors ${
-        active ? 'bg-raised font-semibold text-text' : 'text-muted hover:bg-raised/60 hover:text-text'
+      className={`relative flex min-h-11 short:min-h-9 w-full items-center gap-3 rounded-lg px-2.5 text-left text-[13.5px] transition-colors ${
+        active ? 'bg-accent-soft font-bold text-accent' : 'text-muted hover:bg-raised/60 hover:text-text'
       } ${expanded ? '' : 'justify-center'}`}
     >
       {active && <span className="absolute top-2 bottom-2 left-0 w-[3px] rounded-full bg-accent" aria-hidden="true" />}

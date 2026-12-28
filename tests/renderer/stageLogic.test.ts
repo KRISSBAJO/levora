@@ -13,6 +13,15 @@ const run = (s: LiveState, ...actions: LiveAction[]): LiveState => actions.reduc
 const ticks = (s: LiveState, n: number): LiveState => run(s, ...Array.from({ length: n }, () => ({ type: 'tick' }) as const))
 
 describe('live stage transport', () => {
+  it('keeps the restored song meter when free-play settings arrive later', () => {
+    const song = { title: 'Silent Night', bpm: 76, timeSignature: '3/4' as const,
+      feel: 'worship' as const, intensity: 1, sections: [{ name: 'Verse', bars: 24 }], autoEnding: false }
+    const meter = { type: 'set-time-signature', timeSignature: '4/4' } as const
+    const restored = run(start(), { type: 'load-song', song }, meter)
+    expect(restored.timeSignature).toBe('3/4')
+    expect(run(restored, { type: 'load-song', song: null }, meter).timeSignature).toBe('4/4')
+  })
+
   it('plays and counts bars and beats', () => {
     const s = ticks(run(start(), { type: 'play' }), 5)
     expect(s.transport).toBe('playing')

@@ -14,6 +14,7 @@ import {createPortal} from 'react-dom'
 import {audience,choir,renderSlide,type Layout} from './frame'
 import {useEffect,useRef,useState} from 'react'
 import {bridge} from '../bridge'
+import {usePerformance} from '../audio/PerformanceContext'
 import {lyrics,type Frame,type ScreenData} from './frame'
 import './screen.css'
 
@@ -28,7 +29,9 @@ function read(key:string,chart:string):string[]{
   if(praise)return ['',savedPraise()[praise.id]??'','','']
   return Array.isArray(lyrics[chart])?lyrics[chart]:[]
 }
-export function Congregation({frame,dock}:{frame:Frame;dock:HTMLElement|null}){
+/** Closes the display now open, whichever page opened it. */
+let holder:(()=>void)|undefined
+export function Congregation({frame,dock,onLive}:{frame:Frame;dock:HTMLElement|null;onLive?:(on:boolean)=>void}){
   const praise=praiseTitles.find(s=>s.title===frame.title)
   const key='levora.words.v1.'+frame.title
   const [words,setWords]=useState(()=>read(key,frame.chart))
@@ -77,6 +80,8 @@ export function Congregation({frame,dock}:{frame:Frame;dock:HTMLElement|null}){
   const [connected,connect]=useState(false)
   const [opening,setOpening]=useState(false)
   const bus=useRef<BroadcastChannel|null>(null)
+  const perform=useRef(usePerformance())
+  perform.current=usePerformance()
   const watchdog=useRef<number|undefined>(undefined)
   const pending=useRef<(()=>void)|undefined>(undefined)
   const popup=useRef<Window|null>(null)
@@ -183,13 +188,19 @@ export function Congregation({frame,dock}:{frame:Frame;dock:HTMLElement|null}){
     if(popup.current&&!popup.current.closed)popup.current.close()
     popup.current=null
   }
-  useEffect(()=>()=>close(),[])
+  useEffect(()=>()=>{close();release()},[])
+  useEffect(()=>onLive?.(connected||opening),[connected,opening])
+  // One projector: whoever opens it next closes the last one cleanly first.
+  const mine=useRef<(()=>void)|undefined>(undefined)
+  function release(){if(holder===mine.current)holder=undefined}
   function stopDisplay(){
     close();connect(false);setOpening(false);take(undefined);dark();show(false);report('');aim(undefined)
   }
   async function open(first?:()=>void){
     preparing(false);show(true)
     if(bus.current)return
+    if(holder!==mine.current)holder?.()
+    holder=mine.current=stopDisplay
     pending.current=first
     setOpening(true)
     const attempt=crypto.randomUUID()
@@ -214,6 +225,7 @@ export function Congregation({frame,dock}:{frame:Frame;dock:HTMLElement|null}){
           pending.current=undefined
           send?.()
         }
+        if(e.data==='panic')perform.current?.controller.dispatch({type:'panic'})
         if(e.data==='closed'){pipe.close();bus.current=null;popup.current=null;stopDisplay()}
       }
       report('Opening display…')
@@ -240,7 +252,7 @@ export function Congregation({frame,dock}:{frame:Frame;dock:HTMLElement|null}){
   }
   function cue(m:typeof mode){choose(m)}
   const work=dock?.closest('.stage-work,.band-work')??dock
-  return <><div className="congregation" onKeyDown={e=>e.stopPropagation()}>
+  return <><div className="congregation" data-own-keys>
     <button aria-pressed={panel&&!prepare&&tools==='Look'} onClick={()=>{tool('Look');show(true);preparing(false)}}>Look</button>
     <button className="lyrics-open" aria-pressed={panel&&prepare} title={missing.length?'Missing lyrics · '+missing.join(', '):'Prepare lyrics'} onClick={()=>{show(!panel||!prepare);preparing(true)}}>Lyrics{missing.length?' · '+missing.length+' missing':''}</button>
     <button type="button" className="project" aria-expanded={panel&&!prepare} title="Screen controls" onClick={()=>{show(!panel||prepare||tools!=='Output');tool('Output');preparing(false)}}>
@@ -250,7 +262,7 @@ export function Congregation({frame,dock}:{frame:Frame;dock:HTMLElement|null}){
     {connected||opening?<button className="stop-display" onClick={stopDisplay}><span aria-hidden="true">■ </span>Stop display</button>
       :<button className="start-display" aria-haspopup="dialog" onClick={()=>browse(true)}>Start display</button>}
     {connected&&!output.blank&&<button className="shade" onClick={dark}>Blackout</button>}
-    {panel&&dock&&createPortal(<section className="projection-panel" onKeyDown={e=>e.stopPropagation()} aria-label="Screen controls">
+    {panel&&dock&&createPortal(<section className="projection-panel" data-own-keys aria-label="Screen controls">
       <div><strong>{prepare?'Lyrics':'Screen output'}</strong><button onClick={()=>show(false)}>Hide controls</button></div>
       {!prepare&&<nav className="look-tabs">{['Output','Find song','Look','Credits & usage'].map(t=><button key={t} aria-pressed={tools===t} onClick={()=>{pick(undefined);tool(t)}}>{t}</button>)}</nav>}
       {warning&&<aside role="alert">{warning}</aside>}

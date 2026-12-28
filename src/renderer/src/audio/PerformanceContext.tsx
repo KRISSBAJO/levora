@@ -1,3 +1,7 @@
+import {useMemo} from 'react'
+import {stageBands,stageScores} from '../live/repertoire'
+import type {BandSettings} from '@shared/band/settings'
+import {upgradeCarol} from '../drum/christmas'
 import { AiProvider } from '../ai/AiContext'
 import { RemoteProvider } from '../remote/RemoteContext'
 import { MixerProvider } from '../mixer/MixerContext'
@@ -18,6 +22,8 @@ import type { Groove } from '@shared/groove'
 import type { GrooveSlots } from '@shared/types'
 
 interface PerformanceValue {
+  stageBand?:BandSettings
+  adjustStageBand?:(band:BandSettings)=>void
   engine: AudioEngine
   controller: PerformanceController
   /** Makes `kit` the playing kit (after it is edited in Drum Studio, say). */
@@ -82,14 +88,14 @@ export function PerformanceProvider({ children }: { children: ReactNode }) {
   /* ---------- grooves ---------- */
 
   const [grooves, setGrooves] = useState<Groove[]>([])
-  const groovesRef = useRef<Map<string, Groove>>(new Map())
+  const groovesRef = useRef<Map<string, Groove>>(new Map(stageScores))
   const slotsRef = useRef<GrooveSlots | null>(null)
   const songGroovesRef = useRef<SongGrooves | null>(null)
   slotsRef.current = settings?.grooveSlots ?? null
 
   const refreshGrooves = useCallback(async () => {
-    const list = await bridge.listGrooves()
-    groovesRef.current = new Map(list.map((g) => [g.id, g]))
+    const list = (await bridge.listGrooves()).map(upgradeCarol)
+    groovesRef.current = new Map([...stageScores, ...list.map((g) => [g.id, g] as const)])
     setGrooves(list)
     return list
   }, [])
@@ -123,15 +129,21 @@ export function PerformanceProvider({ children }: { children: ReactNode }) {
     value.controller.dispatch({ type: 'set-time-signature', timeSignature: settings.defaultTimeSignature })
   }, [value, settings?.defaultTimeSignature]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Keep the engine in step with saved audio settings.
+  // Rehearsal presets never overwrite the saved free-play lineup.
+  const stageId=settings?.stageSetlistId??''
+  const [overrides,setOverrides]=useState<Record<string,BandSettings>>({})
+  const stageBand=overrides[stageId]??stageBands.get(stageId)
+  const context=useMemo(()=>value&&stageBand?{...value,stageBand,
+    adjustStageBand:(band:BandSettings)=>setOverrides(prev=>({...prev,[stageId]:band}))
+  }:value,[stageBand,stageId,value])
   useEffect(() => {
     if (!value || !settings) return
     // Master, click and mixer levels are applied by MixerProvider.
     value.engine.setLatencyMode(settings.latencyMode)
     value.controller.setMetronome(settings.metronome)
     value.controller.groove.humanizer = settings.ai.smartHumanize ? (value.controller.groove.humanizer ?? new SmartHumanizer()) : null
-    value.controller.band.settings = settings.band
-  }, [value, settings])
+    value.controller.band.settings = stageBand??settings.band
+  }, [value, settings,stageBand])
 
   // Load the chosen kit at startup and whenever another kit is chosen.
   useEffect(() => {
@@ -170,7 +182,7 @@ export function PerformanceProvider({ children }: { children: ReactNode }) {
 
   // Same tree shape before and after the engine exists, so the app never remounts.
   return (
-    <Ctx.Provider value={value}>
+    <Ctx.Provider value={context}>
       <GrooveCtx.Provider value={{ grooves, refreshGrooves }}>
         <LibraryProvider controller={value?.controller ?? null} songGroovesRef={songGroovesRef}>
           <MixerProvider engine={value?.engine ?? null}>

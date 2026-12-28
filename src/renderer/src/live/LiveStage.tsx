@@ -1,5 +1,13 @@
+import {writtenMeters} from './repertoire'
+import {carols} from '../drum/christmas'
+import {Congregation} from '../display/Congregation'
+import {themes} from '../audio/carolThemes'
+import {BandDirector} from './BandDirector'
+import {SessionDesk} from '../band/SessionDesk'
+import { VariationDial, SongShelf } from './VariationDial'
+import './console.css'
 import { PART_LABEL } from '@shared/groove'
-import { TIME_SIGNATURES, type TimeSignature } from '@shared/types'
+import { TIME_SIGNATURES, MIN_TEMPO, MAX_TEMPO, type TimeSignature } from '@shared/types'
 import { useEffect, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { AppSettings } from '@shared/types'
 import { Icon, type IconName } from '../components/Icon'
@@ -27,14 +35,17 @@ interface Props {
   settings: AppSettings
   stageMode: boolean
   onStageModeChange(on: boolean): void
+  /** False while the stage is only kept loaded for the projector: its keys belong to the page in front. */
+  active?: boolean
+  onScreenLive?(on: boolean): void
 }
 
 /**
  * The Live Stage. Design rules:
  * 1. Only real state is lit: the feel that is playing, transport, repeat.
  *    Anything waiting for the next bar is outlined and dashed, never solid.
- * 2. Silence is always one move away: Stop sits under Play, Panic stands
- *    alone in its own column, and Esc is Panic even when the stage is locked.
+ * 2. Silence is always one move away: Stop sits beside Play, Panic stands
+ *    in the fixed toolbar, and Esc is Panic even when the stage is locked.
  * 3. Nothing on this screen needs reading under pressure: one sentence says
  *    what happens next.
  */
@@ -48,9 +59,12 @@ function LiveStageView({
   settings,
   stageMode,
   onStageModeChange,
+  active = true,
+  onScreenLive,
   controller,
   engine
 }: Props & { controller: PerformanceController; engine: Parameters<typeof useEngineStatus>[0] }) {
+  const stageBand = usePerformance()?.stageBand
   const state = useLiveState(controller)
   const dispatch = controller.dispatch
   const engineStatus = useEngineStatus(engine)
@@ -62,25 +76,26 @@ function LiveStageView({
     if (lib.stageSetlist && to >= 0 && to < lib.stageSlots.length) lib.setStage(lib.stageSetlist.id, to)
   }
   const hardware = useHardware()
-  useStageKeys(state, dispatch, () => onStageModeChange(!stageMode), toggleMetronome, stepSong, hardware.handleKey)
+  useStageKeys(state, dispatch, () => onStageModeChange(!stageMode), toggleMetronome, stepSong, hardware.handleKey, active)
 
   const section = state.sections[state.sectionIndex]
   const playing = state.transport === 'playing'
 
+  const stopped = state.transport === 'stopped'
+  const [guide,setGuide]=useState(controller.melodyGuide)
+  const [dock,setDock]=useState<HTMLDivElement|null>(null)
+  const hasGuide=themes.has(controller.displayedPattern()?.groove.description??'')
+  // The groove at the speakers, or the one about to start: never the last song's, and never
+  // empty between Play and the first beat, which would blank the projector as if the song had changed.
+  const groove = controller.displayedPattern()?.groove.name ?? state.grooveName
   return (
-    <div
-      className="stage-surface flex h-full min-h-[600px] flex-col gap-3 p-3 lg:p-4 short:gap-2 short:p-2.5"
-      // A long press on a touchscreen opens the context menu: never on stage.
-      onContextMenu={(e) => e.preventDefault()}
-    >
-      {/* Console bar: where we are, the beat, the tempo */}
-      <header className="panel grid shrink-0 grid-cols-[minmax(0,1fr)_auto_auto] items-stretch divide-x divide-line">
-        <div className="flex min-w-0 flex-col justify-center gap-1.5 px-5 py-3 short:py-2">
-          <div className="flex min-w-0 items-center gap-2 text-[13px] text-muted">
-            <StageReadiness engineStatus={engineStatus} state={state} controller={controller} />
+    <div className="stage-surface live-console" onContextMenu={e => e.preventDefault()}>
+      <div className="live-toolbar">
+        <h1>Live Stage</h1>
+        <div className="live-service"><StageReadiness engineStatus={engineStatus} state={state} controller={controller} />
             <ServiceNav state={state} />
             {state.songTitle ? (
-              <span className="shrink-0 rounded-md border border-line px-1.5 text-xs font-semibold tabular-nums">{state.timeSignature}</span>
+              <span className="shrink-0 rounded-md border border-line px-1.5 text-xs font-semibold tabular-nums">{writtenMeters.get(state.songTitle??'')??state.timeSignature}</span>
             ) : state.transport === 'stopped' && !state.locked ? (
               <select
                 aria-label="Time signature"
@@ -93,34 +108,79 @@ function LiveStageView({
                 ))}
               </select>
             ) : (
-              <span className="shrink-0 rounded-md border border-line px-1.5 text-xs font-semibold tabular-nums">{state.timeSignature}</span>
-            )}
+              <span className="shrink-0 rounded-md border border-line px-1.5 text-xs font-semibold tabular-nums">{writtenMeters.get(state.songTitle??'')??state.timeSignature}</span>
+            )}</div>
+        <div className="live-tools">
+          <Congregation dock={dock} onLive={onScreenLive} frame={{title:state.songTitle||groove||'Levora',chart:carols.find(c=>'Christmas / '+c.id===controller.displayedPattern()?.groove.description)?.title??state.songTitle,
+            bpm:state.bpm,beat:playing?state.beat:0,meter:beatsPerBar(state.timeSignature),
+            lengths:state.sections.map(s=>s.bars),beatRate:state.bpm*(state.timeSignature.endsWith('/8')?3:1),
+            next:state.repeat?'Repeat':state.sections[state.nextSection??state.sectionIndex+1]?.name??'End',
+            chord:controller.band.chordNow(state)?.symbol??'',labels:state.sections.map(s=>s.name),index:state.sectionIndex,bar:state.barInSection,bars:section.bars}}/>
+          <StageToggle
+                  icon="metronome"
+                  label={settings.metronome ? 'Click on' : 'Click off'}
+                  on={settings.metronome}
+                  shortcut="K"
+                  onClick={toggleMetronome}
+                />
+                <StageToggle
+                  icon={state.locked ? 'lock' : 'unlock'}
+                  label={state.locked ? 'Locked' : 'Lock'}
+                  on={state.locked}
+                  shortcut="L"
+                  onClick={() => dispatch({ type: 'lock', locked: !state.locked })}
+                />
+                <StageToggle
+                  icon={stageMode ? 'collapse' : 'expand'}
+                  label={stageMode ? 'Exit stage' : 'Stage mode'}
+                  on={stageMode}
+                  shortcut="M"
+                  onClick={() => onStageModeChange(!stageMode)}
+                /></div>
+        <button className="live-panic" title="Cut all sound and clear queue"
+          {...pressHandlers(() => dispatch({type:'panic'}),true)}>
+          <Icon name="octagon" size={19}/> PANIC <Kbd>Esc</Kbd>
+        </button>
+      </div>
+      <div className="stage-work">
+      <div className="stage-inner">
+      <div className="stage-layout"><SongShelf state={state}/><div className="live-main"><div className="live-body">
+        {state.locked && <p className="text-accent text-sm">Locked · Stop and Panic remain available</p>}
+        <section className="live-monitor" aria-label="Session monitor">
+          <div className="live-position">
+            <SubHeading>{playing ? 'Playing' : stopped ? 'Ready' : 'Count in'} · {section.name}</SubHeading>
+            <h2 title={groove}>{state.songTitle || groove || section.name}</h2>
+            {hasGuide?<button type="button" aria-pressed={guide} disabled={state.locked}
+              className="rounded-lg border border-line px-3 py-1 text-sm text-accent"
+              onClick={()=>{controller.melodyGuide=!guide;setGuide(!guide)}}>Piano melody {guide?'on':'off'}</button>
+              :<p>{state.songTitle && groove}</p>}
+            <p>Bar {state.barInSection} of {section.bars} {state.repeat && <Badge tone="accent">Holding</Badge>}</p>
+            <TempoBlock state={state} dispatch={dispatch}/>
           </div>
-          <div className="flex min-w-0 items-baseline gap-3">
-            <span className="truncate font-display text-[32px] font-semibold leading-none tracking-tight short:text-[26px]">{section.name}</span>
-            <span className="shrink-0 text-sm text-muted tabular-nums">
-              bar {state.barInSection} of {section.bars}
-            </span>
-            {state.repeat && <Badge tone="accent">Holding</Badge>}
+          <VariationDial state={state} engine={engine} start={controller.upcoming()?.part}/>
+          <div className="live-cue">
+            <SubHeading>Up next</SubHeading>
+            <strong aria-live="polite">{stopped ? 'Ready to start' : describeNext(state)}</strong>
+            <UpcomingGroove state={state} controller={controller}/>
+            <div className="cue-clock"><span>Bar <b>{state.bar}</b></span><span>Intensity <b>{state.intensity}/5</b></span></div>
           </div>
+          
+
+        </section>
+        <div className="live-track">
+          <div className="flex items-center justify-between"><SubHeading>Arrangement</SubHeading>
+            <span className="text-xs text-muted">{state.sections.length} sections · {state.sections.reduce((n,s)=>n+s.bars,0)} bars</span>
+          </div>
+          <SectionStrip state={state} dispatch={dispatch}/>
         </div>
-
-        <BeatCounter state={state} />
-
-        <TempoBlock state={state} dispatch={dispatch} />
-      </header>
-
-      <SectionStrip state={state} dispatch={dispatch} />
-
-      <AiStrip />
-
-      <BandStrip />
-
-      {/* Controls */}
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(190px,0.8fr)_minmax(0,2.4fr)_minmax(220px,0.9fr)] grid-rows-[minmax(0,1fr)] gap-3 short:gap-2">
-        {/* Transport */}
-        <Panel title="Transport">
-          <div className="flex h-full flex-col gap-2.5">
+        <AiStrip/>
+        <BandStrip/>
+        <BandDirector following={controller.band.settings.followLive&&!!controller.band.liveChord} state={state} dispatch={dispatch} chord={controller.band.chordNow(state)?.symbol}/>
+        <SessionDesk stage locked={state.locked} band={stageBand??settings.band} strings={controller.displayedPattern()?.groove.description?.startsWith('Hymn / ')}/>
+        </div>
+        <div className="live-desk">
+          <section className="live-transport">
+            <SubHeading>Transport</SubHeading>
             <StageButton
               icon="play"
               label={state.transport === 'count-in' ? 'Counting in' : playing ? 'Playing' : 'Play'}
@@ -139,7 +199,7 @@ function LiveStageView({
               immediate
               onClick={() => dispatch({ type: 'stop' })}
             />
-            <div className="flex flex-col gap-1.5 rounded-2xl border border-line bg-bg/50 p-1.5">
+            <div className="live-count">
               <StageButton
                 icon="metronome"
                 label="Count In"
@@ -177,14 +237,11 @@ function LiveStageView({
               <span>Start with intro</span>
               <Switch on={settings.playIntro} />
             </button>
-          </div>
-        </Panel>
-
-        {/* Performance */}
-        <Panel title="Feel" meta={state.grooveName || undefined}>
-          <div className="flex h-full flex-col gap-4 short:gap-3">
-            <div className="grid flex-1 grid-cols-2 gap-3">
-              <FeelButton
+          </section>
+          <section className="live-performance">
+            <div className="live-row">
+              <div><SubHeading>Feel</SubHeading>
+                <div className="live-feels"><FeelButton
                 feel="worship"
                 icon="wave"
                 label="Worship"
@@ -201,15 +258,13 @@ function LiveStageView({
                 shortcut="P"
                 state={state}
                 dispatch={dispatch}
-              />
+              /></div>
+              </div>
+              <IntensityControl state={state} dispatch={dispatch}/>
             </div>
-
-            <IntensityControl state={state} dispatch={dispatch} />
-
-            <div>
+            <div className="live-transitions">
               <SubHeading>Transitions</SubHeading>
-              <div className="mt-2 grid grid-cols-4 gap-2.5">
-                <EventButton event="fill" icon="fill" shortcut="F" state={state} dispatch={dispatch} />
+              <div className="live-events"><EventButton event="fill" icon="fill" shortcut="F" state={state} dispatch={dispatch} />
                 <StageButton
                   icon="repeat"
                   label="Repeat"
@@ -220,64 +275,14 @@ function LiveStageView({
                   onClick={() => dispatch({ type: 'repeat' })}
                 />
                 <EventButton event="break" icon="pause" shortcut="B" state={state} dispatch={dispatch} />
-                <EventButton event="ending" icon="flag" shortcut="E" state={state} dispatch={dispatch} />
-              </div>
+                <EventButton event="ending" icon="flag" shortcut="E" state={state} dispatch={dispatch} /></div>
             </div>
-          </div>
-        </Panel>
-
-        {/* Next + safety */}
-        <div className="flex min-h-0 flex-col gap-3 short:gap-2">
-          {/* Information may scroll on a short screen; Panic below it never moves out of view. */}
-          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto short:gap-2">
-            <Panel title="Up next" grow={false}>
-              <p className="border-l-2 border-accent pl-3 text-[17px] font-semibold leading-snug text-text" aria-live="polite">
-                {describeNext(state)}
-              </p>
-              <UpcomingGroove state={state} controller={controller} />
-            </Panel>
-            <Panel title="Now" grow={false} className="short:hidden">
-              <NowSummary state={state} />
-            </Panel>
-            <Panel title="Stage" grow={false}>
-              <div className="flex flex-col gap-1.5">
-                <StageToggle
-                  icon="metronome"
-                  label={settings.metronome ? 'Click on' : 'Click off'}
-                  on={settings.metronome}
-                  shortcut="K"
-                  onClick={toggleMetronome}
-                />
-                <StageToggle
-                  icon={state.locked ? 'lock' : 'unlock'}
-                  label={state.locked ? 'Locked' : 'Lock'}
-                  on={state.locked}
-                  shortcut="L"
-                  onClick={() => dispatch({ type: 'lock', locked: !state.locked })}
-                />
-                <StageToggle
-                  icon={stageMode ? 'collapse' : 'expand'}
-                  label={stageMode ? 'Exit stage' : 'Stage mode'}
-                  on={stageMode}
-                  shortcut="M"
-                  onClick={() => onStageModeChange(!stageMode)}
-                />
-              </div>
-              {state.locked && <p className="mt-2 text-xs text-muted">Locked: only Stop and Panic respond.</p>}
-            </Panel>
-          </div>
-
-          <button
-            type="button"
-            {...pressHandlers(() => dispatch({ type: 'panic' }), true)}
-            className="group relative flex min-h-36 shrink-0 flex-col items-center justify-center gap-1.5 overflow-hidden rounded-3xl bg-gradient-to-b from-[#f4646a] to-[#cf3139] px-4 text-white shadow-[0_14px_40px_-14px_rgb(242_85_90/0.7),inset_0_1px_0_rgb(255_255_255/0.25)] transition-transform active:scale-[0.98] short:min-h-28"
-          >
-            <Icon name="octagon" size={34} />
-            <span className="font-display text-[26px] font-black tracking-[0.22em]">PANIC</span>
-            <span className="text-[13px] font-medium text-white/85">Cut all sound · clear queue</span>
-            <Kbd light>Esc</Kbd>
-          </button>
+          </section>
         </div>
+      </div>
+      </div>
+      </div>
+      <div ref={setDock} className="screen-dock"/>
       </div>
     </div>
   )
@@ -285,52 +290,9 @@ function LiveStageView({
 
 /* ---------- header pieces ---------- */
 
-function BeatCounter({ state }: { state: LiveState }) {
-  const perBar = beatsPerBar(state.timeSignature)
-  const counting = state.transport === 'count-in'
-  const total = state.countInBars * perBar
-  const countBeat = ((total - state.countInLeft) % perBar) + 1
-  const beat = counting ? countBeat : state.beat
-  const live = state.transport !== 'stopped'
-
-  return (
-    <div
-      className={`flex items-center gap-4 px-4 transition-colors xl:min-w-[290px] xl:gap-5 xl:px-6 ${counting ? 'bg-accent-soft' : ''}`}
-      aria-label={counting ? `Count in, beat ${countBeat}` : `Bar ${state.bar}, beat ${state.beat}`}
-    >
-      <div>
-        <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">{counting ? 'Count' : 'Bar'}</div>
-        <div className="readout mt-1 text-[40px] font-semibold leading-none short:text-[34px]">
-          {counting ? '—' : String(state.bar).padStart(3, '0')}
-        </div>
-      </div>
-      <div>
-        <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">Beat</div>
-        <div className={`readout mt-1 text-[40px] font-bold leading-none short:text-[34px] ${counting || live ? 'text-accent' : 'text-muted'}`}>
-          {live ? beat : '–'}
-        </div>
-      </div>
-      <div className={`hidden gap-1.5 xl:grid ${perBar > 6 ? 'grid-cols-6' : 'grid-flow-col'}`} aria-hidden="true">
-        {Array.from({ length: perBar }, (_, i) => {
-          const on = live && i + 1 === beat
-          const down = i === 0
-          return (
-            <span
-              key={i}
-              className={`rounded-full transition-all duration-75 ${down ? 'h-4 w-4' : 'h-3 w-3'} ${
-                on ? (down ? 'bg-accent shadow-[0_0_14px_var(--glow)]' : 'bg-text') : 'bg-raised ring-1 ring-line'
-              }`}
-            />
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
 function TempoBlock({ state, dispatch }: { state: LiveState; dispatch(a: LiveAction): void }) {
   return (
-    <div className="flex items-center gap-1 px-3 xl:gap-2 xl:px-4">
+      <div className="flex flex-wrap items-center gap-1 px-3 xl:gap-2 xl:px-4">
       <button
         type="button"
         aria-label="Tempo down"
@@ -362,6 +324,12 @@ function TempoBlock({ state, dispatch }: { state: LiveState; dispatch(a: LiveAct
         Tap
         <Kbd>T</Kbd>
       </button>
+      <div className="flex w-full items-center gap-2 text-xs font-bold text-accent">
+        <button disabled={state.locked} className="h-8 rounded border border-line" onClick={()=>dispatch({type:'set-bpm',bpm:state.bpm-5})}>−5</button>
+        <input aria-label="Live tempo" className="min-w-0 flex-1 accent-orange-300" type="range" min={MIN_TEMPO} max={MAX_TEMPO}
+          disabled={state.locked} value={state.bpm} onChange={e=>dispatch({type:'set-bpm',bpm:e.target.valueAsNumber})}/>
+        <button disabled={state.locked} className="h-8 rounded border border-line" onClick={()=>dispatch({type:'set-bpm',bpm:state.bpm+5})}>+5</button>
+      </div>
     </div>
   )
 }
@@ -369,7 +337,7 @@ function TempoBlock({ state, dispatch }: { state: LiveState; dispatch(a: LiveAct
 /** The song's arrangement as one track: each section as wide as its bars. */
 function SectionStrip({ state, dispatch }: { state: LiveState; dispatch(a: LiveAction): void }) {
   return (
-    <nav aria-label="Song sections" className="panel flex shrink-0 gap-1 p-1">
+    <nav aria-label="Song sections" className="live-sections">
       {state.sections.map((s, i) => {
         const current = i === state.sectionIndex
         const past = i < state.sectionIndex
@@ -379,7 +347,8 @@ function SectionStrip({ state, dispatch }: { state: LiveState; dispatch(a: LiveA
             key={i}
             type="button"
             disabled={state.locked}
-            aria-current={current ? 'step' : undefined}
+              aria-current={current ? 'step' : undefined}
+              aria-label={state.nextSection === i ? s.name + ' queued, press to cancel' : undefined}
             onClick={() => dispatch({ type: 'jump-section', index: i })}
             style={{ flexGrow: s.bars }}
             className={`relative min-h-11 basis-0 overflow-hidden rounded-xl px-3 text-left text-[13px] transition-colors short:min-h-9 ${
@@ -399,7 +368,8 @@ function SectionStrip({ state, dispatch }: { state: LiveState; dispatch(a: LiveA
             )}
             <span className="relative flex items-center justify-between gap-2">
               <span className="truncate">{s.name}</span>
-              <span className="text-[11px] tabular-nums opacity-70">{s.bars}</span>
+                {state.nextSection === i ? <span className="text-xs text-accent">Next</span> :
+                  <span className="text-[11px] tabular-nums opacity-70">{s.bars}</span>}
             </span>
           </button>
         )
@@ -448,7 +418,7 @@ function StageButton({
       aria-pressed={state === 'on' || state === 'go' || state === 'active'}
       disabled={disabled}
       {...pressHandlers(onClick, immediate)}
-      className={`relative flex flex-col items-center justify-center rounded-2xl border px-2 text-center transition-[background,border-color,transform] active:scale-[0.98] disabled:opacity-35 ${tone[state]} ${sizes[size]}`}
+      title={sub} className={`live-key relative flex flex-col items-center justify-center rounded-2xl border px-2 text-center transition-[background,border-color,transform] active:scale-[0.98] disabled:opacity-35 ${tone[state]} ${sizes[size]}`}
     >
       {state === 'queued' && <QueuedBadge />}
       <Icon name={icon} size={size === 'xl' ? 36 : 22} />
@@ -493,7 +463,7 @@ function FeelButton({
       aria-pressed={current}
       disabled={state.locked}
       onClick={() => dispatch({ type: 'feel', feel })}
-      className={`relative flex min-h-36 flex-col items-start justify-between overflow-hidden rounded-3xl border p-5 text-left transition-[background,border-color] active:scale-[0.99] disabled:opacity-35 short:min-h-24 short:p-4 ${tone[look]}`}
+      className={`live-feel relative flex min-h-36 flex-col items-start justify-between overflow-hidden rounded-3xl border p-5 text-left transition-[background,border-color] active:scale-[0.99] disabled:opacity-35 short:min-h-24 short:p-4 ${tone[look]}`}
     >
       {queued && <QueuedBadge />}
       <span className={`flex h-11 w-11 items-center justify-center rounded-full ${look === 'on' ? 'bg-white/20' : 'bg-raised'}`}>
@@ -553,7 +523,7 @@ function IntensityControl({ state, dispatch }: { state: LiveState; dispatch(a: L
   return (
     <div>
       <SubHeading>Intensity</SubHeading>
-      <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-stretch gap-2.5">
+      <div className="live-intensity">
         <StageButton
           icon="down"
           label="Bring Down"
@@ -577,7 +547,7 @@ function IntensityControl({ state, dispatch }: { state: LiveState; dispatch(a: L
             return (
               <span
                 key={level}
-                style={{ height: `${22 + level * 10}px` }}
+                style={{ height: `${8 + level * 6}px` }}
                 className={`w-5 rounded-[5px] transition-colors ${
                   filled ? 'bg-gradient-to-t from-accent-2 to-accent' : target ? 'border border-dashed border-accent' : 'bg-raised'
                 }`}
@@ -616,6 +586,8 @@ function StageToggle({
     <button
       type="button"
       aria-pressed={on}
+        aria-label={label}
+        title={label+' ('+shortcut+')'}
       onClick={onClick}
       className={`flex min-h-10 items-center gap-2.5 rounded-xl border px-3 text-[13px] font-semibold transition-colors ${
         on ? 'border-accent/50 bg-accent-soft text-accent' : 'border-line text-muted hover:border-line-strong hover:text-text'
@@ -625,62 +597,6 @@ function StageToggle({
       <span className="flex-1 text-left">{label}</span>
       <Kbd>{shortcut}</Kbd>
     </button>
-  )
-}
-
-function NowSummary({ state }: { state: LiveState }) {
-  const status = state.activeEvent
-    ? EVENT_LABEL[state.activeEvent]
-    : state.transport === 'playing'
-      ? state.part
-        ? PART_LABEL[state.part]
-        : 'Groove'
-      : state.transport === 'count-in'
-        ? 'Count in'
-        : 'Stopped'
-  // The feel is shown large in the Feel panel; here: which groove, how strong, which part.
-  const rows: [string, string][] = [
-    ['Groove', state.grooveName || '—'],
-    ['Intensity', `${state.intensity} of ${MAX_INTENSITY}`],
-    ['Playing', status]
-  ]
-  return (
-    <dl className="divide-y divide-line text-[13px]">
-      {rows.map(([k, v]) => (
-        <div key={k} className="flex min-w-0 justify-between gap-3 py-1.5 first:pt-0 last:pb-0">
-          <dt className="shrink-0 text-muted">{k}</dt>
-          <dd className="truncate font-semibold" title={v}>
-            {v}
-          </dd>
-        </div>
-      ))}
-    </dl>
-  )
-}
-
-/* ---------- small pieces ---------- */
-
-function Panel({
-  title,
-  meta,
-  children,
-  grow = true,
-  className = ''
-}: {
-  title: string
-  meta?: string
-  children: ReactNode
-  grow?: boolean
-  className?: string
-}) {
-  return (
-    <section className={`panel flex min-h-0 flex-col p-4 short:p-3 ${grow ? 'h-full' : 'shrink-0'} ${className}`}>
-      <div className="flex min-w-0 items-center justify-between gap-3">
-        <SubHeading>{title}</SubHeading>
-        {meta && <span className="truncate text-[11px] text-muted">{meta}</span>}
-      </div>
-      <div className="mt-3 min-h-0 flex-1 short:mt-2">{children}</div>
-    </section>
   )
 }
 
@@ -926,7 +842,7 @@ function ServiceNav({ state }: { state: LiveState }) {
               className="h-10 rounded-xl border border-line bg-raised px-3 font-semibold"
             >
               <option value="">Free play (no service)</option>
-              {lib.stageSetlist?.id.startsWith('song:') && <option value={lib.stageSetlist.id}>{lib.stageSetlist.name}</option>}
+              {(lib.stageSetlist?.id.startsWith('song:') || lib.stageSetlist?.id.startsWith('starter:')) && <option value={lib.stageSetlist.id}>{lib.stageSetlist.name}</option>}
               {services.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -1007,19 +923,31 @@ function useStageKeys(
   toggleStageMode: () => void,
   toggleMetronome: () => void,
   stepSong: (delta: number) => void,
-  mappedKey: (e: KeyboardEvent) => boolean
+  mappedKey: (e: KeyboardEvent) => boolean,
+  active: boolean
 ): void {
   useEffect(() => {
+    if (!active) return
     const onKey = (e: KeyboardEvent): void => {
       const el = e.target as HTMLElement | null
+      // Panic itself is useEmergencyStop's; here Esc only gives the keyboard back to the stage.
+      if (e.key === 'Escape') return el?.blur()
+      if (el?.tagName === 'SELECT') return
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return
       if (e.key === 'F11') return void (e.preventDefault(), toggleStageMode())
       if (e.ctrlKey || e.metaKey || e.altKey) return
+      // One press, one action: a key held down (or leaned on) never fires again.
+      if (e.repeat) {
+        if (!el?.closest('[data-own-keys]')) e.preventDefault()
+        return
+      }
       // Pedals and keys mapped under Mixer › Controllers come first.
       if (mappedKey(e)) return
 
-      // Silence first: these work even when locked.
-      if (e.key === 'Escape') return void (e.preventDefault(), dispatch({ type: 'panic' }))
+      // Toolbar and screen controls keep the keys that press, move and scroll them.
+      if (el?.closest('[data-own-keys]') && (e.key === ' ' || e.key.startsWith('Arrow'))) return
+
+      // Silence first: this works even when locked.
       if (e.key === 's' || e.key === 'S') return void dispatch({ type: 'stop' })
       if (e.key === 'l' || e.key === 'L') return void dispatch({ type: 'lock', locked: !state.locked })
       if (e.key === 'm' || e.key === 'M') return void toggleStageMode()
@@ -1053,6 +981,6 @@ function useStageKeys(
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [state.locked, state.transport, dispatch, toggleStageMode, toggleMetronome, stepSong, mappedKey])
+  }, [state.locked, state.transport, dispatch, toggleStageMode, toggleMetronome, stepSong, mappedKey, active])
 }
 

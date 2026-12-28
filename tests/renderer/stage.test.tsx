@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../../src/renderer/src/App'
+import { Congregation } from '../../src/renderer/src/display/Congregation'
 import { createBrowserBridge } from '../../src/renderer/src/bridge'
 import { SettingsProvider } from '../../src/renderer/src/settings/SettingsContext'
 import { PerformanceProvider } from '../../src/renderer/src/audio/PerformanceContext'
@@ -11,6 +12,8 @@ import { readiness } from '../../src/renderer/src/live/readiness'
 import type { EngineStatus } from '../../src/renderer/src/audio/engine'
 
 beforeEach(() => {
+  vi.stubGlobal('ResizeObserver',class {observe(){} disconnect(){} unobserve(){}})
+  Object.defineProperty(document, 'fonts', { configurable: true, value: new EventTarget() })
   window.localStorage.clear()
   window.location.hash = '#/live-stage'
 })
@@ -24,6 +27,50 @@ function renderStage() {
     </SettingsProvider>
   )
 }
+
+it('previews a full paste privately and confirms replacement while retaining untouched lyrics',()=>{
+  const key='levora.words.v1.Test'
+  localStorage.setItem(key,JSON.stringify(['Keep','Old']))
+  render(<Congregation dock={document.body} frame={{title:'Test',chart:'Test',labels:['Intro','Verse 1','Bridge'],index:0,bar:1,bars:8,chord:'',bpm:80,beat:0,meter:4,next:''}}/>)
+  fireEvent.click(screen.getByText('Screen'))
+  fireEvent.click(screen.getByText('Paste full song'))
+  const field=screen.getByLabelText('Full song lyrics')
+  fireEvent.change(field,{target:{value:'[Unmatched]\nA'}})
+  expect((screen.getByText('Save full song') as HTMLButtonElement).disabled).toBe(true)
+  fireEvent.change(field,{target:{value:'[Verse 1]\nA\nB\nC\n[Bridge]\nD'}})
+  expect(screen.getByText('2 sections · 3 slides')).toBeTruthy()
+  fireEvent.click(screen.getByText('Save full song'))
+  expect(JSON.parse(localStorage.getItem(key)!)).toEqual(['Keep','Old'])
+  fireEvent.click(screen.getByText('Confirm replacement'))
+  expect(JSON.parse(localStorage.getItem(key)!)).toEqual(['Keep','A\nB\nC','D'])
+})
+
+it('docks screen controls and releases the space when projection stops', async () => {
+  const close = vi.fn()
+  const open = vi.spyOn(window, 'open').mockReturnValue({ close, closed:false } as unknown as Window)
+  vi.stubGlobal('BroadcastChannel', class {
+    postMessage() {}
+    close() {}
+  })
+  try {
+    renderStage()
+    const start = await screen.findByRole('button', {name:'Start display'})
+    fireEvent.click(start)
+    expect(document.querySelector('.stage-work > .gallery')).toBeTruthy()
+    fireEvent.click(screen.getByText('Open the display'))
+    const panel = screen.getByRole('region', {name:'Screen controls'})
+    expect(panel.closest('.stage-work > .screen-dock')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', {name:'Hide controls'}))
+    expect(close).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', {name:'Stop display'}))
+    expect(close).toHaveBeenCalledOnce()
+    expect(document.querySelector('.screen-dock:empty')).toBeTruthy()
+    expect(screen.getByRole('button', {name:'Start display'})).toBeTruthy()
+  } finally {
+    open.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})
 
 /* ---------- what comes next ---------- */
 
@@ -103,6 +150,19 @@ describe('stage readiness', () => {
 /* ---------- the stage screen ---------- */
 
 describe('Live Stage (Phase 5)', () => {
+  it('loads a carol and switches back to a praise arrangement before play', async () => {
+    renderStage()
+    const search = await screen.findByRole('searchbox', {name:'Search songs'})
+    await userEvent.type(search,'silent')
+    await userEvent.click(screen.getByRole('button',{name:/Silent Night/}))
+    await userEvent.clear(search)
+    expect(await screen.findByRole('heading',{name:'Silent Night'})).toBeInTheDocument()
+    expect(screen.getByTestId('upcoming-groove')).toHaveTextContent('Hymn 3/4')
+    await userEvent.click(screen.getByRole('button',{name:/Nigerian Fast Praise/}))
+    expect(await screen.findByRole('heading',{name:'Nigerian Fast Praise'})).toBeInTheDocument()
+    expect(screen.getByTestId('upcoming-groove')).toHaveTextContent('Play starts with Nigerian Fast Praise · Intro')
+  })
+
   it('shows the groove Play will start with, and follows the intro switch', async () => {
     renderStage()
     expect(await screen.findByTestId('upcoming-groove')).toHaveTextContent('Play starts with Soft Worship 4/4 · Intro')
@@ -132,7 +192,7 @@ describe('Live Stage (Phase 5)', () => {
     const panel = screen.getByRole('dialog', { name: 'Stage readiness' })
     expect(within(panel).getByText('Internet')).toBeInTheDocument()
     expect(within(panel).getByText(/nothing on stage needs/)).toBeInTheDocument()
-    fireEvent.pointerDown(screen.getByRole('button', { name: /Worship/ }))
+    fireEvent.pointerDown(screen.getByRole('button', { name: /^Worship.*W$/ }))
     expect(screen.queryByRole('dialog', { name: 'Stage readiness' })).not.toBeInTheDocument()
   })
 
@@ -178,4 +238,21 @@ describe('long fill', () => {
     await userEvent.keyboard('ff')
     expect(screen.getByRole('button', { name: /Long fill/ })).toHaveTextContent('Press again: cancel')
   })
+})
+it('switches African songs individually, including their saved words',async()=>{
+  localStorage.setItem('levora.praise.words.v1', JSON.stringify({1:'First text',2:'Second text'}))
+  renderStage()
+  const shelf=within(await screen.findByRole('complementary',{name:'Song & groove library'}))
+  fireEvent.click(shelf.getByText('African'))
+  fireEvent.click(shelf.getByText('This Kind God O'))
+  await screen.findByRole('button',{name:/Service: Song: This Kind God O/})
+  fireEvent.click(screen.getByText(/^Lyrics/))
+  expect(await screen.findByText('#1',{exact:false})).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('Lyric section'),{target:{value:'1'}})
+  expect((screen.getByLabelText('Song lyrics') as HTMLTextAreaElement).value).toBe('First text')
+  fireEvent.click(shelf.getByText('Give Me Chance O'))
+  await screen.findByRole('button',{name:/Service: Song: Give Me Chance O/})
+  expect(await screen.findByText('#2',{exact:false})).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('Lyric section'),{target:{value:'1'}})
+  expect((screen.getByLabelText('Song lyrics') as HTMLTextAreaElement).value).toBe('Second text')
 })

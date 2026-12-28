@@ -1,3 +1,4 @@
+import { ArrangerButton } from './ArrangerPanel'
 import { useCallback, useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import { BUILT_IN_KIT_ID, INSTRUMENTS, isBuiltIn, type InstrumentId, type SampleRef } from '@shared/kit'
 import { Icon } from '../components/Icon'
@@ -69,6 +70,8 @@ export function DrumStudio() {
   )
 
   const builtIn = isBuiltIn(kit)
+  const piece = INSTRUMENTS.find(i => i.id === selected)!.name
+  const assigned = new Set(kit.instruments[selected].layers.flatMap(l => l.samples.map(s => s.sampleId)))
 
   return (
     <div className="flex h-full min-h-[680px] flex-col gap-4 p-4 lg:p-5">
@@ -107,6 +110,7 @@ export function DrumStudio() {
         <span className="rounded-full bg-ok/15 px-2.5 py-1 text-xs font-semibold text-ok">Playing in the band</span>
 
         <div className="ml-auto flex flex-wrap gap-2">
+          <ArrangerButton/>
           <BarButton onClick={() => void editor.newKit()}>New</BarButton>
           <BarButton onClick={() => void editor.duplicate()}>Duplicate</BarButton>
           <BarButton disabled={builtIn} onClick={() => setRenaming(true)}>
@@ -174,6 +178,10 @@ export function DrumStudio() {
               <h2 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">
                 Your samples · {samples.length}
               </h2>
+              {editor.matchCount>1 && <button type="button" className="rounded-xl border border-line px-3 py-2 text-sm text-accent hover:bg-raised"
+                disabled={editor.busy} onClick={()=>void editor.buildMatchedKit()}>
+                New kit from {editor.matchCount} matches
+              </button>}
               <button
                 type="button"
                 onClick={() => libraryInput.current?.click()}
@@ -202,7 +210,9 @@ export function DrumStudio() {
                 originals can be moved or deleted.
               </p>
             ) : (
-              <ul className="mt-3 flex max-h-24 flex-wrap gap-2 overflow-y-auto">
+              <>
+              <p className="mt-2 text-xs text-muted">Select a drum, then add a WAV below. Click the drum to hear it. Changes save automatically.</p>
+              <ul className="mt-3 flex max-h-28 flex-wrap gap-2 overflow-y-auto">
                 {samples.map((s) => (
                   <li
                     key={s.id}
@@ -218,9 +228,16 @@ export function DrumStudio() {
                     <Icon name="wave" size={16} className="text-accent" />
                     <span className="max-w-44 truncate">{s.name}</span>
                     <span className="text-xs text-muted tabular-nums">{s.durationSeconds.toFixed(2)}s</span>
+                    <button type="button" disabled={editor.busy || assigned.has(s.id)}
+                      aria-label={assigned.has(s.id) ? `${s.name} assigned to ${piece}` : `Add ${s.name} to ${piece}`}
+                      className="rounded-lg border border-line px-2 py-1 text-xs text-accent hover:bg-raised disabled:text-ok"
+                      onClick={() => editor.assign(selected, [{ sampleId: s.id, name: s.name }])}>
+                      {assigned.has(s.id) ? `On ${piece}` : `+ Add to ${piece}`}
+                    </button>
                   </li>
                 ))}
               </ul>
+              </>
             )}
           </section>
         </div>

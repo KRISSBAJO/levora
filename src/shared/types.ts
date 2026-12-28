@@ -135,6 +135,9 @@ export type ExportResult = { saved: true; path: string } | { saved: false }
 
 /** The API exposed on window.levora by the preload script. */
 export interface LevoraBridge {
+  account?(data:Record<string,string>):Promise<Record<string,string>>
+  ace?(action:string,value?:unknown):Promise<string|Uint8Array>
+  analysisAsset?(name: string): Promise<Uint8Array>
   listSamples(): Promise<SampleInfo[]>
   /** Stores a WAV file in the library. Rejects with a readable message for bad files. */
   importSample(name: string, data: ArrayBuffer): Promise<SampleInfo>
@@ -167,7 +170,6 @@ export interface LevoraBridge {
   /** Opens a file dialog and reads a text file; null if cancelled. */
   openTextFile(opts: { extension: string; filterName: string }): Promise<{ name: string; text: string } | null>
   /** Full screen for stage mode. */
-  // The lyric screen. Without transcribe or assembly the voice tools stay hidden.
   transcribe?(audio:Float32Array):Promise<{seconds:number;text:string}[]>
   assembly?(audio:Uint8Array,key:string,provider:'AssemblyAI'|'Deepgram'):Promise<{seconds:number;text:string}[]>
   displayList?():Promise<{id:number;name:string;operator:boolean}[]>
@@ -224,6 +226,9 @@ export interface LevoraBridge {
 
 /** IPC channel names, kept in one place so main and preload cannot drift. */
 export const IPC = {
+  account:'levora:account',
+  ace:'levora:ace',
+  analysisAsset: 'levora:analysis-asset',
   getInfo: 'levora:get-info',
   getSettings: 'levora:get-settings',
   updateSettings: 'levora:update-settings',
@@ -252,6 +257,8 @@ export const IPC = {
   clearPerformances: 'levora:history:clear',
   saveTextFile: 'levora:file:save-text',
   openTextFile: 'levora:file:open-text',
+  transcribe:'levora:transcribe',
+  assembly:'levora:assembly',
   displayList:'levora:display-list',
   songDisplay: 'levora:song-display',
   setFullScreen: 'levora:window:set-full-screen',

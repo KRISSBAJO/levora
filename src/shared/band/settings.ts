@@ -61,14 +61,18 @@ export interface OrganSettings {
   rotary: RotaryMode
 }
 
-export type HandDrum = 'talking' | 'congas' | 'bongos' | 'shekere' | 'djembe'
-export type Ensemble = 'worship' | 'gospel' | 'highlife' | 'afrobeat' | 'full'
+export type HandDrum = 'talking' | 'congas' | 'bongos' | 'shekere' | 'djembe' | 'dundun' | 'bata' | 'agogo' | 'ogene'
+export type Ensemble = 'worship' | 'gospel' | 'highlife' | 'afrobeat' | 'full' | 'nigerian'
 
 export const HAND_DRUMS: { id: HandDrum; name: string }[] = [
-  { id: 'talking', name: 'Talking drum' },
+  { id: 'talking', name: 'Gángan · Talking drum' },
+  { id: 'dundun', name: 'Dùndún' },
+  { id: 'bata', name: 'Bàtá' },
+  { id: 'agogo', name: 'Agogo' },
+  { id: 'ogene', name: 'Ogene' },
   { id: 'congas', name: 'Congas' },
   { id: 'bongos', name: 'Bongos' },
-  { id: 'shekere', name: 'Shekere' },
+  { id: 'shekere', name: 'Ṣẹ̀kẹ̀rẹ̀' },
   { id: 'djembe', name: 'Djembe' }
 ]
 
@@ -77,10 +81,12 @@ export const ENSEMBLES: { id: Ensemble; name: string; description: string; drums
   { id: 'gospel', name: 'Gospel', description: 'Conga tumbao, bongo martillo and shekere', drums: ['congas', 'bongos', 'shekere'] },
   { id: 'highlife', name: 'Highlife', description: 'Bright congas and bongos with the talking drum answering', drums: ['talking', 'congas', 'bongos', 'shekere'] },
   { id: 'afrobeat', name: 'Afrobeat', description: 'Djembe and congas, the talking drum calling', drums: ['talking', 'congas', 'shekere', 'djembe'] },
-  { id: 'full', name: 'Full African ensemble', description: 'Every drum, for high praise', drums: ['talking', 'congas', 'bongos', 'shekere', 'djembe'] }
+  { id: 'nigerian', name: 'Nigerian Praise', description: 'Gángan and Dùndún trade phrases over Bàtá, Agogo and Ṣẹ̀kẹ̀rẹ̀', drums: ['talking','dundun','bata','agogo','shekere'] },
+  { id: 'full', name: 'Full African ensemble', description: 'All nine percussion voices', drums: HAND_DRUMS.map(d => d.id) }
 ]
 
 export interface PercussionSettings {
+  levels?: Partial<Record<HandDrum, number>>
   on: boolean
   ensemble: Ensemble
   /** Which hand drums play (choosing an ensemble sets these). */
@@ -98,6 +104,7 @@ export interface BassSettings {
 }
 
 export interface BandSettings {
+  production?: boolean
   bass: BassSettings
   keys: KeysSettings
   organ: OrganSettings
@@ -133,8 +140,15 @@ export function sanitizeBand(input: unknown): BandSettings {
   const p = obj(s.percussion)
   const ensemble: Ensemble = ENSEMBLES.some((e) => e.id === p.ensemble) ? (p.ensemble as Ensemble) : 'gospel'
   const drums = obj(p.drums)
+  const levels = obj(p.levels)
+  const mix: Partial<Record<HandDrum, number>> = {}
+  for (const {id} of HAND_DRUMS) {
+    const v = levels[id]
+    if (typeof v === 'number' && Number.isFinite(v)) mix[id] = Math.max(0, Math.min(1, v))
+  }
   const bars = Array.isArray(o.drawbars) && o.drawbars.length === 9 ? o.drawbars : DEFAULT_BAND.organ.drawbars
   return {
+    ...(s.production===true?{production:true}:{}),
     bass: {
       on: b.on === true,
       style: BASS_STYLES.some((x) => x.id === b.style) ? (b.style as BassStyle) : DEFAULT_BAND.bass.style
@@ -151,6 +165,7 @@ export function sanitizeBand(input: unknown): BandSettings {
       rotary: ROTARY_MODES.some((x) => x.id === o.rotary) ? (o.rotary as RotaryMode) : DEFAULT_BAND.organ.rotary
     },
     percussion: {
+      ...(Object.keys(mix).length ? {levels:mix} : {}),
       on: p.on === true,
       ensemble,
       drums: p.drums && typeof p.drums === 'object'

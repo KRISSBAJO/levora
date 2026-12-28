@@ -1,9 +1,13 @@
 import type { IconName } from './components/Icon'
 
 export type RouteId =
+  | 'account'
   | 'home'
+  | 'studio'
   | 'live-stage'
   | 'drum-studio'
+  | 'beat-band'
+  | 'ai-studio'
   | 'groove-library'
   | 'pattern-editor'
   | 'setlists'
@@ -14,6 +18,7 @@ export type RouteId =
   | 'my-library'
   | 'settings'
   | 'help'
+  | 'credits'
 
 export interface NavItem {
   id: RouteId
@@ -29,6 +34,8 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { id: 'home', label: 'Home', icon: 'home', group: 'perform', phase: 1, purpose: 'Overview and quick access', planned: [] },
+  {id:'account',label:'Account',icon:'lock',group:'system',phase:9,purpose:'Operator profiles and cloud sign-in',planned:[]},
+  { id: 'studio', label: 'Studio', icon: 'wave', group: 'perform', phase: 8, purpose: 'Arrange and rehearse', planned: [] },
   {
     id: 'live-stage',
     label: 'Live Stage',
@@ -44,6 +51,8 @@ export const NAV_ITEMS: NavItem[] = [
       'Full-screen mode, keyboard shortcuts and performance lock'
     ]
   },
+  { id:'ai-studio',label:'AI Studio',icon:'spark',group:'create',phase:3,purpose:'Generate instrumental audio locally.',planned:[] },
+  { id:'beat-band',label:'Beat & Band',icon:'spark',group:'create',phase:3,purpose:'Arrange instruments, analyze recordings and mix a live band.',planned:[] },
   {
     id: 'drum-studio',
     label: 'Drum Studio',
@@ -92,7 +101,7 @@ export const NAV_ITEMS: NavItem[] = [
     id: 'setlists',
     label: 'Setlists',
     icon: 'list',
-    group: 'perform',
+    group: 'create',
     phase: 7,
     purpose: 'Prepare services and arrangements in advance.',
     planned: [
@@ -161,7 +170,7 @@ export const NAV_ITEMS: NavItem[] = [
 ]
 
 export const NAV_GROUPS: Record<NavItem['group'], string> = {
-  perform: 'Perform',
+  perform: 'Workspace',
   create: 'Create',
   band: 'Band',
   system: 'System'
@@ -179,6 +188,7 @@ export const HELP_ITEM: NavItem = {
 }
 
 export function findRoute(id: string | null | undefined): NavItem {
+  if (id === 'credits') return { ...HELP_ITEM, id, label: 'Credits', purpose: 'Sources and licenses' }
   if (id === 'help') return HELP_ITEM
   return NAV_ITEMS.find((n) => n.id === id) ?? NAV_ITEMS[0]
 }

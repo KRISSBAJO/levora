@@ -81,3 +81,28 @@ describe('Drum Studio', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('song.mp3: only .wav files are supported')
   })
 })
+
+it('saves an arrangement without replacing the live song or band', async()=>{
+  const bridge=renderStudio()
+  const before=await bridge.getSettings()
+  await userEvent.click(await screen.findByRole('button',{name:'Beat & band'}))
+  const panel=within(await screen.findByRole('region',{name:'Beat and band workspace'}))
+  await userEvent.click(panel.getByRole('button',{name:'Suggest chords'}))
+  await userEvent.click(panel.getByRole('button',{name:'Save copy'}))
+  expect(await panel.findByRole('button',{name:'Load on stage'})).toBeInTheDocument()
+  const after=await bridge.getSettings()
+  expect(after.stageSetlistId).toEqual(before.stageSetlistId)
+  expect(after.band).toEqual(before.band)
+  const reopened=createBrowserBridge(window.localStorage)
+  const saved=(await reopened.listLibrary('song')).find(s=>s.sections[0].chords==='C | F | G | C')
+  expect(saved).toBeDefined()
+  expect((await reopened.listGrooves()).some(g=>g.id===saved!.grooves[saved!.feel])).toBe(true)
+})
+
+it('lets an operator assign a library WAV to the selected drum',async()=>{
+  renderStudio()
+  await userEvent.upload(await screen.findByLabelText('Import WAV files'),wavFile('test-hit.wav'))
+  await userEvent.click(await screen.findByRole('button',{name:'Add test-hit to Snare'}))
+  expect(await screen.findByRole('button',{name:'test-hit assigned to Snare'})).toBeDisabled()
+})
+

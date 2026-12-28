@@ -18,15 +18,32 @@ const of = (hits: ReturnType<typeof percussionBar>, prefix: string) => hits.filt
 
 describe('virtual percussionist', () => {
   it('chooses the drums for each ensemble', () => {
-    expect(drumsFor('worship')).toEqual({ talking: false, congas: true, bongos: false, shekere: true, djembe: false })
+    expect(drumsFor('worship')).toEqual({ talking: false, congas: true, bongos: false, shekere: true, djembe: false, dundun:false,bata:false,agogo:false,ogene:false })
     expect(Object.values(drumsFor('full')).every(Boolean)).toBe(true)
     expect(DEFAULT_BAND.percussion.on).toBe(false)
     expect(sanitizeBand({ percussion: { on: true, ensemble: 'afrobeat' } }).percussion).toEqual({ on: true, ensemble: 'afrobeat', drums: drumsFor('afrobeat') })
     expect(sanitizeBand({ percussion: { ensemble: 'polka', drums: { congas: true, kazoo: true } } }).percussion).toEqual({
       on: false,
       ensemble: 'gospel',
-      drums: { talking: false, congas: true, bongos: false, shekere: false, djembe: false }
+      drums: { talking: false, congas: true, bongos: false, shekere: false, djembe: false, dundun:false,bata:false,agogo:false,ogene:false }
     })
+  })
+
+  it('answers Gángan with a lower drum and respects saved mix levels', () => {
+    const input = base({ensemble:'nigerian', drums:drumsFor('nigerian'), intensity:2})
+    expect(of(percussionBar(input),'talking').length).toBeGreaterThan(0)
+    expect(of(percussionBar({...input,barIndex:1}),'talking')).toHaveLength(0)
+    expect(of(percussionBar({...input,barIndex:1}),'dundun').some(h=>h.bend)).toBe(true)
+    expect(sanitizeBand({percussion:{levels:{ogene:2,bata:-1,invalid:1}}}).percussion.levels).toEqual({ogene:1,bata:0})
+    for(const drum of ['bata','agogo','ogene','dundun'] as const){
+      for(const beatsPerBar of [3,4,6,12]){
+        const solo=base({drums:{[drum]:true},beatsPerBar,compound:beatsPerBar>=6})
+        const hits=percussionBar(solo)
+        expect(hits.length).toBeGreaterThan(0)
+        expect(hits.every(h=>h.sound.startsWith(drum)&&h.at>=0&&h.at<beatsPerBar)).toBe(true)
+        expect(percussionBar({...solo,levels:{[drum]:0}})).toEqual([])
+      }
+    }
   })
 
   it('only plays the drums that are selected, and stays inside the bar', () => {

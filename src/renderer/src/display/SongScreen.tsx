@@ -35,7 +35,10 @@ export function SongScreen(){
     const timer=setInterval(()=>{ping();if(Date.now()-last>6000)put(undefined)},1500)
     const bye=()=>bus.postMessage('closed')
     window.addEventListener('pagehide',bye)
-    return ()=>{clearInterval(timer);window.removeEventListener('pagehide',bye);bus.close()}
+    // Esc is Panic here too, should the projector window have the keyboard.
+    const key=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!e.repeat)bus.postMessage('panic')}
+    window.addEventListener('keydown',key,true)
+    return ()=>{clearInterval(timer);window.removeEventListener('pagehide',bye);window.removeEventListener('keydown',key,true);bus.close()}
   },[])
   return <div className="song-screen" onDoubleClick={()=>void(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{})}>
     {data&&!data.opening&&<Slide data={data}/>}

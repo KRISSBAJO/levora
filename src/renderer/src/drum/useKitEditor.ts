@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   BUILT_IN_KIT_ID,
+  INSTRUMENTS,
   builtInKit,
   createKit,
   evenLayerCeilings,
@@ -213,6 +214,18 @@ export function useKitEditor() {
     }
   }, [])
 
+  const normalize = (name:string) => name.toLowerCase().replace(/^\d+[ _-]+/, '').replace(/[^a-z0-9]/g,'')
+  const matches = INSTRUMENTS.flatMap(({id,name})=>{
+    const hits=samples.filter(s=>normalize(s.name)===normalize(name))
+    return hits.length===1 ? [{id,sample:hits[0]}] : []
+  })
+  const buildMatchedKit = () => run(async()=>{
+    const draft=createKit('', 'Levora WAV kit')
+    for(const {id,sample} of matches){
+      draft.instruments[id].layers=[{maxVelocity:1,samples:[{sampleId:sample.id,name:sample.name}]}]
+    }
+    await adopt(draft,`Assigned ${matches.length} drums by filename. Click any drum to hear it.`)
+  })
   const newKit = () => run(async () => void (await adopt(createKit('', 'New kit'), 'New kit created. Drop WAV files on the drums to build it.')))
   const duplicate = () => run(async () => void (await adopt({ ...kit, id: '', name: `${kit.name.replace(/ \(built-in\)$/, '')} copy` })))
   const rename = (name: string) => edit((k) => ({ ...k, name: name.slice(0, 80) }))
@@ -253,6 +266,8 @@ export function useKitEditor() {
     addLayer,
     updateLayers,
     newKit,
+    buildMatchedKit,
+    matchCount:matches.length,
     duplicate,
     rename,
     remove,

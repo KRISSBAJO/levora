@@ -1,5 +1,5 @@
 /**
- * The virtual bass guitar's sound, synthesized (no recorded samples yet):
+ * The virtual bass guitar's synthesis fallback:
  * fingerstyle (round, warm), slap (bright thumb attack) and pick. Each note
  * is a small Web Audio graph started at an exact audio-clock time.
  */

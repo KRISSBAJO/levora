@@ -70,6 +70,7 @@ export function HelpPage({ onNavigate }: { onNavigate(id: RouteId): void }) {
   return (
     <div className="mx-auto max-w-5xl px-6 py-8 lg:px-10">
       <h1 className="text-3xl font-semibold tracking-tight">Help</h1>
+      <button className="studio-link" onClick={() => onNavigate('credits')}>Credits &amp; licenses</button>
       <p className="mt-1 text-muted">Guides and tutorials for running worship with Levora. Everything here works offline.</p>
 
       <input

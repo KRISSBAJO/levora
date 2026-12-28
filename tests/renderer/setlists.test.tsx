@@ -55,11 +55,11 @@ describe('Setlists', () => {
     await userEvent.click(within(service).getByRole('button', { name: 'Load on stage' }))
     const header = await screen.findByRole('button', { name: /Song: Way Maker/ })
     expect(header).toHaveTextContent('1/4')
-    expect(screen.getByText('72')).toBeInTheDocument()
+    expect(within(screen.getByRole('button',{name:'Tempo down'}).parentElement!).getByText('72')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Next song' }))
     await waitFor(() => expect(screen.getByRole('button', { name: /Song: This Kind God/ })).toBeInTheDocument())
-    expect(screen.getByText('118')).toBeInTheDocument()
+    expect(within(screen.getByRole('button',{name:'Tempo down'}).parentElement!).getByText('118')).toBeInTheDocument()
   })
 
   it('edits an arrangement: add, reorder and hold sections', async () => {

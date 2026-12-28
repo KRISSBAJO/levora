@@ -1,0 +1,56 @@
+.arranger{margin:auto;width:100%;max-width:1550px;min-height:100%;padding:20px clamp(16px,2.4vw,44px) 0;font-size:14px;display:flex;flex-direction:column;color:var(--text)}
+.arranger .arr-back{font-size:13px;color:var(--accent);font-weight:600;margin-bottom:4px}
+.arranger header{padding-bottom:14px;border-bottom:1px solid var(--line)}
+.arranger header,.arranger footer,.arr-band,.arr-title,.arranger label{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.arranger header div,.arr-title>input,.arranger footer p{flex:1}
+.arranger h2{font-size:28px;letter-spacing:-.04em;font-weight:750}
+.arranger small,.arranger h3{font-size:11px;letter-spacing:.1em;font-weight:700;text-transform:uppercase;color:var(--accent)}
+.arranger input:not([type=range],[type=checkbox]),.arranger select{border-radius:7px;background:var(--raised);padding:9px 12px;color:var(--text);border:1px solid var(--line-strong)}
+.arranger input{accent-color:var(--accent)}
+.arranger input[type=file]::file-selector-button{color:var(--accent);margin-right:12px;cursor:pointer}
+.arranger input[type=number]{width:84px}
+.arranger input[aria-label="Chord progression"]{flex:1}
+.arranger fieldset{display:grid;gap:14px;margin:18px 0;min-width:0;grid-template-columns:minmax(0,1fr)}
+.arr-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px}
+.arr-columns>div{display:grid;align-content:start;gap:10px;border:1px solid var(--line);border-radius:12px;padding:16px}
+.arranger p{font-size:12px;color:var(--muted)}
+.arr-grid{overflow:auto;max-height:215px;padding:10px;background:var(--bg);border-radius:10px}
+.arr-grid>div{display:grid;gap:4px;margin:4px 0;font-size:12px}
+.arr-grid button{height:22px;background:var(--raised);border-radius:4px}
+.arr-grid button[aria-pressed=true]{background:var(--accent)}
+.arr-grid button:hover{outline:1px solid var(--accent)}
+.arranger footer{border-top:1px solid var(--line);padding-top:16px}
+.arranger fieldset:disabled{opacity:.5}
+
+.song-analysis{border:1px solid var(--line-strong);border-radius:12px;padding:14px;margin-top:16px}
+.song-analysis summary{cursor:pointer;font-weight:700}
+.song-analysis summary span{color:var(--accent);font-size:12px;margin-left:14px}
+.song-analysis>p,.song-analysis>.arr-band,.song-analysis audio{margin:10px 0}
+.song-analysis audio{width:100%;height:38px}
+.song-analysis a{color:var(--accent);text-decoration:underline}
+.chord-chart{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:6px;max-height:175px;overflow:auto}
+.chord-chart div{display:flex;align-items:center;border-radius:6px;border:1px solid var(--line)}
+.chord-chart div.chosen{border-color:var(--accent)}
+.chord-chart button{width:34px;font-size:12px;color:var(--muted)}
+.chord-chart input:not([type=range],[type=checkbox]){min-width:0;width:100%;padding:6px}
+.chord-chart .uncertain{color:var(--accent)!important}
+.stem-desk{padding:14px;margin:12px 0;background:var(--bg);border-radius:10px}
+.stem-desk .arr-band{margin:12px 0}
+.stem-desk .arr-band input{flex:1;min-width:120px}
+.stem-desk .desk-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+.stem-desk .stem-save{grid-column:1/-1;font-size:12px;color:var(--accent)}
+.stem-desk [data-silent=true] strong{color:var(--muted)}
+.stem-desk output{font-size:12px;font-variant-numeric:tabular-nums}
+.stem-desk p{font-size:13px;color:var(--muted);margin-top:10px}
+
+.hy-build{display:grid;gap:10px;border-left:3px solid var(--accent);padding:12px 16px;background:var(--raised);border-radius:8px}
+.hy-build small,.stem-desk small{color:var(--accent);font-size:10px;letter-spacing:.12em;font-weight:750}
+.hy-build h3{margin-top:5px}
+.hy-build input[type=number]{width:68px}
+.hy-scenes{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+.hy-scenes button{border:1px solid var(--line-strong);padding:9px 13px;border-radius:7px;font-size:13px}
+.hy-scenes button:last-child{margin-left:auto;color:var(--accent)}
+.hy-scenes button[aria-pressed=true],.stem-desk .tool[aria-pressed=true]{background:var(--accent);color:#17120c}
+.stem-desk .desk-grid{margin-bottom:16px}
+.stem-desk .desk-grid>div{background:var(--surface)}
+.stem-desk .desk-grid>div[data-silent=false]{border-left:2px solid var(--accent)}

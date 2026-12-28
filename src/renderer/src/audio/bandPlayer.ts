@@ -24,7 +24,13 @@ export type BeatNote = (BassNote & { instrument: 'bass' }) | (KeysNote & { instr
 export type RotarySpeed = 'slow' | 'fast' | 'off'
 
 export class BandPlayer {
-  settings: BandSettings = DEFAULT_BAND
+  liveShift=0
+  private config: BandSettings = DEFAULT_BAND
+  get settings(){return this.config}
+  set settings(next:BandSettings){
+    if(JSON.stringify(next)!==JSON.stringify(this.config))this.barKey=''
+    this.config=next
+  }
   private barKey = ''
   private bar: BeatNote[] = []
   private keysVoicing: number[] = []
@@ -83,7 +89,7 @@ export class BandPlayer {
   }
 
   private parse(line: string): Chord[][] {
-    const t = this.settings.transpose
+    const t = this.settings.transpose + this.liveShift
     const key = `${t}|${line}`
     let c = this.lines.get(key)
     if (!c) {
@@ -120,7 +126,7 @@ export class BandPlayer {
   notesForBeat(state: LiveState, current: { groove: Groove; part: PartId; startBar: number } | null): BeatNote[] {
     const { bass, keys, organ, percussion } = this.settings
     if ((!bass.on && !keys.on && !organ.on && !percussion.on) || state.transport !== 'playing' || !current) return []
-    const key = `${state.bar}:${state.sectionIndex}:${state.barInSection}`
+    const key = `${this.liveShift}:${state.bar}:${state.sectionIndex}:${state.barInSection}`
     const live = this.following() ? this.liveChord!.symbol : null
     if (state.beat === 1 || key !== this.barKey) {
       // A new bar (or a new line-up): remember where the voice leading stood.
@@ -220,6 +226,7 @@ export class BandPlayer {
         swing: groove.swing,
         ensemble: percussion.ensemble,
         drums: percussion.drums,
+        levels: percussion.levels,
         intensity: state.intensity,
         part,
         seed: seed + 29

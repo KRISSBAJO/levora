@@ -79,7 +79,8 @@ describe('Groove Library', () => {
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search grooves' }), 'highlife')
     expect(screen.getByText('Igbo Highlife Praise 4/4')).toBeInTheDocument()
     expect(screen.getByText('Ghana Highlife Praise 4/4')).toBeInTheDocument()
-    expect(screen.queryByText('Soft Worship 4/4')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('main')).queryByText('Soft Worship 4/4')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('region', {name:'Playback'})).getByText('Soft Worship 4/4')).toBeInTheDocument()
 
     await userEvent.clear(screen.getByRole('searchbox', { name: 'Search grooves' }))
     const styles = screen.getByRole('navigation', { name: 'Styles' })

@@ -1,0 +1,7 @@
+.credits-list{font:16px/1.6 Manrope,system-ui,sans-serif;max-width:760px;margin:auto;padding:40px 24px;user-select:text}
+.credits-list h1{font-size:clamp(32px,4vw,52px);letter-spacing:-.05em;font-weight:700;margin:16px 0}
+.credits-list input{width:100%;background:transparent;color:inherit;border:1px solid var(--line-strong,#73675a);border-radius:12px;padding:14px;box-sizing:border-box;margin-bottom:18px;font:inherit}
+.credits-list article{padding:20px 0;border-top:1px solid var(--line,#353539)}
+.credits-list h2{font-weight:700;font-size:21px;margin:0}
+.credits-list p{color:var(--muted,#c7c4be);margin:6px 0 12px}
+.credits-list a{display:inline-block;color:var(--accent,#ffc482);margin-right:24px;text-decoration:underline;text-underline-offset:4px}

@@ -1,3 +1,4 @@
+import {africanSongs,repertoire} from '../live/repertoire'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Groove } from '@shared/groove'
 import { songItem, type LibraryItem, type LibraryKind, type PerformanceRecord, type ServiceTemplate, type Setlist, type Song } from '@shared/setlist'
@@ -106,7 +107,8 @@ export function LibraryProvider({
 
   // 'song:<id>' puts one song on the stage on its own (rehearsing a song).
   const stageId = settings?.stageSetlistId ?? ''
-  const single = stageId.startsWith('song:') ? songs.find((s) => s.id === stageId.slice(5)) : undefined
+  const starter = africanSongs.find(entry => 'starter:'+entry.song.id === stageId)?.song ?? repertoire.find(entry => 'starter:'+entry.song.id === stageId)?.song
+  const single = starter ?? (stageId.startsWith('song:') ? songs.find((s) => s.id === stageId.slice(5)) : undefined)
   const stageSetlist = useMemo<Setlist | null>(
     () =>
       single
@@ -114,7 +116,7 @@ export function LibraryProvider({
         : (setlists.find((s) => s.id === stageId) ?? null),
     [single, setlists, stageId]
   )
-  const stageSlots = useMemo(() => (stageSetlist ? setlistSlots(stageSetlist, songs) : []), [stageSetlist, songs])
+  const stageSlots = useMemo(() => (stageSetlist ? setlistSlots(stageSetlist, starter ? [starter] : songs) : []), [stageSetlist, songs, starter])
   const stageIndex = Math.min(settings?.stageSetlistIndex ?? 0, Math.max(0, stageSlots.length - 1))
   const slot = stageSlots[stageIndex] ?? null
 
@@ -128,7 +130,7 @@ export function LibraryProvider({
     if (!slot?.song) return { key: 'free', song: null, grooves: null }
     const scale = rehearsal.on ? rehearsal.tempoPercent / 100 : 1
     const song = { ...slot.song, bpm: Math.round(slot.song.bpm * scale) }
-    return { key: JSON.stringify(song), song, grooves: slot.grooves }
+    return { key: JSON.stringify([slot.songId,slot.grooves,song]), song, grooves: slot.grooves }
   }, [slot, rehearsal])
   const wantedRef = useRef(wanted)
   wantedRef.current = wanted

@@ -7,8 +7,15 @@ coverage/
 .DS_Store
 install.log
 *.tsbuildinfo
+.preview-profile/test-temp/
 
 # Local secrets (API keys) — never committed
 .env
 .env.*
 !.env.example
+
+# Reconstituted by npm run prepare:analysis before packaging
+src/renderer/public/models/*.onnx
+src/renderer/public/models/*.wasm
+
+/.levora-ai/

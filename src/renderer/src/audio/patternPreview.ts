@@ -1,11 +1,19 @@
+import {trackGain} from './songScore'
+import type {Section} from '../live/stageLogic'
 import { beatsInBar, type Groove, type PartId } from '@shared/groove'
 import { beatMs } from '../live/stageLogic'
 import { partHits, type Rand } from './grooveEngine'
-import type { PerformanceOutput } from './performance'
+import { BandPlayer } from './bandPlayer'
+import { initialLiveState } from '../live/stageLogic'
+import type { BandSettings } from '@shared/band/settings'
+import { scheduleBand, type PerformanceOutput } from './performance'
 import { BeatScheduler } from './scheduler'
 import { createTickSource, type TickSource } from './timer'
 
 export interface PreviewOptions {
+  sections?:Section[]
+  loopSection?:number
+  band?: BandSettings
   groove: Groove
   part: PartId
   bpm: number
@@ -29,11 +37,12 @@ export class PatternPreview {
   private scheduler: BeatScheduler
   private opts: PreviewOptions | null = null
   private beat = 0
+  private band = new BandPlayer()
   private recent: ScheduledBeat[] = []
   private listeners = new Set<() => void>()
 
   constructor(
-    private readonly output: Pick<PerformanceOutput, 'now' | 'outputLatency' | 'ensureRunning' | 'idle' | 'trigger' | 'stopAll'>,
+    private readonly output: Pick<PerformanceOutput, 'now' | 'outputLatency' | 'ensureRunning' | 'idle' | 'trigger' | 'stopAll' | 'playKeys' | 'playBass' | 'playOrgan' | 'playPerc' | 'setRotary' | 'playAccent'>,
     ticks: TickSource = createTickSource(),
     public rand: Rand = Math.random
   ) {
@@ -57,7 +66,8 @@ export class PatternPreview {
     const wasPlaying = this.playing
     this.opts = opts
     if (wasPlaying) return
-    this.beat = 0
+    this.band.reset()
+    this.beat = (opts.sections?.slice(0,opts.loopSection??0).reduce((n,s)=>n+s.bars,0)??0)*beatsInBar(opts.groove.timeSignature)
     this.recent = []
     this.emit()
     await this.output.ensureRunning()
@@ -99,18 +109,42 @@ export class PatternPreview {
   private onBeat(time: number, late: boolean): number | null {
     const o = this.opts
     if (!o) return null
-    const pattern = o.groove.parts[o.part]
+
     const perBar = beatsInBar(o.groove.timeSignature)
+    if(o.loopSection!==undefined && o.sections?.[o.loopSection]){
+      const start=o.sections.slice(0,o.loopSection).reduce((n,s)=>n+s.bars,0)*perBar
+      const end=start+o.sections[o.loopSection].bars*perBar
+      if(this.beat<start||this.beat>=end)this.beat=start
+    }
+    const bar = Math.floor(this.beat / perBar) + 1
+    const sections=o.sections
+    let local=bar,idx=0
+    if(sections?.length){
+      local=(bar-1)%sections.reduce((n,s)=>n+s.bars,0)+1
+      while(local>sections[idx].bars)local-=sections[idx++].bars
+    }
+    const section=sections?.[idx]
+    const intensity=section?.intensity??o.intensity
+    const part=section?(local===section.bars&&section.transition?section.transition:intensity>=4?'mainB':'mainA'):o.part
+    const pattern=o.groove.parts[part]
     const total = (pattern?.bars ?? 1) * perBar
-    const beat = this.beat % total
-    this.beat = beat + 1
+    const beat = ((local-1)*perBar+this.beat%perBar) % total
+    this.beat++
     const length = beatMs({ bpm: o.bpm, timeSignature: o.groove.timeSignature }) / 1000
     if (!late) {
-      for (const h of partHits(o.groove, o.part, Math.floor(beat / perBar), beat % perBar, o.intensity, this.rand)) {
-        this.output.trigger(h.sound, time + h.at * length + (h.shift ?? 0), { velocity: h.velocity, bus: 'drums' })
+      if (o.band) {
+        this.band.settings = o.band
+        const state = initialLiveState({bpm:o.bpm,timeSignature:o.groove.timeSignature})
+        scheduleBand(this.output,this.band,{...state,transport:'playing',bar,barInSection:local,sections:sections??state.sections,sectionIndex:idx,
+          beat:beat%perBar+1,feel:o.groove.feel,intensity,part},
+          {groove:o.groove,part,startBar:bar-local+1},time,length)
+      }
+      const gain=trackGain(o.groove,idx,'kit')
+      if(gain)for (const h of partHits(o.groove, part, Math.floor(beat / perBar), beat % perBar, intensity, this.rand)) {
+        this.output.trigger(h.sound, time + h.at * length + (h.shift ?? 0), { velocity: Math.min(1,h.velocity*gain), bus: 'drums' })
       }
     }
-    this.recent.push({ time, length, beat })
+    this.recent.push({ time, length, beat:sections?.length?this.beat-1:beat })
     if (this.recent.length > 8) this.recent.shift()
     return length
   }

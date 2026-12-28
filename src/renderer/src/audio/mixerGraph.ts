@@ -132,8 +132,18 @@ export class MixerGraph {
     this.limiter.ratio.value = 20
     this.limiter.attack.value = 0.001
     this.limiter.release.value = 0.1
-    this.main = gain()
-    this.master.connect(this.limiter).connect(this.main)
+    // Web Audio's compressor threshold isn't a hard peak ceiling. Reserve
+    // 3 dB after its automatic makeup gain for simultaneous band transients.
+    this.main = gain(dbToGain(-3))
+    // Web Audio clamps WaveShaper inputs at unity. A smooth knee catches
+    // overshoots while leaving the body of the signal at unity gain.
+    const safety=ctx.createWaveShaper()
+    safety.curve=Float32Array.from({length:4097},(_,i)=>{
+      const x=i/2048-1
+      const excess=Math.max(0,Math.abs(x)-.85)
+      return x-Math.sign(x)*excess*excess/.3
+    })
+    this.master.connect(this.limiter).connect(safety).connect(this.main)
     this.mainMeters = [analyser(), analyser()]
 
     // Effects.

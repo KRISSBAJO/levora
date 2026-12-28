@@ -1,3 +1,8 @@
+import {AiStudio} from './pages/AiStudio'
+import {Account} from './pages/Account'
+import {BandPage} from './drum/ArrangerPanel'
+import { Studio, Transport } from './pages/Studio'
+import { Credits } from './pages/Credits'
 import { HelpPage } from './help/HelpPage'
 import { MusiciansPage } from './band/MusiciansPage'
 import { AiPage } from './ai/AiPage'
@@ -13,6 +18,8 @@ import { Home } from './pages/Home'
 import { Planned } from './pages/Planned'
 import { Settings } from './pages/Settings'
 import { LiveStage } from './live/LiveStage'
+import { useEmergencyStop } from './live/useEmergencyStop'
+import { useStageTransport } from './audio/PerformanceContext'
 import { DrumStudio } from './drum/DrumStudio'
 import { GrooveLibrary } from './groove/GrooveLibrary'
 import { PatternEditor } from './groove/PatternEditor'
@@ -28,6 +35,12 @@ export function App() {
   const { settings, update } = useSettings()
   const [route, setRoute] = useState<RouteId>(routeFromHash)
   const [stageMode, setStageModeState] = useState(false)
+  useEmergencyStop()
+  const performing = useStageTransport() !== 'stopped'
+  // While the projector shows the stage, the stage stays loaded behind other pages:
+  // the screen stays up and the lyrics keep following the band.
+  const [screenLive, setScreenLive] = useState(false)
+  const onStage = route === 'live-stage'
   // Stage mode is full screen with no navigation: nothing on screen but the band.
   const setStageMode = useCallback((on: boolean) => {
     setStageModeState(on)
@@ -48,10 +61,12 @@ export function App() {
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
-  const expanded = (settings?.sidebarExpanded ?? true) && !compact
+  const [compactOpen, setCompactOpen] = useState(false)
+  const expanded = compact ? compactOpen : (settings?.sidebarExpanded ?? true)
   const toggleSidebar = useCallback(() => {
+    if (compact) return setCompactOpen(open => !open)
     if (settings) void update({ sidebarExpanded: !settings.sidebarExpanded })
-  }, [settings, update])
+  }, [compact, settings, update])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -80,12 +95,19 @@ export function App() {
         <Sidebar active={route} expanded={expanded} onNavigate={navigate} onToggle={toggleSidebar} />
       )}
       <div className="flex min-w-0 flex-1 flex-col">
-      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto" key={route}>
+      {settings && (onStage || screenLive) && (
+        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto" key="live-stage" hidden={!onStage}>
+          <ErrorBoundary area="Live Stage" resetKey="live-stage">
+            <LiveStage settings={settings} active={onStage} stageMode={stageMode} onStageModeChange={setStageMode} onScreenLive={setScreenLive} />
+          </ErrorBoundary>
+        </main>
+      )}
+      {!onStage && <main className="min-h-0 min-w-0 flex-1 overflow-y-auto" key={route}>
         <ErrorBoundary area={item.label} resetKey={route}>
-          {route === 'home' ? (
+          {route === 'account'? <Account/> : route === 'home' ? (
             <Home onNavigate={navigate} />
-          ) : route === 'live-stage' ? (
-            settings && <LiveStage settings={settings} stageMode={stageMode} onStageModeChange={setStageMode} />
+          ) : route === 'studio' ? (
+            <Studio onNavigate={navigate} />
           ) : route === 'ai-assistant' ? (
             <AiPage />
           ) : route === 'musicians' ? (
@@ -98,19 +120,26 @@ export function App() {
             <GrooveLibrary onNavigate={navigate} />
           ) : route === 'pattern-editor' ? (
             <PatternEditor />
+          ) : route === 'ai-studio' ? (
+            <AiStudio />
+          ) : route === 'beat-band' ? (
+            <BandPage />
           ) : route === 'drum-studio' ? (
             <DrumStudio />
           ) : route === 'my-library' ? (
             <MyLibrary onNavigate={navigate} />
           ) : route === 'settings' ? (
             <Settings />
+          ) : route === 'credits' ? (
+            <Credits />
           ) : route === 'help' ? (
             <HelpPage onNavigate={navigate} />
           ) : (
             <Planned item={item} />
           )}
         </ErrorBoundary>
-      </main>
+      </main>}
+      {!onStage && (performing || (route !== 'account' && route !== 'beat-band')) && <Transport onNavigate={navigate} />}
       <StatusBar />
       </div>
     </div>

@@ -56,7 +56,13 @@ export interface MidiFile {
   timeSignature: TimeSignature | null
 }
 
-export function parseMidi(input: ArrayBuffer | Uint8Array): MidiFile {
+export interface MidiDetails {
+  bpm?:number
+  meter?:string
+  words:{tick:number;text:string}[]
+  notes:(MidiNote & {duration:number;track:number})[]
+}
+export function parseMidi(input: ArrayBuffer | Uint8Array, details?:MidiDetails): MidiFile {
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input)
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const str = (at: number): string => String.fromCharCode(...bytes.subarray(at, at + 4))
@@ -83,6 +89,7 @@ export function parseMidi(input: ArrayBuffer | Uint8Array): MidiFile {
 
     let p = start
     let tick = 0
+    const active=new Map<number,MidiDetails['notes'][number]>()
     let status = 0
     const varLen = (): number => {
       let v = 0
@@ -110,6 +117,16 @@ export function parseMidi(input: ArrayBuffer | Uint8Array): MidiFile {
       if (b === 0xff) {
         const type = bytes[p++]
         const len = varLen()
+        if(p+len>end)throw new MidiError('Incomplete MIDI event')
+        if(details){
+          if(type===0x58 && len>=2){
+            const meter=bytes[p]+'/'+2**bytes[p+1]
+            if(details.meter && meter!==details.meter)throw new MidiError('Split mixed meters before importing.')
+            details.meter=meter
+          }
+          if(type===0x51 && len===3 && !details.bpm)details.bpm=60000000/(bytes[p]*65536+bytes[p+1]*256+bytes[p+2])
+          if(type===5)details.words.push({tick,text:new TextDecoder().decode(bytes.subarray(p,p+len))})
+        }
         if (type === 0x58 && len >= 2 && !timeSignature) {
           const sig = `${bytes[p]}/${2 ** bytes[p + 1]}` as TimeSignature
           if (TIME_SIGNATURES.includes(sig)) timeSignature = sig
@@ -119,7 +136,8 @@ export function parseMidi(input: ArrayBuffer | Uint8Array): MidiFile {
         continue
       }
       if (b === 0xf0 || b === 0xf7) {
-        p += varLen()
+        const size=varLen()
+        p += size
         continue
       }
       const kind = b & 0xf0
@@ -128,6 +146,17 @@ export function parseMidi(input: ArrayBuffer | Uint8Array): MidiFile {
       const d1 = bytes[p]
       const d2 = bytes[p + 1]
       p += dataBytes
+      if(p>end)throw new MidiError('Incomplete MIDI note')
+      if(details && channel!==9 && (kind===0x80||kind===0x90)){
+        const id=128*channel+d1,prev=active.get(id)
+        if(prev)prev.duration=Math.max(1,tick-prev.tick)
+        active.delete(id)
+        if(kind===0x90 && d2>0){
+          const note={tick,channel,note:d1,velocity:d2,duration:division,track:tr}
+          active.set(id,note)
+          details.notes.push(note)
+        }
+      }
       if (kind === 0x90 && d2 > 0) notes.push({ tick, channel, note: d1, velocity: d2 })
     }
   }

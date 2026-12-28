@@ -1,0 +1,20 @@
+.account-page{min-height:100%;background:#fff;color:#15141b;display:flex;flex-direction:column;align-items:center;padding:40px 24px 32px;gap:54px;font:15px/1.5 "Segoe UI",sans-serif}
+.account-page header{display:grid;justify-items:center;font-size:19px;font-weight:750;letter-spacing:-.7px}
+.account-page header svg{color:#16151c}
+.account-page section{width:min(448px,100%)}
+.account-page h1{font-size:32px;line-height:1.18;letter-spacing:-1.2px;font-weight:700}
+.account-page :is(p,small,footer){color:#595967}
+.account-page p{margin:12px 0 28px}
+.account-page label{display:block;font-weight:600;font-size:14px;margin:18px 0}
+.account-page input,.account-page code{display:block;width:100%;border:1px solid #c8c7cd;border-radius:7px;padding:13px 16px;margin-top:6px;color:#131218;background:#fff;font-size:15px;font-weight:400;user-select:text;overflow-wrap:anywhere}
+.account-page input:focus{outline:4px solid #1312180c;border-color:#131218}
+.account-page button,.account-page a{font-weight:600;cursor:pointer;color:#14131a;text-decoration:underline;text-underline-offset:4px}
+.account-page fieldset>button:not(.auth-main){display:block;margin:12px auto;font-size:14px}
+.account-page .auth-main{display:block;width:100%;padding:14px;border-radius:16px;text-align:center;background:#c3a6ff;margin:36px 0 22px;text-decoration:none}
+.account-page .auth-main:hover{background:#b294f6}
+.account-page footer{margin-top:auto;text-align:center;font-size:14px;display:grid;gap:14px}
+.account-page .steps{display:flex;gap:6px;margin-bottom:8px}
+.account-page .steps i{height:4px;border-radius:3px;background:#eae9ed;flex:1}
+.account-page .steps i[data-on=true]{background:#131218}
+.account-page small{display:block;margin-bottom:32px}
+.account-page [role=status]{background:#f4f1fc;padding:12px;border-radius:8px;color:#3c285b}

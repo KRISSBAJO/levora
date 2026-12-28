@@ -41,7 +41,9 @@ export interface StageSong {
   autoEnding: boolean
 }
 
+import {advanceDirector,direct,type Command,type Director} from './director'
 export interface LiveState {
+  director?:Director
   transport: Transport
   bpm: number
   timeSignature: TimeSignature
@@ -50,6 +52,7 @@ export interface LiveState {
   beat: number
   barInSection: number
   sectionIndex: number
+  nextSection: number | null
   sections: Section[]
   countInBars: 1 | 2
   /** Beats left in the count-in. */
@@ -113,6 +116,7 @@ export function initialLiveState(opts: { bpm: number; timeSignature: TimeSignatu
     beat: 1,
     barInSection: 1,
     sectionIndex: 0,
+    nextSection: null,
     sections: opts.sections ?? DEMO_SECTIONS,
     countInBars: 1,
     countInLeft: 0,
@@ -150,6 +154,8 @@ function songStart(state: LiveState): LiveState {
 }
 
 export type LiveAction =
+  | {type:'direct';command:Command}
+  | {type:'cancelCue'}
   | { type: 'play' }
   | { type: 'count-in' }
   | { type: 'stop' }
@@ -175,7 +181,18 @@ const clampBpm = (n: number): number => Math.round(Math.min(MAX_TEMPO, Math.max(
 const clampIntensity = (n: number): number => Math.min(MAX_INTENSITY, Math.max(MIN_INTENSITY, n))
 
 function atTop(state: LiveState): LiveState {
-  return { ...state, bar: 1, beat: 1, barInSection: 1, sectionIndex: 0, countInLeft: 0 }
+  return { ...state, director:undefined, bar: 1, beat: 1, barInSection: 1, sectionIndex: 0, nextSection: null, countInLeft: 0 }
+}
+
+function cueSection(state: LiveState, index: number): LiveState {
+  const section = state.sections[index]
+  return {
+    ...state, sectionIndex: index, barInSection: 1, nextSection: null,
+    feel: section.feel ?? state.feel,
+    intensity: section.intensity ?? state.intensity,
+    targetIntensity: section.intensity ?? state.targetIntensity,
+    repeat: !!section.hold
+  }
 }
 
 export function liveReducer(state: LiveState, action: LiveAction): LiveState {
@@ -184,11 +201,11 @@ export function liveReducer(state: LiveState, action: LiveAction): LiveState {
   switch (action.type) {
     case 'play':
       if (state.transport !== 'stopped') return state
-      return { ...atTop(state), transport: 'playing', activeEvent: null }
+      return { ...state, transport: 'playing', activeEvent: null }
 
     case 'count-in':
       if (state.transport !== 'stopped') return state
-      return { ...atTop(state), transport: 'count-in', countInLeft: state.countInBars * beatsPerBar(state.timeSignature) }
+      return { ...state, transport: 'count-in', countInLeft: state.countInBars * beatsPerBar(state.timeSignature) }
 
     case 'stop':
       return songStart({ ...atTop(state), transport: 'stopped', queuedEvent: null, activeEvent: null, nextFeel: null })
@@ -225,8 +242,10 @@ export function liveReducer(state: LiveState, action: LiveAction): LiveState {
       })
     }
 
+    case 'direct':return direct(state,action.command)
+    case 'cancelCue':return {...state,director:{...state.director,pending:undefined}}
     case 'tick':
-      return tick(state)
+      return advanceDirector(tick(state),beatsPerBar(state.timeSignature))
 
     case 'feel':
       if (state.transport === 'stopped') return { ...state, feel: action.feel, nextFeel: null }
@@ -242,10 +261,10 @@ export function liveReducer(state: LiveState, action: LiveAction): LiveState {
       return { ...state, queuedEvent: state.queuedEvent === action.event ? null : action.event }
 
     case 'build':
-      return { ...state, targetIntensity: clampIntensity(state.targetIntensity + 1) }
-
-    case 'bring-down':
-      return { ...state, targetIntensity: clampIntensity(state.targetIntensity - 1) }
+    case 'bring-down': {
+      const targetIntensity = clampIntensity(state.targetIntensity + (action.type === 'build' ? 1 : -1))
+      return { ...state, targetIntensity, intensity: state.transport === 'playing' ? state.intensity : targetIntensity }
+    }
 
     case 'repeat':
       return { ...state, repeat: !state.repeat }
@@ -257,17 +276,17 @@ export function liveReducer(state: LiveState, action: LiveAction): LiveState {
       return { ...state, bpm: clampBpm(action.bpm) }
 
     case 'jump-section': {
-      if (action.index < 0 || action.index >= state.sections.length) return state
-      const target = state.sections[action.index]
-      return { ...state, sectionIndex: action.index, barInSection: 1, repeat: target.hold ? true : state.repeat }
+      if (!Number.isInteger(action.index) || !state.sections[action.index] || state.activeEvent === 'ending') return state
+      if (state.transport !== 'playing') return cueSection(state, action.index)
+      return { ...state, nextSection: state.nextSection === action.index ? null : action.index }
     }
 
     case 'lock':
       return { ...state, locked: action.locked }
 
     case 'set-time-signature':
-      // Changing meter mid-song would throw the band; only while stopped.
-      if (state.transport !== 'stopped' || !TIME_SIGNATURES.includes(action.timeSignature)) return state
+      // A late settings effect must never replace a restored song's meter.
+      if (state.songTitle || state.transport !== 'stopped' || !TIME_SIGNATURES.includes(action.timeSignature)) return state
       if (state.timeSignature === action.timeSignature) return state
       return { ...state, timeSignature: action.timeSignature }
 
@@ -286,7 +305,11 @@ function tick(state: LiveState): LiveState {
   if (state.transport === 'count-in') {
     const left = state.countInLeft - 1
     if (left > 0) return { ...state, countInLeft: left, beat: state.beat + 1 }
-    return { ...atTop(state), transport: 'playing' }
+    return {
+      ...state, transport: 'playing', beat: 1, countInLeft: 0,
+      feel: state.nextFeel ?? state.feel, nextFeel: null,
+      activeEvent: state.queuedEvent, queuedEvent: null
+    }
   }
   if (state.transport !== 'playing') return state
 
@@ -300,10 +323,20 @@ function tick(state: LiveState): LiveState {
 
   let { sectionIndex, barInSection } = state
   const section = state.sections[sectionIndex]
+  // Catch a vamp requested on the final beat before the section rolls over.
+  const pending=state.director?.pending
+  if(pending?.cue==='vamp'&&barInSection===section.bars&&state.nextSection===null){
+    state=direct(state,{...pending,when:'now'})
+  }
   const last = sectionIndex === state.sections.length - 1
   let songOver = false
-  if (barInSection < section.bars) {
+  if (state.nextSection !== null) {
+    sectionIndex = state.nextSection
+    barInSection = 1
+  } else if (barInSection < section.bars) {
     barInSection += 1
+  } else if (state.director?.vamp) {
+    barInSection=Math.max(1,section.bars-1)
   } else if (!state.repeat && last && state.autoEnding) {
     // The arrangement is finished: one bar of ending, then stop.
     songOver = true
@@ -320,10 +353,10 @@ function tick(state: LiveState): LiveState {
         : state.intensity
   let targetIntensity = state.targetIntensity
   let feel = state.nextFeel ?? state.feel
-  let repeat = state.repeat
+  let repeat = state.nextSection === null ? state.repeat : false
 
   // A new section brings its own feel, intensity and hold (the operator can still change them).
-  const entered = sectionIndex !== state.sectionIndex ? state.sections[sectionIndex] : null
+  const entered = state.nextSection !== null || sectionIndex !== state.sectionIndex ? state.sections[sectionIndex] : null
   if (entered) {
     if (entered.feel && !state.nextFeel) feel = entered.feel
     if (entered.intensity) {
@@ -336,13 +369,15 @@ function tick(state: LiveState): LiveState {
   // The saved transition plays in a section's last bar, unless the operator queued something or it is held.
   const now = state.sections[sectionIndex]
   let activeEvent: BarEvent | null = songOver ? 'ending' : state.queuedEvent
-  if (!activeEvent && !repeat && now.transition && barInSection === now.bars && !(last && !state.autoEnding)) {
+  if (!activeEvent && !repeat && !state.director?.vamp && now.transition && barInSection === now.bars && !(sectionIndex === state.sections.length - 1 && !state.autoEnding)) {
     activeEvent = now.transition
   }
 
   return {
     ...state,
     bar: state.bar + 1,
+    director: state.nextSection!==null && state.director?.vamp ? {...state.director,vamp:false}:state.director,
+    nextSection: null,
     beat: 1,
     sectionIndex,
     barInSection,
@@ -361,6 +396,7 @@ export function describeNext(state: LiveState): string {
   if (state.transport === 'stopped') return 'Ready. Press Play or Count In.'
   if (state.transport === 'count-in') return `Counting in… ${state.countInLeft} to go`
   const parts: string[] = []
+  if (state.nextSection !== null) parts.push(state.sections[state.nextSection].name)
   if (state.queuedEvent) parts.push(EVENT_LABEL[state.queuedEvent])
   if (state.nextFeel) parts.push(`switch to ${state.nextFeel === 'praise' ? 'Praise' : 'Worship'}`)
   if (state.targetIntensity !== state.intensity) {

@@ -22,7 +22,7 @@ window.LEVORA_SITE = {
 
   /* The pricing line in the FAQ and the call to action. */
   pricingNote:
-    'Pricing will be announced before general release. Churches can start with early access now.',
+    'Pricing will be announced before general release.',
 
   /* The user guide (generated from the in-app Help). */
   guideUrl: 'https://github.com/KRISSBAJO/levora/blob/main/docs/USER_GUIDE.md'

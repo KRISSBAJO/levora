@@ -1,0 +1,17 @@
+{
+  "prompt": "Instrumental Nigerian fast praise, Yoruba juju and gospel highlife. Punchy acoustic kit and nimble picked bass, gangan talking drum answering the snare, shekere and agogo, syncopated clean guitars, gospel piano, Hammond swells and bright brass stabs. Percussion break, rolling fill, full band return. Warm wide studio mix, no vocals or speech.",
+  "lyrics": "[Instrumental]",
+  "vocal_language": "unknown",
+  "audio_duration": 20,
+  "bpm": 138,
+  "key_scale": "D Major",
+  "time_signature": "4",
+  "batch_size": 1,
+  "inference_steps": 8,
+  "model": "acestep-v15-turbo",
+  "audio_format": "wav",
+  "thinking": false,
+  "use_cot_caption": false,
+  "use_cot_language": false,
+  "use_format": false
+}

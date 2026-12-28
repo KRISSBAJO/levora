@@ -1,0 +1,20 @@
+.airoom{max-width:1260px;margin:auto;padding:clamp(18px,4vw,60px);color:var(--text)}
+.airoom header,.aifields{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.airoom h1{font-size:38px;font-weight:750;letter-spacing:-.05em}
+.airoom h2{font-size:22px;font-weight:650;margin:8px 0 18px}
+.airoom small{color:var(--accent);font-weight:700;letter-spacing:.13em;text-transform:uppercase}
+.aigrid{display:grid;grid-template-columns:1.55fr 1fr;gap:18px;margin-top:26px}
+.airoom article{padding:24px;background:var(--surface);border:1px solid var(--line);border-radius:16px}
+.airoom article+article{margin-top:18px}
+.airoom :is(input,textarea,select,button,a){font-size:14px;background:var(--raised);border:1px solid var(--line-strong);border-radius:9px;padding:10px 14px}
+.airoom textarea,.airoom audio{width:100%;margin:18px 0}
+.airoom textarea{line-height:1.7;min-height:195px}
+.airoom label,.airoom p{color:var(--muted);font-size:14px;line-height:1.6}
+.airoom label{flex:1}
+.airoom :is(input,select){display:block;width:100%;color:var(--text);margin-top:6px}
+.airoom .make{background:var(--accent);color:#181311;font-weight:700;width:100%;margin-top:24px;padding:14px}
+.airoom button:disabled{opacity:.5}
+.airoom p{margin:14px 0}
+@media(max-width:910px){.aigrid{grid-template-columns:1fr}}
+
+.ai-takes{display:grid;gap:12px}.ai-takes input{max-width:100%;min-width:0}.aigrid aside,.ai-takes label{min-width:0}.airoom article a,.airoom article button{display:inline-block;margin:3px 4px 3px 0}

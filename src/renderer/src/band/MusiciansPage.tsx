@@ -229,13 +229,21 @@ function PercussionCard({ band, set, onNavigate }: { band: BandSettings; set(pat
           </button>
         ))}
       </div>
-      <h3 className="mt-5 text-sm font-semibold">Drums in the ensemble</h3>
+      <h3 className="mt-5 text-sm font-semibold">Percussion mix</h3>
       <div className="mt-2 grid grid-cols-2 gap-2">
         {HAND_DRUMS.map((d) => (
-          <label key={d.id} className="flex items-center justify-between gap-2 rounded-xl border border-line px-3 py-2 text-sm font-medium">
-            {d.name}
-            <Switch label={d.name} checked={perc.drums[d.id]} onChange={(v) => setPerc({ drums: { ...perc.drums, [d.id]: v } })} />
-          </label>
+          <div key={d.id} className="min-w-0 rounded-xl border border-line px-3 py-2 text-sm font-medium">
+            <label className="flex items-center justify-between gap-2">
+              {d.name}
+              <Switch label={d.name} checked={perc.drums[d.id]} onChange={(v) => setPerc({ drums: { ...perc.drums, [d.id]: v } })} />
+            </label>
+            <div className="mt-2 flex items-center gap-2 text-xs text-muted">
+              <input type="range" min="0" max="100" aria-label={d.name+' volume'} className="w-full min-w-0 accent-accent"
+                value={Math.round((perc.levels?.[d.id] ?? 1)*100)}
+                onChange={e=>setPerc({levels:{...perc.levels,[d.id]:Number(e.target.value)/100}})}/>
+              <span>{Math.round((perc.levels?.[d.id] ?? 1)*100)}%</span>
+            </div>
+          </div>
         ))}
       </div>
       {none && <p className="mt-2 text-sm text-danger">No drums selected: the percussionist has nothing to play.</p>}
@@ -246,8 +254,9 @@ function PercussionCard({ band, set, onNavigate }: { band: BandSettings; set(pat
         </button>
       </div>
       <p className="mt-4 text-xs text-muted">
-        Needs no chords: plays with the drummer from the first bar, in 4/4, 3/4 and the 6/8 and 12/8 bell feel. Gets busier with intensity, the
-        talking drum calling from intensity 3; it carries the groove through drum breaks and rolls into each new section. Synthesized for now.
+        Nigerian Praise brings the recorded Nigerian talking drum in from the start.
+        In other ensembles it joins at intensity 3. Mix changes take effect on the next bar.
+        {' '}<button className="studio-link" onClick={() => onNavigate('credits')}>Sample credits</button>
       </p>
     </Card>
   )
@@ -275,6 +284,7 @@ function TryPercussion({ perc }: { perc: PercussionSettings }) {
         swing: 0,
         ensemble: perc.ensemble,
         drums: perc.drums,
+        levels: perc.levels,
         intensity: [2, 3, 4, 4, 4][bar],
         part,
         seed: bar

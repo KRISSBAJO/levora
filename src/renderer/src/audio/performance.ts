@@ -1,3 +1,8 @@
+import {playDirector,replacesKit} from './directorPlayer'
+import {isolated} from '../live/director'
+import {playScore,trackGain} from './songScore'
+import {themes} from './carolThemes'
+import {accents,type Accent} from './sessionMix'
 import type { TimeSignature } from '@shared/types'
 import { beatMs, initialLiveState, liveReducer, type LiveAction, type LiveState } from '../live/stageLogic'
 import { BandPlayer } from './bandPlayer'
@@ -17,10 +22,12 @@ export interface PerformanceOutput {
   ensureRunning(): Promise<void>
   idle(): void
   trigger(sound: DrumSound, time: number, opts: { velocity: number; bus: 'drums' | 'click' }): void
-  stopAll(fadeSeconds?: number): void
+  stopAll(fadeSeconds?: number,at?:number): void
   panic(): void
   onReset(listener: (now: number) => void): () => void
   /** The virtual bass guitar (absent in tests that only need drums). */
+  featureLead?(on:boolean,time:number):void
+  playAccent?(note:Accent,time:number,length:number):void
   playBass?(note: BassNoteSpec, time: number): void
   /** The virtual keyboard. */
   playKeys?(note: KeysNoteSpec, time: number): void
@@ -41,6 +48,8 @@ export interface PerformanceStats {
 
 /** State the operator changes that should show immediately, not on the next beat. */
 const INSTANT_KEYS = [
+  'director',
+  'nextSection',
   'nextFeel',
   'queuedEvent',
   'targetIntensity',
@@ -80,8 +89,16 @@ export class PerformanceController {
   private metronome = false
   /** The drummer. Its groove source and randomness can be replaced (tests, the groove library). */
   readonly groove = new GroovePlayer()
+  /** Pattern at the speakers, separate from the scheduler's lookahead. */
+  private audible: GroovePlayer['current'] = null
+  displayedPattern() {
+    if (this.display.transport === 'playing' && this.audible) return this.audible
+    const next = this.upcoming()
+    return next && { ...next, startBar: 1 }
+  }
   /** The rest of the band, on the same clock as the drummer. */
   readonly band = new BandPlayer()
+  melodyGuide = true
   private offReset: () => void
   readonly stats: PerformanceStats = { beats: 0, lateBeats: 0, startedAt: null }
 
@@ -169,6 +186,13 @@ export class PerformanceController {
     const before = this.state
     this.state = liveReducer(this.state, action)
     if (this.state === before) return
+    if(action.type==='direct'&&action.command.when==='now'&&!this.state.director?.pending){
+      this.band.liveShift=this.state.director?.shift??0
+      this.output.featureLead?.(['sax','flute','bells'].includes(this.state.director?.active?.cue??''),this.output.now())
+      if(this.state.director?.active!==before.director?.active&&!this.firstBeat)
+        playDirector(this.output,this.band,this.state,this.output.now()+.005,beatMs(this.state)/1000,
+          this.groove.current?trackGain(this.groove.current.groove,this.state.sectionIndex,'kit'):1,true)
+    }
     const by = this.by
     for (const l of this.actionListeners) l(action, by)
 
@@ -216,6 +240,9 @@ export class PerformanceController {
   }
 
   private halt(panic: boolean): void {
+    this.audible = null
+    this.output.featureLead?.(false,this.output.now())
+    this.band.liveShift=0
     this.startToken++
     this.scheduler.stop()
     for (const t of this.pending) clearTimeout(t)
@@ -235,6 +262,8 @@ export class PerformanceController {
       this.state = liveReducer(this.state, { type: 'tick' })
     }
     const state = this.state
+    this.band.liveShift=state.director?.shift??0
+    this.output.featureLead?.(['sax','flute','bells'].includes(state.director?.active?.cue??''),time)
 
     if (state.transport === 'stopped') {
       // The ending has finished. Let the last crash ring; just stop scheduling.
@@ -258,22 +287,16 @@ export class PerformanceController {
     } else {
       this.stats.beats++
       const length = beatMs(state) / 1000
+      const drumGain=now?trackGain(now.groove,state.sectionIndex,'kit'):1
+      const solo=isolated(state.director?.active?.cue)
       for (const hit of hits) {
-        this.output.trigger(hit.sound, time + hit.at * length + (hit.shift ?? 0), { velocity: hit.velocity, bus: hit.bus })
+        if(hit.bus==='drums'&&(!drumGain||solo||replacesKit(state)))continue
+        this.output.trigger(hit.sound, time + hit.at * length + (hit.shift ?? 0), { velocity: hit.bus==='click'?hit.velocity:Math.min(1,hit.velocity*drumGain), bus: hit.bus })
       }
-      if (this.output.playBass || this.output.playKeys || this.output.playOrgan || this.output.playPerc) {
-        const drawbars = this.band.settings.organ.drawbars
-        for (const n of this.band.notesForBeat(state, now)) {
-          const at = time + n.at * length
-          const duration = ('length' in n ? n.length : 0) * length
-          if (n.instrument === 'bass') this.output.playBass?.({ midi: n.midi, duration, velocity: n.velocity, tone: n.tone, slideFrom: n.slideFrom }, at)
-          else if (n.instrument === 'hand') this.output.playPerc?.({ sound: n.sound, velocity: n.velocity, pitch: n.pitch, bend: n.bend }, at)
-          else if (n.instrument === 'keys') this.output.playKeys?.({ midi: n.midi, duration, velocity: n.velocity, voice: n.voice, swell: n.swell }, at)
-          else if (n.instrument === 'organ') this.output.playOrgan?.({ midi: n.midi, duration, velocity: n.velocity, drawbars, swell: n.swell }, at)
-        }
-        const rotary = this.band.takeRotary()
-        if (rotary) this.output.setRotary?.(rotary, time)
+      if (!solo&&(this.output.playBass || this.output.playKeys || this.output.playOrgan || this.output.playPerc)) {
+        scheduleBand(this.output, this.band, state, now, time, length, this.melodyGuide)
       }
+      playDirector(this.output,this.band,state,time,length,drumGain)
     }
     this.prevBeatState = shown
     this.showAt(time, shown)
@@ -282,8 +305,10 @@ export class PerformanceController {
 
   /** Shows `state` when the beat at `time` reaches the speakers. */
   private showAt(time: number, state: LiveState): void {
+    const pattern = state.transport === 'playing' ? this.groove.current : null
     const delayMs = (time + this.output.outputLatency - this.output.now()) * 1000
     const apply = (): void => {
+      this.audible = pattern
       // Keep anything the operator changed after this beat was scheduled.
       const instant: Partial<LiveState> = {}
       for (const k of INSTANT_KEYS) (instant as Record<string, unknown>)[k] = this.state[k]
@@ -302,4 +327,51 @@ export class PerformanceController {
     this.offReset()
     this.listeners.clear()
   }
+}
+
+export function scheduleBand(output: Partial<PerformanceOutput>, band: BandPlayer, state: LiveState,
+  now: Parameters<BandPlayer['notesForBeat']>[1], time: number, length: number, guide?:boolean): void {
+  const drawbars = band.settings.organ.drawbars
+  const production=band.settings.production && state.transport==='playing' && now && now.groove.fullBand && now.part!=='break'
+  const percussionOnly=production && state.sections[state.sectionIndex]?.name==='Percussion'
+  const praise=production && band.settings.percussion.ensemble==='nigerian' && state.timeSignature==='4/4'
+  const intro=praise && state.sections[state.sectionIndex]?.name==='Intro' && now?.part!=='ending'
+  const opening=intro && state.barInSection===1
+  const turn=now?.part==='fill'||now?.part==='fillLong'
+  const theme=state.transport==='playing' && now && now.part!=='break' && now.part!=='ending' ? themes.get(now.groove.description??'') : undefined
+  if(theme && now)playScore(output,band,state,now.groove,time,length,guide)
+  if(production && !percussionOnly && now && !opening && !theme){
+    const chord=band.chordNow(state)
+    if(chord)for(const note of accents(chord,state.beat,state.barInSection,state.intensity,state.feel==='worship',now.part==='ending'))
+      if(!praise || !turn || state.beat<3)output.playAccent?.(note,time,length)
+  }
+  for (const n of band.notesForBeat(state, now)) {
+    if(theme && n.instrument!=='hand')continue
+    if(theme && now && n.instrument==='hand'){
+      const gain=trackGain(now.groove,state.sectionIndex,'percussion')
+      if(gain && state.sections[state.sectionIndex]?.name!=='Intro')
+        output.playPerc?.({sound:n.sound,velocity:Math.min(1,n.velocity*gain*.42),pitch:n.pitch,bend:n.bend},time+n.at*length)
+      continue
+    }
+    if(percussionOnly && n.instrument!=='hand')continue
+    // Let the drums call, guitar answer and the bass land before the keys.
+    if(intro && n.instrument!=='hand' && (state.barInSection<=2 ||
+      n.instrument==='organ' || (n.instrument==='keys' && state.barInSection<4)))continue
+    if(praise && now?.part!=='ending'){
+      if(n.instrument==='organ' && state.intensity<=3 && state.barInSection%2===1)continue
+      if(turn && state.beat>=3 && (n.instrument==='keys'||n.instrument==='organ'))continue
+    }
+    const pocket=praise ? {keys:.012,organ:.018,hand:.003,bass:0}[n.instrument] : 0
+    const at = time + n.at * length + pocket
+    const duration = ('length' in n ? n.length : 0) * length
+    if (n.instrument === 'bass') output.playBass?.({ midi: n.midi, duration, velocity: praise ? n.velocity*0.76 : n.velocity, tone: n.tone, slideFrom: n.slideFrom }, at)
+    else if (n.instrument === 'hand') {
+      const balance=praise?(n.sound==='talking'?1.14:.8):1
+      output.playPerc?.({ sound: n.sound, velocity: Math.min(1,n.velocity*balance), pitch: n.pitch, bend: n.bend }, at)
+    }
+    else if (n.instrument === 'keys') output.playKeys?.({ midi: n.midi, duration, velocity: praise ? n.velocity*0.83 : n.velocity, voice: n.voice, swell: n.swell }, at)
+    else if (n.instrument === 'organ') output.playOrgan?.({ midi: n.midi, duration, velocity: praise ? n.velocity*0.76 : n.velocity, drawbars, swell: n.swell }, at)
+  }
+  const rotary = band.takeRotary()
+  if (rotary) output.setRotary?.(rotary, time)
 }

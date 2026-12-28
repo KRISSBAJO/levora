@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../../src/renderer/src/App'
@@ -47,6 +47,20 @@ describe('App shell', () => {
     expect(window.location.hash).toBe('#/marketplace')
   })
 
+  it('opens Studio, cues a section and keeps the transport on Home', async () => {
+    renderApp()
+    await userEvent.click(await navButton('Studio'))
+    const bridge = await screen.findByRole('button', { name: /Bridge.*8.*bars/ })
+    await userEvent.click(bridge)
+    expect(bridge).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(screen.getByRole('button', {name:'Faster'}))
+    expect(screen.getByRole('button', {name:'Focus'})).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getAllByText(/73 BPM/)).toHaveLength(2)
+    await userEvent.click(await navButton('Home'))
+    expect(screen.getByRole('button', {name:'Stop playback'})).toBeInTheDocument()
+    expect(screen.getByText(/73 BPM/)).toBeInTheDocument()
+  })
+
   it('switches theme and saves it', async () => {
     const bridge = renderApp()
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'))
@@ -67,10 +81,11 @@ describe('App shell', () => {
   })
 
   it('toggles navigation labels with Ctrl+B', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
     const bridge = renderApp()
     await screen.findByRole('heading', { name: 'Welcome to Levora' })
     await waitFor(async () => expect((await bridge.getSettings()).sidebarExpanded).toBe(true))
-    await userEvent.keyboard('{Control>}b{/Control}')
+    fireEvent.keyDown(window, { key: 'b', ctrlKey: true })
     await waitFor(async () => expect((await bridge.getSettings()).sidebarExpanded).toBe(false))
   })
 })
@@ -99,7 +114,7 @@ describe('Live Stage', () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Play/ }))
     expect(screen.getByRole('button', { name: /^Playing/ })).toHaveAttribute('aria-pressed', 'true')
 
-    await userEvent.click(screen.getByRole('button', { name: /Praise/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Praise\s*Energetic accompaniment\s*P$/ }))
     expect(screen.getByText('Next bar: switch to Praise')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: /^Lock/ }))
@@ -107,7 +122,7 @@ describe('Live Stage', () => {
 
     await userEvent.keyboard('{Escape}')
     expect(screen.getByRole('button', { name: /^Play/ })).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByText('Ready. Press Play or Count In.')).toBeInTheDocument()
+    expect(screen.getByText('Ready to start')).toBeInTheDocument()
   })
 
   it('stage mode hides the navigation', async () => {

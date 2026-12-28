@@ -263,6 +263,12 @@ describe('groove engine', () => {
     expect(loud.find((h) => h.sound === 'kick')!.velocity).toBeGreaterThan(soft.find((h) => h.sound === 'kick')!.velocity)
   })
 
+  it('skips the automatic intro when rehearsing from a later section', () => {
+    const p = player(true)
+    p.hitsForBeat(null, playing({ bar: 1, beat: 1, sectionIndex: 2 }), { metronome: false })
+    expect(p.current?.part).toBe('mainA')
+  })
+
   it('plays the intro first, then crashes into the groove', () => {
     const p = player(true)
     p.hitsForBeat(null, playing({ bar: 1, beat: 1 }), { metronome: false })

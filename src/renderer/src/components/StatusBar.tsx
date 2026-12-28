@@ -16,7 +16,7 @@ export function StatusBar() {
   return (
     <footer
       aria-label="Status"
-      className="flex h-7 shrink-0 items-center gap-3 overflow-hidden border-t border-line bg-surface px-3 text-[11.5px] text-muted"
+      className="flex h-8 short:h-7 shrink-0 items-center gap-3 overflow-hidden border-t border-line bg-surface px-3 text-[11.5px] text-muted"
     >
       <AudioState status={status} />
       {status?.deviceWarning && <span className="truncate text-warn">{status.deviceWarning}</span>}
@@ -30,7 +30,7 @@ export function StatusBar() {
       <span className="ml-auto flex shrink-0 items-center gap-3">
         <span className="flex items-center gap-1.5" title="Nothing in a performance needs the internet.">
           <span className={`h-1.5 w-1.5 rounded-full ${online ? 'bg-muted/60' : 'bg-ok'}`} aria-hidden="true" />
-          {online ? 'Online · not needed on stage' : 'Offline · ready'}
+          {online ? 'Online · offline capable' : 'Offline · ready'}
         </span>
         <Divider />
         <span className="hidden items-center gap-3 lg:flex">

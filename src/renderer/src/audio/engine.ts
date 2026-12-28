@@ -1,9 +1,13 @@
+import {loadStudio,layerFor,drumIndex,sampleNote,type StudioBank} from './studioBank'
+
+import {SessionMix,playAccent,type Accent} from './sessionMix'
+import {drumFor} from '@shared/band/percussion'
 import type { LatencyMode } from '@shared/types'
 import { SampleBank } from './sampleBank'
 import { playBassNote, type BassNoteSpec } from './bassVoice'
 import { playKeysNote, type KeysNoteSpec, type KeysVoiceHandle } from './keysVoice'
 import { playOrganNote, RotarySpeaker, type OrganNoteSpec } from './organVoice'
-import { playPercHit, type PercHitSpec } from './percVoice'
+import { playPercHit, prepareTalkingDrum, type PercHitSpec } from './percVoice'
 import { MixerGraph, type MixerLevels } from './mixerGraph'
 import { channelOf, defaultMixer, DEFAULT_ROUTING, type MixerSettings, type OutputPlan, type RoutingSettings } from '@shared/mixer'
 import { DRUM_SOUNDS, isClick, renderSound, type DrumSound } from './synthKit'
@@ -26,6 +30,7 @@ const synthKey = (sound: DrumSound): string => `synth:${sound}`
 export type EngineState = 'unavailable' | 'idle' | 'running' | 'suspended' | 'recovering' | 'error'
 
 export interface EngineStatus {
+  studio?: 'loading'|'ready'|'fallback'
   state: EngineState
   sampleRate: number
   /** Device + browser output latency, ms. */
@@ -84,10 +89,64 @@ type SinkContext = AudioContext & { setSinkId?(id: string): Promise<void>; sinkI
  */
 export class AudioEngine {
   private ctx: SinkContext | null = null
+  private stopStemPreview?: () => void
+  async stemOutput(stop: () => void) {
+    await this.ensureRunning(false)
+    if (!this.ctx || !this.graph || this.ctx.state !== 'running') throw Error('Audio device unavailable')
+    this.stopStemPreview = stop
+    return {ctx:this.ctx, output:this.graph.master, release:()=>{
+      if(this.stopStemPreview===stop)this.stopStemPreview=undefined
+    }}
+  }
   private graph: MixerGraph | null = null
   private mixer: MixerSettings = defaultMixer()
   private routing: RoutingSettings = DEFAULT_ROUTING
   private bpm = 72
+  private studio:StudioBank={}
+  private studioReady?:Promise<void>
+  private studioBytes=0
+  async studioSamples(){
+    await this.prepareStudio()
+    return this.studio
+  }
+  private prepareStudio(){
+    if(!this.studioReady){
+      this.setStatus({studio:'loading'})
+      this.studioReady=loadStudio().then(bank=>{
+        this.studio=bank
+        this.studioBytes=Object.values(bank).flat().reduce((n,s)=>n+4*s.buffer.length,0)
+        this.setStatus({studio:'ready'})
+      }).catch(()=>this.setStatus({studio:'fallback'}))
+    }
+    return this.studioReady
+  }
+  private sampled(dest:AudioNode,group:string,name:string,midi:number,velocity:number,start:number,duration:number,slide=0){
+    if(!this.ctx)return false
+    const h=sampleNote(this.ctx,this.studio,dest,name,midi,velocity,start,duration,slide)
+    if(!h)return false
+    const voice={...h,group}
+    this.voices.add(voice)
+    h.src.onended=()=>{this.voices.delete(voice);h.gain.disconnect()}
+    return true
+  }
+  readonly sessionMix=new SessionMix()
+  featureLead(on:boolean,time:number){this.sessionMix.feature(on,time)}
+  playAccent(note:Accent,time:number,length:number){
+    if(!this.ctx||!this.graph)return
+    const channel=note.instrument??(note.voice==='guitar'?'guitar':note.midi<62?'trombone':'trumpet')
+    let name:string=channel
+    if(name==='guitar' && note.duration<=.25)name='muted'
+    if(name==='trumpet' && note.duration<=.8){
+      const key='horn:'+note.midi
+      const hit=this.roundRobin.get(key)??0
+      this.roundRobin.set(key,hit+1)
+      name=hit%2?'staccato2':'staccato1'
+    }
+    if(this.sampled(this.sessionMix.input(channel,this.graph.master),note.voice,name,note.midi,note.velocity,time+note.at*length,note.duration*length))return
+    const voice=playAccent(this.ctx,this.sessionMix.input(channel,this.graph.master),note,time,length)
+    this.voices.add(voice)
+    voice.src.onended=()=>{this.voices.delete(voice);voice.gain.disconnect()}
+  }
   private voices = new Set<Voice>()
   private listeners = new Set<(s: EngineStatus) => void>()
   private resetListeners = new Set<(now: number) => void>()
@@ -157,7 +216,7 @@ export class AudioEngine {
       ...this.status,
       ...patch,
       voices: this.voices.size,
-      sampleMemoryBytes: this.bank.stats().bytes
+      sampleMemoryBytes: this.bank.stats().bytes+this.studioBytes
     }
     for (const l of this.listeners) l(this.status)
   }
@@ -190,6 +249,7 @@ export class AudioEngine {
         this.setStatus({ state: 'error', message: `Audio device could not start: ${(err as Error).message}` })
       }
     }
+    await this.prepareStudio()
     this.startWatchdog()
     this.refreshStatus()
   }
@@ -211,8 +271,11 @@ export class AudioEngine {
     graph.setTempo(this.bpm)
 
     ctx.onstatechange = () => this.onStateChange()
+    prepareTalkingDrum(ctx)
+    void this.prepareStudio()
     this.ctx = ctx
     this.graph = graph
+    this.sessionMix.clear()
     this.rotary = null
     this.lastClock = { audio: -1, wall: performance.now() }
 
@@ -231,6 +294,7 @@ export class AudioEngine {
 
   /** Throws away the audio context and builds a new one. */
   private rebuild(recovering: boolean): void {
+    this.stopStemPreview?.()
     const old = this.ctx
     this.voices.clear()
     this.heldKeys.clear()
@@ -313,6 +377,12 @@ export class AudioEngine {
    * active kit decides the sample (velocity layer, then round-robin), tuning,
    * level, pan and decay; with no sample assigned the built-in sound plays.
    */
+  private visuals = new Set<(sound: DrumSound | null, delay: number, velocity: number) => void>()
+  onDrumHit(listener: (sound: DrumSound | null, delay: number, velocity: number) => void): () => void {
+    this.visuals.add(listener)
+    return () => this.visuals.delete(listener)
+  }
+
   trigger(sound: DrumSound, time: number, opts: { velocity: number; bus: 'drums' | 'click' }): void {
     const ctx = this.ctx
     if (!ctx || ctx.state === 'closed') return
@@ -333,6 +403,14 @@ export class AudioEngine {
         const n = this.roundRobin.get(key) ?? 0
         this.roundRobin.set(key, n + 1)
         buffer = this.bank.get(layer.samples[n % layer.samples.length].sampleId)
+      }
+      const hits=this.studio[sound]
+      if(!layer && hits){
+        const key=sound+':studio:'+layerFor(hits.length,velocity)
+        const n=this.roundRobin.get(key)??0
+        buffer=hits[drumIndex(hits.length,velocity,n)].buffer
+        this.roundRobin.set(key,n+1)
+        level=Math.pow(velocity,1.48)*(sound==='kick'?1:sound==='snare'?.95:sound.startsWith('hat')?.48:.7)
       }
       buffer ??= this.bank.get(synthKey(sound))
       rate = semitonesToRate(inst.tune)
@@ -372,9 +450,12 @@ export class AudioEngine {
       out = panner
     }
     const graph = this.graph!
-    out.connect(opts.bus === 'click' || isClick(sound) ? graph.click : graph.strips[channelOf(sound)].input)
+    out.connect(opts.bus === 'click' || isClick(sound) ? graph.click : this.sessionMix.input('kit',graph.strips[channelOf(sound)].input))
 
     src.start(start)
+    if (!isClick(sound)) {
+      for (const draw of this.visuals) draw(sound, (start - ctx.currentTime + (ctx.outputLatency || 0)) * 1000, velocity)
+    }
     let length = buffer.duration / rate
     if (decay < 1) {
       // Shorter decay: hold the attack, then fade the tail away early.
@@ -440,14 +521,18 @@ export class AudioEngine {
   }
 
   /** Stops every sound, including ones scheduled for the future. */
-  stopAll(fadeSeconds = 0.012): void {
+  stopAll(fadeSeconds = 0.012, at = 0): void {
+    for (const draw of this.visuals) draw(null, 0, 0)
     const ctx = this.ctx
     if (!ctx) return
-    const now = ctx.currentTime
+    const now = Math.max(at,ctx.currentTime)
     for (const v of this.voices) {
       try {
-        v.gain.gain.cancelScheduledValues(now)
-        v.gain.gain.setValueAtTime(v.gain.gain.value, now)
+        if(at>ctx.currentTime&&v.gain.gain.cancelAndHoldAtTime)v.gain.gain.cancelAndHoldAtTime(now)
+        else {
+          v.gain.gain.cancelScheduledValues(now)
+          v.gain.gain.setValueAtTime(v.gain.gain.value,now)
+        }
         v.gain.gain.linearRampToValueAtTime(0, now + fadeSeconds)
         v.src.stop(now + fadeSeconds + 0.005)
       } catch {
@@ -476,7 +561,9 @@ export class AudioEngine {
         v.end = start
       }
     }
-    const h = playBassNote(ctx, graph.strips.bass.input, note, start)
+    const tone=note.tone==='pick' && note.velocity<.52?'finger':note.tone
+    if(this.sampled(this.sessionMix.input('bass',graph.strips.bass.input),'bass',tone,note.midi,note.velocity,start,note.duration,note.slideFrom))return
+    const h = playBassNote(ctx, this.sessionMix.input('bass',graph.strips.bass.input), note, start)
     const voice: Voice = { src: h, gain: h.gain, group: 'bass', end: h.end }
     h.onEnded(() => this.voices.delete(voice))
     this.voices.add(voice)
@@ -490,9 +577,12 @@ export class AudioEngine {
   playKeys(note: KeysNoteSpec, time: number): void {
     const graph = this.graph
     if (!graph) return
+    const keyboard=this.sessionMix.input(note.hymnLead?'melody':'keys',graph.strips.keys.input)
+    if((note.voice==='piano'||note.voice==='epiano')&&this.sampled(keyboard,'keys',note.voice,note.midi,note.velocity,time,note.duration))return
     const sustained = note.voice === 'pad' || note.voice === 'strings'
-    this.playHeld(`${note.voice}:${note.midi}`, sustained && !note.swell, time, note.duration, 'keys', (ctx, start) =>
-      playKeysNote(ctx, graph.strips.keys.input, note, start)
+    const channel=note.sectionStrings?'strings':'keys'
+    this.playHeld(`${channel}:${note.voice}:${note.midi}`, sustained && !note.swell, time, note.duration, channel, (ctx, start) =>
+      playKeysNote(ctx, note.sectionStrings?this.sessionMix.input(channel,graph.master):keyboard, note, start,this.studio)
     )
   }
 
@@ -506,12 +596,12 @@ export class AudioEngine {
     const ctx = this.ctx
     if (!graph || !ctx) return
     if (!this.rotary) {
-      this.rotary = new RotarySpeaker(ctx, graph.strips.organ.input)
+      this.rotary = new RotarySpeaker(ctx, this.sessionMix.input('organ',graph.strips.organ.input))
       this.rotary.set(this.rotarySpeed, ctx.currentTime)
     }
     const rotary = this.rotary
     this.playHeld(`organ:${note.drawbars.join('')}:${note.midi}`, !note.swell, time, note.duration, 'organ', (c, start) =>
-      playOrganNote(c, rotary.input, note, start)
+      playOrganNote(c, rotary.input, note, start,this.studio)
     )
   }
 
@@ -520,7 +610,7 @@ export class AudioEngine {
     const ctx = this.ctx
     const graph = this.graph
     if (!ctx || ctx.state === 'closed' || !graph) return
-    const h = playPercHit(ctx, graph.strips.hand.input, hit, Math.max(time, ctx.currentTime))
+    const h = playPercHit(ctx, this.sessionMix.input(drumFor(hit.sound),graph.strips.hand.input), hit, Math.max(time, ctx.currentTime),this.studio)
     const voice: Voice = { src: h, gain: h.gain, group: 'hand', end: h.end }
     h.onEnded(() => this.voices.delete(voice))
     this.voices.add(voice)
@@ -543,7 +633,7 @@ export class AudioEngine {
       }
       this.voices.delete(v)
     }
-    for (const [key] of this.heldKeys) if (key.startsWith(group === 'keys' ? 'pad:' : `${group}:`) || (group === 'keys' && key.startsWith('strings:'))) this.heldKeys.delete(key)
+    for (const [key] of this.heldKeys) if (key.startsWith(`${group}:`)) this.heldKeys.delete(key)
   }
 
   /** The organ's rotary speaker speed, from `time`. */
@@ -583,6 +673,7 @@ export class AudioEngine {
 
   /** Emergency: silence on the very next audio block, no fade. */
   panic(): void {
+    this.stopStemPreview?.()
     const ctx = this.ctx
     const gate = this.graph?.gate.gain
     if (!ctx || !gate) return

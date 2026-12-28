@@ -66,7 +66,9 @@ export function partHits(
       if (!v) continue
       const at = (s + (swingable && s % 2 === 1 ? g.swing : 0)) / spb
       const jitter = g.humanizeVelocity && !exact ? (rand() * 2 - 1) * g.humanizeVelocity : 0
-      const hit: Hit = { sound: track.instrument, at, velocity: clamp01(v * gain + jitter), bus: 'drums' }
+      // Leave headroom for the bass and keyboards in full-band arrangements.
+      const trim = !g.fullBand ? 1 : g.description?.startsWith('Christmas / ') ? .38 : track.instrument === 'kick' ? .78 : track.instrument === 'snare' ? .91 : .96
+      const hit: Hit = { sound: track.instrument, at, velocity: clamp01((v * gain + jitter) * trim), bus: 'drums' }
       if (g.humanizeMs && !exact) hit.shift = ((rand() * 2 - 1) * g.humanizeMs) / 1000
       out.push(hit)
     }
@@ -79,7 +81,7 @@ export function choosePart(g: Groove, state: LiveState, playIntro: boolean): Par
   if (state.activeEvent === 'fillLong' && !g.parts.fillLong?.tracks.length) return 'fill'
   if (state.activeEvent && g.parts[state.activeEvent]) return state.activeEvent
   const intro = g.parts.intro
-  if (playIntro && intro && intro.tracks.length > 0 && state.bar <= intro.bars) return 'intro'
+  if (playIntro && state.sectionIndex === 0 && intro && intro.tracks.length > 0 && state.bar <= intro.bars) return 'intro'
   if (state.intensity >= 4 && g.parts.mainB && g.parts.mainB.tracks.length > 0) return 'mainB'
   return 'mainA'
 }
@@ -92,7 +94,7 @@ export function choosePart(g: Groove, state: LiveState, playIntro: boolean): Par
 export function nextBarState(state: LiveState): LiveState | null {
   if (state.transport === 'stopped' || state.transport === 'count-in') {
     const start = state.transport === 'stopped' ? liveReducer({ ...state, locked: false }, { type: 'play' }) : state
-    return { ...start, transport: 'playing', bar: 1, beat: 1, activeEvent: null, feel: state.nextFeel ?? state.feel }
+    return { ...start, transport: 'playing', bar: 1, beat: 1, activeEvent: state.queuedEvent, feel: state.nextFeel ?? state.feel }
   }
   let s = state
   for (let i = 0; i < 32; i++) {
@@ -172,7 +174,7 @@ export class GroovePlayer {
     if (this.humanizer && (this.groove.humanizeMs > 0 || this.groove.humanizeVelocity > 0)) {
       drums = this.humanizer.apply(drums, { feel: state.feel, intensity: state.intensity, beatIndex: state.beat - 1, beatsPerBar: perBar })
     }
-    if (crashIn && !drums.some((h) => h.sound.startsWith('crash') && h.at === 0)) {
+    if (crashIn && !this.groove.id.startsWith('builtin:preset-') && !this.groove.description?.startsWith('Christmas / ') && !drums.some((h) => h.sound.startsWith('crash') && h.at === 0)) {
       // A crash on "one" takes the place of the hi-hat or ride under it.
       const kept = drums.filter((h) => !(h.at === 0 && (h.sound.startsWith('hat') || h.sound === 'ride')))
       hits.push({ sound: 'crash', at: 0, velocity: 0.9, bus: 'drums' })

@@ -79,8 +79,10 @@ describe('Musicians screen', () => {
     expect(screen.getByRole('switch', { name: 'Djembe' })).toHaveAttribute('aria-checked', 'true')
     await user.click(screen.getByRole('switch', { name: 'Bongos' }))
     await waitFor(() => expect(saved().band.percussion.drums.bongos).toBe(true))
-    for (const name of ['Talking drum', 'Congas', 'Bongos', 'Shekere', 'Djembe']) await user.click(screen.getByRole('switch', { name }))
+    for (const name of ['Gángan · Talking drum', 'Congas', 'Bongos', 'Ṣẹ̀kẹ̀rẹ̀', 'Djembe']) await user.click(screen.getByRole('switch', { name }))
     expect(screen.getByText(/No drums selected/)).toBeInTheDocument()
+    await user.click(screen.getByRole('radio',{name:/Nigerian Praise/}))
+    await waitFor(()=>expect(saved().band.percussion.drums).toMatchObject({talking:true,dundun:true,bata:true,agogo:true,ogene:false}))
   })
 
   it('sets the arrangement, the band key and following a live player', async () => {
