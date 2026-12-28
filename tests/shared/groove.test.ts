@@ -166,9 +166,9 @@ describe('MIDI import', () => {
 describe('groove library', () => {
   const all = builtInGrooves()
 
-  it('has 50 grooves in all 12 styles, with unique ids', () => {
-    expect(all).toHaveLength(50)
-    expect(new Set(all.map((g) => g.id)).size).toBe(50)
+  it('has 64 grooves in all 12 styles, with unique ids', () => {
+    expect(all).toHaveLength(64)
+    expect(new Set(all.map((g) => g.id)).size).toBe(64)
     expect(new Set(all.map((g) => g.genre))).toEqual(new Set(GENRE_IDS))
     for (const id of GENRE_IDS) expect(all.filter((g) => g.genre === id).length).toBeGreaterThanOrEqual(3)
   })

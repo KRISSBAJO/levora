@@ -8,20 +8,12 @@ import { beatsPerBar, describeNext, EVENT_LABEL, type LiveState } from '../live/
 import { builtInSource, partHits } from '../audio/grooveEngine'
 import { PART_LABEL } from '@shared/groove'
 import { MAX_TEMPO, MIN_TEMPO } from '@shared/types'
-import type { InstrumentId } from '@shared/kit'
+import { followKit, kitVoices } from '../audio/kitStrikes'
 import type { RouteId } from '../navigation'
 import './studio.css'
 
 type Props = { onNavigate: (id: RouteId) => void }
 type Session = NonNullable<ReturnType<typeof usePerformance>>
-const voices: Record<string, InstrumentId> = {
-  kick:'kick', snare:'snare', high:'tomHigh', mid:'tomMid', floor:'tomFloor',
-  hat:'hatClosed', ride:'ride', crash:'crash', splash:'splash'
-}
-const pieces: Record<string,string> = {
-  ...Object.fromEntries(Object.entries(voices).map(([key,id]) => [id,key])),
-  hatPedal:'hat', hatOpen:'hat', crash2:'crash', rim:'snare'
-}
 
 function Instrument({ engine, disabled }: { engine: Session['engine']; disabled: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -32,24 +24,11 @@ function Instrument({ engine, disabled }: { engine: Session['engine']; disabled:
     const el = canvas.current!
     let closed = false
     let dispose: (() => void) | null = null
-    const pending = new Set<number>()
-    const clear = () => {
-      pending.forEach(id => window.clearTimeout(id))
-      pending.clear()
-      el.dispatchEvent(new Event('silence'))
-    }
-    const release = engine.onDrumHit((id, delay, strength) => {
-      if (!id) return clear()
-      const name = pieces[id]
-      if (!name || !dispose) return
-      const timer = window.setTimeout(() => {
-        pending.delete(timer)
-        el.dispatchEvent(new CustomEvent('strike', { detail: { name, strength } }))
-      }, delay)
-      pending.add(timer)
-    })
+    const release = followKit(engine,
+      (name, strength) => { if (dispose) el.dispatchEvent(new CustomEvent('strike', { detail: { name, strength } })) },
+      () => el.dispatchEvent(new Event('silence')))
     const play = (event: Event) => {
-      if (el.getAttribute('aria-disabled') !== 'true') void engine.audition(voices[(event as CustomEvent).detail])
+      if (el.getAttribute('aria-disabled') !== 'true') void engine.audition(kitVoices[(event as CustomEvent).detail])
     }
     el.addEventListener('playhit', play)
     void import('../../../../website/kitScene.js').then(({ mountKit }) => {
@@ -60,7 +39,6 @@ function Instrument({ engine, disabled }: { engine: Session['engine']; disabled:
     return () => {
       closed = true
       release()
-      clear()
       dispose?.()
       el.removeEventListener('playhit', play)
     }
@@ -69,7 +47,7 @@ function Instrument({ engine, disabled }: { engine: Session['engine']; disabled:
     <canvas ref={canvas} tabIndex={0} aria-disabled={disabled} hidden={fallback}
       aria-label="Play drums with keys 1 to 9, rotate with arrow keys" />
     {fallback && <div className="grid grid-cols-3 gap-2 p-6">
-      {Object.entries(voices).map(([key,id]) => <button key={id} disabled={disabled} className="tool capitalize"
+      {Object.entries(kitVoices).map(([key,id]) => <button key={id} disabled={disabled} className="tool capitalize"
         onClick={() => void engine.audition(id)}>{key}</button>)}
     </div>}
     <div hidden={fallback} className="kit-caption">

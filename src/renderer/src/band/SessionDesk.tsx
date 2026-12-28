@@ -25,6 +25,7 @@ export function SessionDesk({band,locked=false,stage=false,strings=false}:{band:
     if(id==='strings'||id==='melody')return strings
     if(['keys','organ','bass'].includes(id))return band[id as 'keys'|'organ'|'bass'].on
     if(id==='kit')return true
+    if(id==='signature')return !!band.signature
     if(id==='guitar')return !!band.production
     return band.percussion.on&&band.percussion.drums[id as keyof typeof band.percussion.drums]
   })

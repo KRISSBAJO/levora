@@ -5,9 +5,12 @@
  */
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { detectKey, semitonesBetween, transposedKey, type KeyEstimate, type Musician } from '@shared/band/coordination'
-import { parseChordLine } from '@shared/band/harmony'
+import { badChords, parseChordLine, transposeLine } from '@shared/band/harmony'
 import type { BandSettings } from '@shared/band/settings'
 import {KEYS_SOUNDS,ENSEMBLES,drumsFor} from '@shared/band/settings'
+import { SIGNATURE_SOUNDS, type SignatureId } from '@shared/band/signature'
+import { Icon } from '../components/Icon'
+import { BandIcon } from './BandIcon'
 import { useHeard } from '../ai/AiContext'
 import { usePerformance } from '../audio/PerformanceContext'
 import type { PerformanceController } from '../audio/performance'
@@ -62,6 +65,14 @@ function useStage(controller: PerformanceController | null): LiveState | null {
   return useSyncExternalStore(controller?.subscribe ?? noop, () => controller?.getSnapshot() ?? null)
 }
 
+export function SignatureSelect({value,onChange,className}:{value?:SignatureId;onChange(id?:SignatureId):void;className?:string}){
+  return <select className={className} aria-label="Signature sound" title="Levora's own instruments over any song" value={value??''} onChange={e=>onChange((e.target.value||undefined) as SignatureId|undefined)}>
+    <option value="">Signature sound: off</option>
+    {(['praise','worship'] as const).map(mood=><optgroup key={mood} label={mood==='praise'?'African praise':'Worship'}>
+      {SIGNATURE_SOUNDS.filter(s=>s.mood===mood).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</optgroup>)}
+  </select>
+}
+
 /** Keep the line-up available even when starting with drums alone. */
 export function BandStrip() {
   const perf = usePerformance()
@@ -108,6 +119,7 @@ export function BandStrip() {
           )
         })}
       </div>
+      <SignatureSelect value={band.signature} onChange={signature=>set({signature})} className="rounded-lg bg-raised p-2 text-xs"/>
       {band.keys.on&&<select className="rounded-lg bg-raised p-2 text-xs" aria-label="Keys sound" value={band.keys.sound} onChange={e=>set({keys:{...band.keys,sound:e.target.value as BandSettings['keys']['sound']}})}>
         {KEYS_SOUNDS.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>}
       {band.percussion.on&&<select className="rounded-lg bg-raised p-2 text-xs" aria-label="Percussion ensemble" value={band.percussion.ensemble} onChange={e=>{
@@ -148,8 +160,10 @@ export function BandStrip() {
   )
 }
 
-/** Band coordination on the Musicians screen. */
-export function CoordinationCard() {
+const PROGRESSIONS = ['C | G | Am | F', 'G | D | Em | C', 'F | C | Dm | Bb', 'D | A | Bm | G']
+
+/** How the band plays together: one row on the Musicians screen. */
+export function CoordinationBar() {
   const perf = usePerformance()
   const { settings, update } = useSettings()
   const live = useStage(perf?.controller ?? null)
@@ -159,91 +173,37 @@ export function CoordinationCard() {
   const band = settings.band
   const set = (patch: Partial<BandSettings>): void => void update({ band: { ...band, ...patch } })
   const written = chartKey(live ?? { sections: [] }, band)
+  const bad = badChords(band.vamp)
+  const suggest = heard.key && written && heard.key.confidence >= 0.3 && semitonesBetween(written, heard.key) !== band.transpose ? heard.key : null
   return (
-    <section aria-label="Band coordination" className="rounded-2xl border border-line bg-surface p-5">
-      <h2 className="font-semibold">Band coordination</h2>
-      <p className="mt-1 text-sm text-muted">All musicians share the drummer's clock and the same chords. Take any of them in or out on the Live Stage.</p>
-
-      <h3 className="mt-4 text-sm font-semibold">Arrangement</h3>
-      <div role="radiogroup" aria-label="Arrangement" className="mt-2 grid gap-2 sm:grid-cols-2">
-        {(
-          [
-            ['build', 'Build with the song', 'Keys and organ first; bass from intensity 2; percussion from 3'],
-            ['everyone', 'Everyone plays', 'Every selected musician plays all the time']
-          ] as const
-        ).map(([id, name, description]) => (
-          <button
-            key={id}
-            type="button"
-            role="radio"
-            aria-checked={band.arrangement === id}
-            onClick={() => set({ arrangement: id })}
-            className={`rounded-xl border p-3 text-left ${band.arrangement === id ? 'border-accent bg-accent-soft' : 'border-line hover:bg-raised'}`}
-          >
-            <div className="font-semibold">{name}</div>
-            <div className="mt-1 text-xs text-muted">{description}</div>
-          </button>
-        ))}
+    <section aria-label="Band coordination" className="mus-together">
+      <div className="mus-chords" data-bad={bad.length > 0}>
+        <label title="Songs bring their own chords. The band plays these when no song is on the stage."><BandIcon name="chords" size={20} />
+          <input aria-label="Free-play chords" list="mus-progressions" value={band.vamp} placeholder="Chords: G | D | Em | C" spellCheck={false} aria-invalid={bad.length > 0} onChange={(e) => set({ vamp: e.target.value })} />
+        </label>
+        <datalist id="mus-progressions">{PROGRESSIONS.map((v) => <option key={v} value={v} />)}</datalist>
+        {band.vamp.trim() && <>
+          <button type="button" aria-label="Transpose down a semitone" title="Move these chords down" onClick={() => set({ vamp: transposeLine(band.vamp, -1, 'F') })}><Icon name="down" size={16} /></button>
+          <button type="button" aria-label="Transpose up a semitone" title="Move these chords up" onClick={() => set({ vamp: transposeLine(band.vamp, 1) })}><Icon name="up" size={16} /></button>
+        </>}
       </div>
-      <p className="mt-2 text-xs text-muted">When the piano and organ both play, the organ holds and sits an octave higher, and the keyboard's pad steps aside for it.</p>
-
-      <h3 className="mt-5 text-sm font-semibold">Key</h3>
-      <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-        <span aria-label="Written key">{written ? <>Chords on the stage are in <strong>{written.name}</strong></> : 'No chords on the stage yet'}</span>
-        <span className="ml-auto flex items-center gap-1">
-          <span className="text-muted" aria-label="Band transposition">
-            {transposeLabel(band.transpose)}
-            {written && band.transpose ? ` (${keyAfter(written, band.transpose)})` : ''}
-          </span>
-          <button type="button" aria-label="Band down a semitone" onClick={() => move((t) => t - 1)} className="min-h-9 rounded-lg border border-line px-3 font-semibold hover:bg-raised">
-            −½
-          </button>
-          <button type="button" aria-label="Band up a semitone" onClick={() => move((t) => t + 1)} className="min-h-9 rounded-lg border border-line px-3 font-semibold hover:bg-raised">
-            +½
-          </button>
-        </span>
+      <div className="mus-key" role="group" aria-label="Key">
+        <button type="button" aria-label="Band down a semitone" title="Lower the whole band" onClick={() => move((t) => t - 1)}><Icon name="minus" size={18} /></button>
+        <span aria-label="Written key"><small>Key</small><strong>{written ? keyAfter(written, band.transpose) : '–'}</strong></span>
+        <button type="button" aria-label="Band up a semitone" title="Raise the whole band" onClick={() => move((t) => t + 1)}><Icon name="plus" size={18} /></button>
+        <span aria-label="Band transposition" className="sr-only">{transposeLabel(band.transpose)}</span>
       </div>
-
-      <h3 className="mt-5 text-sm font-semibold">Follow a live player</h3>
-      <label className="mt-2 flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3">
-        <span>
-          <span className="block font-medium">Play the chords the input hears</span>
-          <span className="block text-xs text-muted">
-            For a worship leader on keys or guitar: the band moves when they change chord. Uses the input chosen in AI Assistant › Listening;
-            a line from the keyboard works best.
-          </span>
-        </span>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={band.followLive}
-          aria-label="Follow the live chords"
-          onClick={() => set({ followLive: !band.followLive })}
-          className={`h-7 w-12 shrink-0 rounded-full p-0.5 transition-colors ${band.followLive ? 'bg-accent' : 'bg-raised'}`}
-        >
-          <span className={`block size-6 rounded-full bg-white transition-transform ${band.followLive ? 'translate-x-5' : ''}`} />
-        </button>
-      </label>
-      <div aria-label="Heard on the input" aria-live="polite" className="mt-2 rounded-xl bg-raised px-4 py-3 text-sm">
-        {heard.chord || heard.key ? (
-          <>
-            Hearing <strong className="font-mono">{heard.chord ?? '…'}</strong>
-            {heard.key && (
-              <>
-                {' '}
-                · key of <strong>{heard.key.name}</strong>
-                {written && heard.key.confidence >= 0.3 && semitonesBetween(written, heard.key) !== band.transpose && (
-                  <button type="button" onClick={() => move(() => semitonesBetween(written, heard.key!))} className="ml-2 font-semibold text-accent hover:underline">
-                    Move the band to {heard.key.name}
-                  </button>
-                )}
-              </>
-            )}
-          </>
-        ) : (
-          <span className="text-muted">Nothing heard yet. Chords and the key appear here while the input is listening.</span>
-        )}
+      <div role="radiogroup" aria-label="Arrangement" className="mus-segments">
+        <button type="button" role="radio" aria-checked={band.arrangement === 'build'} title="Keys and organ start; bass, then percussion join as the song grows" onClick={() => set({ arrangement: 'build' })}><BandIcon name="steps" size={18} />Build up</button>
+        <button type="button" role="radio" aria-checked={band.arrangement === 'everyone'} title="Everyone plays from the start" onClick={() => set({ arrangement: 'everyone' })}><Icon name="users" size={18} />All in</button>
       </div>
+      <button type="button" role="switch" className="mus-toggle" aria-checked={band.followLive} aria-label="Follow the live chords" title="The band plays the chords it hears from your keyboard or guitar. Choose the input in AI Assistant."
+        onClick={() => set({ followLive: !band.followLive })}><BandIcon name="mic" size={18} />Follow me</button>
+      {(band.followLive || suggest) && <span aria-label="Heard on the input" aria-live="polite" className="mus-heard">
+        {heard.chord || heard.key ? <>Hearing <strong>{heard.chord ?? heard.key!.name}</strong></> : 'Listening for chords…'}
+        {suggest && <button type="button" onClick={() => move(() => semitonesBetween(written!, suggest))}>Move the band to {suggest.name}</button>}
+      </span>}
+      {bad.length > 0 && <span className="mus-warn">Not a chord: {bad.slice(0, 3).join(', ')}</span>}
     </section>
   )
 }

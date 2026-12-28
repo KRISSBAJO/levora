@@ -391,17 +391,52 @@ function tick(state: LiveState): LiveState {
   }
 }
 
-/** Plain-language line describing what will happen next, for the operator. */
-export function describeNext(state: LiveState): string {
-  if (state.transport === 'stopped') return 'Ready. Press Play or Count In.'
-  if (state.transport === 'count-in') return `Counting in… ${state.countInLeft} to go`
+/** What the next downbeat brings besides a new section: "Fill", "switch to Praise", "build to 4". */
+export function queuedChanges(state: LiveState): string[] {
   const parts: string[] = []
-  if (state.nextSection !== null) parts.push(state.sections[state.nextSection].name)
   if (state.queuedEvent) parts.push(EVENT_LABEL[state.queuedEvent])
   if (state.nextFeel) parts.push(`switch to ${state.nextFeel === 'praise' ? 'Praise' : 'Worship'}`)
   if (state.targetIntensity !== state.intensity) {
     parts.push(`${state.targetIntensity > state.intensity ? 'build' : 'bring down'} to ${state.targetIntensity}`)
   }
+  return parts
+}
+
+export interface NextUp {
+  /** What the countdown runs to. */
+  name: string
+  /** False while the section repeats: there is nothing to count down to. */
+  counting: boolean
+  /** Bars left, the one playing included. */
+  bars: number
+  /** Beats left, the one playing included. */
+  beats: number
+}
+
+/** The next change of section and how far away it is: the big countdown of the Performance view. */
+export function nextUp(state: LiveState): NextUp {
+  const perBar = beatsPerBar(state.timeSignature)
+  const section = state.sections[state.sectionIndex]
+  if (state.transport === 'count-in') {
+    return { name: section.name, counting: true, bars: Math.ceil(state.countInLeft / perBar), beats: state.countInLeft }
+  }
+  const at = (name: string, bars: number): NextUp => ({ name, counting: true, bars, beats: (bars - 1) * perBar + perBar - state.beat + 1 })
+  const left = section.bars - state.barInSection + 1
+  if (state.activeEvent === 'ending') return at('End', 1)
+  if (state.queuedEvent === 'ending') return at('Ending', 1)
+  if (state.nextSection !== null) return at(state.sections[state.nextSection].name, 1)
+  if (state.repeat || state.director?.vamp) return { name: section.name, counting: false, bars: 0, beats: 0 }
+  const next = state.sections[state.sectionIndex + 1]
+  if (next) return at(next.name, left)
+  // Without an automatic ending the last section goes round until someone ends it.
+  return state.autoEnding ? at('Ending', left) : { name: section.name, counting: false, bars: 0, beats: 0 }
+}
+
+/** Plain-language line describing what will happen next, for the operator. */
+export function describeNext(state: LiveState): string {
+  if (state.transport === 'stopped') return 'Ready. Press Play or Count In.'
+  if (state.transport === 'count-in') return `Counting in… ${state.countInLeft} to go`
+  const parts = [...(state.nextSection !== null ? [state.sections[state.nextSection].name] : []), ...queuedChanges(state)]
   if (parts.length) return `Next bar: ${parts.join(', ')}`
   const section = state.sections[state.sectionIndex]
   const left = section.bars - state.barInSection + 1

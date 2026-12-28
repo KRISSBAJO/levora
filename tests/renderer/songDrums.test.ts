@@ -23,7 +23,7 @@ it('resolves distinct audible rhythms at rehearsal intensity for every named pre
    expect(rhythms.get(key),song.title).toBeUndefined()
    rhythms.set(key,song.title)
  }
- expect(rhythms.size).toBe(69)
+ expect(rhythms.size).toBe(83)
 })
 it.each(carols)('upgrades factory $title but leaves custom hits intact',c=>{
  const old=sanitizeGroove({...christmasArrangement(c,true).groove,id:'saved'})

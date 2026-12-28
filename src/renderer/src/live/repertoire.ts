@@ -1,3 +1,5 @@
+import {SIGNATURE_SOUNDS} from '@shared/band/signature'
+import {signatureSong} from './signatureSongs'
 import {practiceBand} from './practiceBand'
 import {praiseTitles,groups as praiseGroups} from '../display/praiseList'
 import {hymnScores} from './hymnScores'
@@ -177,7 +179,14 @@ export const africanSongs=praiseTitles.map(({id,title,group})=>{
   stageBands.set('starter:'+entry.song.id,band)
   return entry
 })
+export const signatureSongs=SIGNATURE_SOUNDS.map(({id,mood})=>{
+  const {song,groove,band}=signatureSong(id)
+  stageScores.set(groove.id,groove)
+  stageBands.set('starter:'+song.id,band)
+  return {category:'Signature · '+(mood==='praise'?'African praise':'Worship'),song}
+})
 export const repertoire = [
+  ...signatureSongs,
   ...Object.entries(groups).flatMap(([category,charts])=>charts.map(c=>preset(category,c))),
   ...hymnScores.map(s=>registerHymn(expandScore(s),'hymnal-'+s.title.toLowerCase().replace(/[^a-z0-9]+/g,'-'),s.meter)),
   ...GROOVE_LIBRARY.map(g=>preset('Grooves · '+GENRE_LABEL[g.genre],[g.name,g.key,g.bpm,['Verse',8],['Chorus',8],['Vamp',8]]))

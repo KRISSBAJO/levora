@@ -103,7 +103,7 @@ export const TUTORIALS: Tutorial[] = [
         id: 'lock',
         title: 'Lock the stage for the service',
         screen: 'live-stage',
-        text: 'Lock (L) stops accidental taps changing the song; Stop and Panic still work. Stage mode (M) hides everything else and fills the screen.'
+        text: 'Lock (L) stops accidental taps changing the song; Stop and Panic still work. Stage mode (M) fills the screen with the current section, the countdown and the main buttons.'
       }
     ]
   },
@@ -167,13 +167,13 @@ export const TUTORIALS: Tutorial[] = [
         id: 'choose',
         title: 'Choose your musicians',
         screen: 'musicians',
-        text: "Switch on Bass, Keys, Organ and Percussion as you need them, and pick each one's style. \"Hear this sound\" plays a short example."
+        text: "Switch on Bass, Keys, Organ and Percussion as you need them, and tap a picture to pick its style. The play button gives a short example."
       },
       {
         id: 'arrangement',
         title: 'Choose how the band builds',
         screen: 'musicians',
-        text: 'Under Band coordination, "Build with the song" starts with keys and organ, brings in bass at intensity 2 and percussion at 3. "Everyone plays" keeps them all in.'
+        text: 'Under the pictures, "Build up" starts with keys and organ, brings in bass at intensity 2 and percussion at 3. "All in" keeps everyone playing.'
       },
       {
         id: 'stage',
@@ -312,7 +312,7 @@ export const GUIDES: HelpGuide[] = [
               ['E', 'Ending'],
               ['K', 'Click (metronome) on or off'],
               ['L', 'Lock or unlock the stage'],
-              ['M or F11', 'Stage mode (full screen)'],
+              ['M or F11', 'Stage mode: the Performance view, full screen'],
               ['[ / ]', 'Previous / next song (while stopped)'],
               ['Ctrl+B', 'Show or hide the navigation labels'],
               ['Ctrl+,', 'Settings'],
@@ -330,7 +330,11 @@ export const GUIDES: HelpGuide[] = [
         blocks: [
           {
             kind: 'p',
-            text: 'Lock stops accidental changes during the service; Stop, Panic and unlocking still work. Stage mode hides the navigation and fills the screen. The screen is kept awake while playing.'
+            text: 'Lock stops accidental changes during the service; Stop, Panic and unlocking still work. The screen is kept awake while playing.'
+          },
+          {
+            kind: 'p',
+            text: 'Stage mode (M) is the view for playing a service. It shows the current section, a countdown to the next one in bars and then beats, and large Play, Stop, Fill, Build and Ending buttons that never move. The order of service is on the left; tap a song between songs. Songs, tempo, band and mix wait under Tools. Behind it all, a drum kit plays what the band plays against a moving sky; change or turn off the Stage show under Tools.'
           },
           {
             kind: 'warn',
@@ -396,7 +400,7 @@ export const GUIDES: HelpGuide[] = [
         blocks: [
           {
             kind: 'p',
-            text: 'Fifty built-in grooves in twelve styles: contemporary worship, Nigerian praise, Yoruba, Igbo, African, Ghanaian, South African, American and Caribbean gospel, hymns, prophetic worship and celebration. Filter by style, time signature and feel, and preview at any intensity.'
+            text: 'Sixty-four built-in grooves in twelve styles: contemporary worship, Nigerian praise, Yoruba, Igbo, African, Ghanaian, South African, American and Caribbean gospel, hymns, prophetic worship and celebration. Filter by style, time signature and feel, and preview at any intensity.'
           },
           {
             kind: 'steps',
@@ -604,7 +608,20 @@ export const GUIDES: HelpGuide[] = [
               'Percussion: talking drum, congas, bongos, shekere and djembe, in worship, gospel, highlife and African ensembles. It needs no chords.'
             ]
           },
-          { kind: 'p', text: 'Every musician is off until you choose it. The sounds are synthesized for now.' }
+          { kind: 'p', text: 'Every musician is off until you choose it: tap the power button on its picture. A picture in colour is playing; a grey one is off. The sounds are synthesized for now.' }
+        ]
+      },
+      {
+        heading: 'Signature sounds',
+        blocks: [
+          {
+            kind: 'p',
+            text: "Fourteen arrangements with instruments made for Levora: kora, kalimba, balafon, log drum, clay pot, choir, church claps and stamping feet. Eight are African praise and six are worship. On the Musicians screen, open Signature sounds and tap a cover to hear it with a full band. The stage button opens it on the Live Stage, and + plays its instruments over every song. They are also in the song library under Signature."
+          },
+          {
+            kind: 'p',
+            text: 'To use the instruments with another song, choose one from the Signature sound menu in the Live layers row (in Stage mode, open Tools). It follows the chords, meter and intensity, and can be changed while the band plays. Its level is in Live mix. Without chords, only the claps, stamps and drums play.'
+          }
         ]
       },
       {
@@ -612,7 +629,7 @@ export const GUIDES: HelpGuide[] = [
         blocks: [
           {
             kind: 'p',
-            text: "All musicians share the drummer's clock and the song's chords. When piano and organ both play, the organ holds higher chords and the keys' pad steps aside. With \"Follow the live chords\", the band plays the chords a live keyboard or guitar plays instead of the chart."
+            text: "All musicians share the drummer's clock and the song's chords. When piano and organ both play, the organ holds higher chords and the keys' pad steps aside. With \"Follow me\", the band plays the chords a live keyboard or guitar plays instead of the chart."
           }
         ]
       },

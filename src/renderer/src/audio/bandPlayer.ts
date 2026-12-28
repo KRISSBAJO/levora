@@ -12,6 +12,7 @@ import { organBar, organStyleFor, type OrganNote } from '@shared/band/organ'
 import { percussionBar, type PercHit } from '@shared/band/percussion'
 import { detectKey, lineup, transposedKey, type Musician } from '@shared/band/coordination'
 import { parseChordLine, transposeLine, type Chord } from '@shared/band/harmony'
+import { signatureBar, type SignatureNote } from '@shared/band/signature'
 import { DEFAULT_BAND, type BandSettings } from '@shared/band/settings'
 import { beatsInBar, isCompound, type Groove, type PartId } from '@shared/groove'
 import type { LiveState } from '../live/stageLogic'
@@ -29,7 +30,9 @@ export class BandPlayer {
   get settings(){return this.config}
   set settings(next:BandSettings){
     if(JSON.stringify(next)!==JSON.stringify(this.config))this.barKey=''
+    const changed=next.signature!==this.config.signature
     this.config=next
+    if(changed)this.onSilence?.('signature')
   }
   private barKey = ''
   private bar: BeatNote[] = []
@@ -47,7 +50,7 @@ export class BandPlayer {
   /** The chord the live input is playing (Phase 11E), when the band follows it. */
   liveChord: Chord | null = null
   /** Called when the operator mutes a musician, to silence what is still ringing. */
-  onSilence: ((m: Musician) => void) | null = null
+  onSilence: ((m: Musician | 'signature') => void) | null = null
 
   reset(): void {
     this.barKey = ''
@@ -141,6 +144,27 @@ export class BandPlayer {
     return this.bar
       .filter((n) => n.at >= from - 1e-9 && n.at < from + 1 - 1e-9 && !this.muted.has(n.instrument === 'hand' ? 'percussion' : n.instrument))
       .map((n) => ({ ...n, at: n.at - from }))
+  }
+
+  /** What Levora's own instruments play on this beat. Drums alone still get the claps and stamps. */
+  signatureForBeat(state: LiveState, current: { groove: Groove; part: PartId } | null): SignatureNote[] {
+    const sound = this.settings.signature
+    if (!sound || state.transport !== 'playing' || !current) return []
+    const following = this.following()
+    const from = state.beat - 1
+    return signatureBar({
+      sound,
+      chords: following ? [[this.liveChord!]] : this.chordsFor(state),
+      live: following,
+      barIndex: state.barInSection - 1,
+      beatsPerBar: beatsInBar(state.timeSignature),
+      compound: isCompound(state.timeSignature),
+      swing: current.groove.swing,
+      intensity: state.intensity,
+      part: current.part,
+      bassOn: this.settings.bass.on && !this.muted.has('bass'),
+      seed: state.bar * 31 + state.sectionIndex + 53
+    }).filter((n) => n.at >= from - 1e-9 && n.at < from + 1 - 1e-9).map((n) => ({ ...n, at: n.at - from }))
   }
 
   private workOutBar(state: LiveState, current: { groove: Groove; part: PartId; startBar: number }): void {

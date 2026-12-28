@@ -1,5 +1,5 @@
 /**
- * The Levora groove library: 50 grooves in the 12 genres of the roadmap.
+ * The Levora groove library: 64 grooves in the 12 genres of the roadmap.
  *
  * Each entry gives two main variations (Main A, and Main B for intensity 4–5)
  * and the intensity range of every track, so each groove has a soft (1–2),
@@ -1000,6 +1000,283 @@ export const GROOVE_LIBRARY: GrooveSpec[] = [
       ['kick', 'X... 9...'],
       ['snare', '..6. X.6.'],
       ['tambourine', '7575 7575', 4]
+    ]
+  },
+  /* ---------- Signature sounds (see band/signature.ts) ---------- */
+  {
+    key: 'township-log-praise', genre: 'southAfrican',
+    name: 'Township Log-Drum Praise 4/4', timeSignature: '4/4', feel: 'praise', bpm: 112, stepsPerBeat: 4,
+    description: 'Amapiano-inspired: soft four-on-the-floor kick and rolling shaker, with space for the log drum.',
+    mainA: [
+      ['kick', '8... 7... 8... 7...'],
+      ['shaker', '5364 5364 5364 5364'],
+      ['rim', '.... ..6. .... 6..5'],
+      ['hatOpen', '..5. ..5. ..5. ..5.', 2],
+      ['snare', '.... 6... .... 6...', 3]
+    ],
+    mainB: [
+      ['kick', '9... 8... 9... 8...'],
+      ['shaker', '6475 6475 6475 6475'],
+      ['rim', '...6 ..6. .6.. 7..6'],
+      ['hatOpen', '..7. ..7. ..7. ..7.'],
+      ['snare', '.... 8... .... 8...'],
+      ['snare', '.... .... .... .4.6', 5],
+      ['tambourine', '.... 6... .... 6...', 4]
+    ]
+  },
+  {
+    key: 'zulu-stomp-praise', genre: 'southAfrican',
+    name: 'Zulu-Inspired Stomp 4/4', timeSignature: '4/4', feel: 'praise', bpm: 104, stepsPerBeat: 4,
+    description: 'Toms and kick stamp together like dancing feet; the cymbals stay out until the choir is full.',
+    mainA: [
+      ['kick', '9... .... 9... ..7.'],
+      ['tomFloor', '8... ..6. 8... ....'],
+      ['tomMid', '.... .5.. .... .5.5', 2],
+      ['snare', '.... 7... .... 7...', 3],
+      ['shaker', '5.4. 5.4. 5.4. 5.4.', 2]
+    ],
+    mainB: [
+      ['kick', 'X... ..7. X... ..8.'],
+      ['tomFloor', '9..6 ..7. 9... 7...'],
+      ['tomMid', '.... .6.6 .... .6.7'],
+      ['snare', '.... 9... .... 9...'],
+      ['tambourine', '7.5. 7.5. 7.5. 7.5.', 4],
+      ['crash', '8... .... .... ....', 5]
+    ]
+  },
+  {
+    key: 'afro-fusion-praise', genre: 'nigerian',
+    name: 'Afro-Fusion Praise 4/4', timeSignature: '4/4', feel: 'praise', bpm: 102, stepsPerBeat: 4,
+    description: 'Relaxed modern Afro groove: a three-three-two kick and rim answer, with shaker sixteenths.',
+    mainA: [
+      ['kick', '9... ..7. .... ....'],
+      ['kick', '.... .... ..6. ....', 2],
+      ['rim', '...6 ..6. ...6 ..6.'],
+      ['shaker', '5353 5353 5353 5353'],
+      ['hatClosed', '..5. ..5. ..5. ..5.', 3]
+    ],
+    mainB: [
+      ['kick', '9... ..8. ..7. ....'],
+      ['rim', '...7 ..7. ...7 ..7.'],
+      ['snare', '...4 ..8. .... ..8.'],
+      ['shaker', '6464 6464 6464 6464'],
+      ['hatOpen', '..6. .... ..6. ....'],
+      ['tomHigh', '.... .... .... .5.6', 5]
+    ]
+  },
+  {
+    key: 'highlife-sunrise', genre: 'ghanaian',
+    name: 'Highlife Sunrise 4/4', timeSignature: '4/4', feel: 'praise', bpm: 116, stepsPerBeat: 4,
+    description: 'Bright highlife: bell timeline and skipping hi-hat over a light, dancing kick.',
+    mainA: [
+      ['cowbell', '6..5 ..5. ..5. 5...'],
+      ['hatClosed', '5.6. 5.6. 5.6. 5.6.'],
+      ['kick', '8... ..6. 7... ..5.'],
+      ['rim', '.... 6... .... 6...', 1, 2],
+      ['snare', '.... 7... .... 7...', 3],
+      ['shaker', '4353 4353 4353 4353', 3]
+    ],
+    mainB: [
+      ['cowbell', '7..6 ..6. ..6. 6...'],
+      ['hatOpen', '..7. ..7. ..7. ..7.'],
+      ['hatPedal', '5... 5... 5... 5...'],
+      ['kick', '9... ..7. 9... .7..'],
+      ['snare', '.... 8... .... 8..5'],
+      ['tomHigh', '.... .... ..5. .6..', 5]
+    ]
+  },
+  {
+    key: 'ogene-victory', genre: 'igbo',
+    name: 'Ogene-Inspired Victory 4/4', timeSignature: '4/4', feel: 'praise', bpm: 126, stepsPerBeat: 4,
+    description: 'A talking gong pattern leads; the kick and floor tom drive beneath it.',
+    mainA: [
+      ['cowbell', '8.6. .6.8 ..6. 6.6.'],
+      ['kick', '9... ..6. 9... ....'],
+      ['tomFloor', '.... 6... .... 6..5', 2],
+      ['snare', '.... 7... .... 7...', 3],
+      ['shaker', '5.5. 5.5. 5.5. 5.5.']
+    ],
+    mainB: [
+      ['cowbell', '9.7. .7.9 ..7. 7.77'],
+      ['kick', 'X... ..8. X... ..6.'],
+      ['tomFloor', '...6 7... ...6 7..6'],
+      ['snare', '.... 9... .... 9...'],
+      ['tambourine', '7575 7575 7575 7575', 4]
+    ]
+  },
+  {
+    key: 'congo-celebration', genre: 'african',
+    name: 'Congo Celebration 4/4', timeSignature: '4/4', feel: 'praise', bpm: 132, stepsPerBeat: 4,
+    description: 'Fast sebene-inspired dance: running hi-hat, snare chatter and a kick that never sits down.',
+    mainA: [
+      ['hatClosed', '7464 7464 7464 7464'],
+      ['kick', '8... 7... 8... 7...'],
+      ['rim', '6..6 ..6. ..6. 6...'],
+      ['snare', '.... ..5. .... ..6.', 3]
+    ],
+    mainB: [
+      ['hatOpen', '..6. ..6. ..6. ..6.'],
+      ['ride', '7.5. 7.5. 7.5. 7.5.'],
+      ['kick', '9... 9... 9... 9...'],
+      ['snare', '7..7 ..7. ..7. 7..4'],
+      ['tomHigh', '.... .... .... ..66', 5],
+      ['cowbell', '6... 6... 6... 6...', 4]
+    ]
+  },
+  {
+    key: 'sahel-dance-128', genre: 'african',
+    name: 'Sahel Dance 12/8', timeSignature: '12/8', feel: 'praise', bpm: 104, stepsPerBeat: 2,
+    description: 'Mande-inspired 12/8: rolling toms and shaker against the dotted beat.',
+    mainA: [
+      ['shaker', '6. 4. 5. 6. 4. 5. 6. 4. 5. 6. 4. 5.'],
+      ['kick', '8. .. .. .. .. 6. 8. .. .. .. .. ..'],
+      ['tomHigh', '.. .. 5. .. 5. .. .. .. 5. .. 5. 5.', 2],
+      ['rim', '.. .. .. 7. .. .. .. .. .. 7. .. ..', 1, 2],
+      ['snare', '.. .. .. 7. .. .. .. .. .. 7. .. ..', 3]
+    ],
+    mainB: [
+      ['cowbell', '7. .. 6. .. 6. 6. .. 6. .. 6. .. 6.'],
+      ['shaker', '7. 5. 6. 7. 5. 6. 7. 5. 6. 7. 5. 6.'],
+      ['kick', '9. .. .. .. .. 7. 9. .. .. 7. .. ..'],
+      ['snare', '.. .. .. 9. .. .. .. .. .. 9. .. 5.'],
+      ['tomHigh', '.. .. 6. .. 6. .. .. .. 6. .. 6. 6.'],
+      ['crash', '8. .. .. .. .. .. .. .. .. .. .. ..', 5]
+    ]
+  },
+  {
+    key: 'kora-river-68', genre: 'african',
+    name: 'Kora River 6/8', timeSignature: '6/8', feel: 'worship', bpm: 58, stepsPerBeat: 2,
+    description: 'A quiet, flowing 6/8 that leaves the melody instruments in front.',
+    mainA: [
+      ['shaker', '5. 3. 3. 4. 3. 3.'],
+      ['kick', '7. .. .. .. .. ..'],
+      ['rim', '.. .. .. 6. .. ..', 2, 3],
+      ['kick', '.. .. .. .. .. 4.', 3],
+      ['snare', '.. .. .. 7. .. ..', 4]
+    ],
+    mainB: [
+      ['ride', '7. 4. 4. 6. 4. 4.'],
+      ['kick', '8. .. .. .. .. 6.'],
+      ['snare', '.. .. .. 8. .. ..'],
+      ['tomFloor', '.. .. .. .. 5. 6.', 5],
+      ['shaker', '5. 4. 4. 5. 4. 4.']
+    ]
+  },
+  {
+    key: 'savannah-dawn', genre: 'african',
+    name: 'Savannah Dawn 4/4', timeSignature: '4/4', feel: 'worship', bpm: 72, stepsPerBeat: 4,
+    description: 'Soft shaker and cross-stick with a heartbeat kick, opening to toms and ride.',
+    mainA: [
+      ['shaker', '4... 3... 4... 3...'],
+      ['kick', '7... .... ..5. ....'],
+      ['shaker', '..3. ..3. ..3. ..3.', 2],
+      ['rim', '.... 6... .... 6...', 2, 3],
+      ['snare', '.... 7... .... 7...', 4]
+    ],
+    mainB: [
+      ['ride', '6.4. 6.4. 6.4. 6.4.'],
+      ['kick', '8... ..5. ..7. ....'],
+      ['snare', '.... 8... .... 8...'],
+      ['tomFloor', '.... .... .... .5.6', 5],
+      ['shaker', '5353 5353 5353 5353']
+    ]
+  },
+  {
+    key: 'throne-room', genre: 'contemporary',
+    name: 'Throne Room 4/4', timeSignature: '4/4', feel: 'worship', bpm: 70, stepsPerBeat: 4,
+    description: 'Majestic half-time: wide spaces at first, thundering toms at full height.',
+    mainA: [
+      ['ride', '5... 4... 5... 4...'],
+      ['kick', '8... .... .... ....'],
+      ['kick', '.... .... ..5. ....', 2],
+      ['rim', '.... .... 6... ....', 2, 3],
+      ['snare', '.... .... 8... ....', 4]
+    ],
+    mainB: [
+      ['crash', '8... .... .... ....', 5],
+      ['ride', '8... 7... 8... 7...'],
+      ['kick', 'X... ...6 ..8. ....'],
+      ['snare', '.... .... X... ....'],
+      ['tomFloor', '.... 7.7. .... 7.77'],
+      ['tomMid', '.... .... .... .6..', 4]
+    ]
+  },
+  {
+    key: 'lagos-fire', genre: 'nigerian',
+    name: 'Lagos Fire 4/4', timeSignature: '4/4', feel: 'praise', bpm: 136, stepsPerBeat: 4,
+    description: 'Fast street-praise drive: a bouncing kick, rim timeline and shaker that never rests.',
+    mainA: [
+      ['shaker', '7474 7474 7474 7474'],
+      ['kick', '9... ..7. .7.. 8...'],
+      ['rim', '7..6 ..6. ..6. 6...'],
+      ['snare', '.... 8... .... 8...', 3],
+      ['hatOpen', '..6. ..6. ..6. ..6.', 2]
+    ],
+    mainB: [
+      ['shaker', '8585 8585 8585 8585'],
+      ['kick', 'X... ..8. .8.. 9..7'],
+      ['cowbell', '8..7 ..7. ..7. 7...'],
+      ['snare', '.... X... .... X.5.'],
+      ['hatOpen', '..8. ..8. ..8. ..8.'],
+      ['tomFloor', '.... .... .... .6.7', 5]
+    ]
+  },
+  {
+    key: 'upper-room', genre: 'prophetic',
+    name: 'Upper Room 4/4', timeSignature: '4/4', feel: 'worship', bpm: 64, stepsPerBeat: 4,
+    description: 'Almost silence: a felt heartbeat and a breath of cymbal, for prayer.',
+    mainA: [
+      ['kick', '6... .... .... ....'],
+      ['ride', '.... 3... .... 3...'],
+      ['kick', '...4 .... .... ....', 2],
+      ['rim', '.... .... .... 5...', 3, 3],
+      ['snare', '.... .... .... 6...', 4]
+    ],
+    mainB: [
+      ['ride', '6... 5... 6... 5...'],
+      ['kick', '8..5 .... 7... ....'],
+      ['snare', '.... .... 7... ....'],
+      ['tomFloor', '.... .... .... 5.6.', 4]
+    ]
+  },
+  {
+    key: 'healing-rain-68', genre: 'african',
+    name: 'Healing Rain 6/8', timeSignature: '6/8', feel: 'worship', bpm: 60, stepsPerBeat: 2,
+    description: 'Raindrop hi-hat and a slow sway, filling out with toms as the choir rises.',
+    mainA: [
+      ['hatClosed', '5. .. 4. .. 5. ..'],
+      ['kick', '7. .. .. .. .. 4.'],
+      ['shaker', '.. 3. .. 3. .. 3.', 2],
+      ['rim', '.. .. .. 6. .. ..', 2, 3],
+      ['snare', '.. .. .. 7. .. ..', 4]
+    ],
+    mainB: [
+      ['ride', '7. .. 5. 6. .. 5.'],
+      ['kick', '8. .. 6. .. .. 5.'],
+      ['snare', '.. .. .. 8. .. ..'],
+      ['shaker', '5. 4. 4. 5. 4. 4.'],
+      ['tomMid', '.. .. .. .. 5. ..', 5],
+      ['tomFloor', '.. .. .. .. .. 6.', 4]
+    ]
+  },
+  {
+    key: 'midnight-watch', genre: 'prophetic',
+    name: 'Midnight Watch 4/4', timeSignature: '4/4', feel: 'worship', bpm: 62, stepsPerBeat: 4,
+    description: 'Free and patient: single low toms and long spaces for spontaneous song.',
+    mainA: [
+      ['tomFloor', '6... .... .... ....'],
+      ['ride', '.... .... 4... ....'],
+      ['tomFloor', '.... .... ..4. ....', 2],
+      ['kick', '6... .... .... ....', 3],
+      ['rim', '.... .... 5... ....', 3, 3],
+      ['snare', '.... .... 6... ....', 4]
+    ],
+    mainB: [
+      ['ride', '6... 4... 6... 4...'],
+      ['kick', '8... .... ..6. ....'],
+      ['tomFloor', '..5. .... .... .5.6'],
+      ['snare', '.... .... 7... ....'],
+      ['tomMid', '.... .... .... 5...', 5]
     ]
   }
 ]

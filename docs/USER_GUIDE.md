@@ -32,7 +32,7 @@ _Get sound out, play a groove and learn the controls you need on a Sunday. About
 4. **Change the feel and the energy.** Press Praise (P) for an up-tempo song and Worship (W) to come back. Build (↑) and Bring Down (↓) move the intensity from 1 to 5 one step at a time.
 5. **Play a fill and an ending.** Fill (F) plays a fill into the next bar. Break (B) drops out for a bar so the congregation can be heard. Ending (E) plays an ending and stops.
 6. **Know where Panic is.** Panic (Esc) silences everything at once, even when the stage is locked or the AI is driving. Press it once now so your hands know where it is.
-7. **Lock the stage for the service.** Lock (L) stops accidental taps changing the song; Stop and Panic still work. Stage mode (M) hides everything else and fills the screen.
+7. **Lock the stage for the service.** Lock (L) stops accidental taps changing the song; Stop and Panic still work. Stage mode (M) fills the screen with the current section, the countdown and the main buttons.
 
 ### Prepare Sunday's service
 
@@ -50,8 +50,8 @@ _Add songs with their tempo and arrangement, put them in a service and load it o
 _Bring in bass, keys, organ and percussion with the drummer, and control them live. About 10 minutes._
 
 1. **Give the band chords.** The band plays the song's chords. For free play, type a chord loop on the Musicians screen, for example G | D | Em | C.
-2. **Choose your musicians.** Switch on Bass, Keys, Organ and Percussion as you need them, and pick each one's style. "Hear this sound" plays a short example.
-3. **Choose how the band builds.** Under Band coordination, "Build with the song" starts with keys and organ, brings in bass at intensity 2 and percussion at 3. "Everyone plays" keeps them all in.
+2. **Choose your musicians.** Switch on Bass, Keys, Organ and Percussion as you need them, and tap a picture to pick its style. The play button gives a short example.
+3. **Choose how the band builds.** Under the pictures, "Build up" starts with keys and organ, brings in bass at intensity 2 and percussion at 3. "All in" keeps everyone playing.
 4. **Control the band on stage.** The Band strip on the Live Stage takes any musician in or out with one tap, and moves the band up or down a semitone (−½ / +½) to match the leader's key.
 5. **Balance the band.** In the Mixer each musician has its own channel. Keep the band under the live singers: the choir and worship leader are the music, and Levora supports them.
 
@@ -124,7 +124,7 @@ With a service loaded, the top shows the song and the section bar its arrangemen
 | `E` | Ending |
 | `K` | Click (metronome) on or off |
 | `L` | Lock or unlock the stage |
-| `M or F11` | Stage mode (full screen) |
+| `M or F11` | Stage mode: the Performance view, full screen |
 | `[ / ]` | Previous / next song (while stopped) |
 | `Ctrl+B` | Show or hide the navigation labels |
 | `Ctrl+,` | Settings |
@@ -134,7 +134,9 @@ With a service loaded, the top shows the song and the section bar its arrangemen
 
 ### Lock and stage mode
 
-Lock stops accidental changes during the service; Stop, Panic and unlocking still work. Stage mode hides the navigation and fills the screen. The screen is kept awake while playing.
+Lock stops accidental changes during the service; Stop, Panic and unlocking still work. The screen is kept awake while playing.
+
+Stage mode (M) is the view for playing a service. It shows the current section, a countdown to the next one in bars and then beats, and large Play, Stop, Fill, Build and Ending buttons that never move. The order of service is on the left; tap a song between songs. Songs, tempo, band and mix wait under Tools. Behind it all, a drum kit plays what the band plays against a moving sky; change or turn off the Stage show under Tools.
 
 > **Important:** Close other programs before a service, and turn off system sounds and notifications: they can come through the church speakers.
 
@@ -176,7 +178,7 @@ _Choose grooves from the library and write your own in the Pattern Editor._
 
 ### Groove Library
 
-Fifty built-in grooves in twelve styles: contemporary worship, Nigerian praise, Yoruba, Igbo, African, Ghanaian, South African, American and Caribbean gospel, hymns, prophetic worship and celebration. Filter by style, time signature and feel, and preview at any intensity.
+Sixty-four built-in grooves in twelve styles: contemporary worship, Nigerian praise, Yoruba, Igbo, African, Ghanaian, South African, American and Caribbean gospel, hymns, prophetic worship and celebration. Filter by style, time signature and feel, and preview at any intensity.
 
 1. Find a groove and preview it.
 2. Press "Use for Worship" or "Use for Praise" to put it on the Live Stage for its time signature.
@@ -267,11 +269,17 @@ _Bass, keys, organ and percussion that follow the drummer and the chords._
 - Organ: a drawbar organ with a rotary speaker, for worship swells or gospel stabs.
 - Percussion: talking drum, congas, bongos, shekere and djembe, in worship, gospel, highlife and African ensembles. It needs no chords.
 
-Every musician is off until you choose it. The sounds are synthesized for now.
+Every musician is off until you choose it: tap the power button on its picture. A picture in colour is playing; a grey one is off. The sounds are synthesized for now.
+
+### Signature sounds
+
+Fourteen arrangements with instruments made for Levora: kora, kalimba, balafon, log drum, clay pot, choir, church claps and stamping feet. Eight are African praise and six are worship. On the Musicians screen, open Signature sounds and tap a cover to hear it with a full band. The stage button opens it on the Live Stage, and + plays its instruments over every song. They are also in the song library under Signature.
+
+To use the instruments with another song, choose one from the Signature sound menu in the Live layers row (in Stage mode, open Tools). It follows the chords, meter and intensity, and can be changed while the band plays. Its level is in Live mix. Without chords, only the claps, stamps and drums play.
 
 ### Playing together
 
-All musicians share the drummer's clock and the song's chords. When piano and organ both play, the organ holds higher chords and the keys' pad steps aside. With "Follow the live chords", the band plays the chords a live keyboard or guitar plays instead of the chart.
+All musicians share the drummer's clock and the song's chords. When piano and organ both play, the organ holds higher chords and the keys' pad steps aside. With "Follow me", the band plays the chords a live keyboard or guitar plays instead of the chart.
 
 ### Key
 

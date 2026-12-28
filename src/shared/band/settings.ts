@@ -1,4 +1,6 @@
 /** The virtual band's settings (Phase 11). Every musician is off until the operator selects them. */
+import { signatureSound, type SignatureId } from './signature'
+
 export type BassStyle = 'follow' | 'finger' | 'slap' | 'gospel' | 'african'
 
 export const BASS_STYLES: { id: BassStyle; name: string; description: string }[] = [
@@ -105,6 +107,8 @@ export interface BassSettings {
 
 export interface BandSettings {
   production?: boolean
+  /** Levora's own instruments over the band (see signature.ts). Absent: none. */
+  signature?: SignatureId
   bass: BassSettings
   keys: KeysSettings
   organ: OrganSettings
@@ -149,6 +153,7 @@ export function sanitizeBand(input: unknown): BandSettings {
   const bars = Array.isArray(o.drawbars) && o.drawbars.length === 9 ? o.drawbars : DEFAULT_BAND.organ.drawbars
   return {
     ...(s.production===true?{production:true}:{}),
+    ...(signatureSound(s.signature) ? { signature: s.signature as SignatureId } : {}),
     bass: {
       on: b.on === true,
       style: BASS_STYLES.some((x) => x.id === b.style) ? (b.style as BassStyle) : DEFAULT_BAND.bass.style

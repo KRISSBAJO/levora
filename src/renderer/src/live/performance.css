@@ -1,0 +1,72 @@
+/* Stage mode. Sizes follow the space left beside the drawer and the Screen panel (cqw) and the screen height (vh). */
+.perf{display:flex;flex-direction:column;flex:1;min-height:0}
+.perf-body{display:flex;flex:1;min-height:0}
+.perf-view{flex:1;min-width:0;min-height:0;overflow:auto;container-type:inline-size}
+.perf-grid{min-height:100%;padding:clamp(10px,2vh,24px) var(--pad);display:grid;gap:clamp(8px,1.6vh,18px);grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);grid-template-rows:minmax(min-content,1fr) auto}
+.perf-now,.perf-next{min-width:0;border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:clamp(12px,2.6vh,32px) clamp(14px,2.2cqw,40px);display:flex;flex-direction:column;justify-content:center}
+.perf-now{background:radial-gradient(ellipse at 20% 50%,var(--accent-soft),transparent 65%),var(--surface)}
+.perf-section,.perf-next>strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;letter-spacing:-.045em;font-weight:760;line-height:1.04;padding-bottom:.2em;margin-bottom:-.08em}
+.perf-section{font-size:clamp(38px,min(9.5cqw,14vh),150px)}
+.perf-next>strong{font-size:clamp(24px,min(4.3cqw,6.4vh),64px);margin-top:6px}
+.perf-song{color:var(--muted);font-size:clamp(15px,min(2cqw,3vh),28px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.perf-progress{height:clamp(8px,1.5vh,16px);border-radius:9px;background:var(--raised);overflow:hidden;margin:clamp(8px,2.4vh,26px) 0 clamp(8px,1.6vh,18px)}
+.perf-progress i{display:block;height:100%;background:var(--accent);border-radius:inherit}
+.perf-facts{display:flex;flex-wrap:wrap;align-items:center;gap:4px clamp(12px,2.2cqw,36px);color:var(--muted);font-size:clamp(14px,min(1.8cqw,2.6vh),24px)}
+.perf-facts b{color:var(--text)}
+.perf-beats{display:flex;gap:.45em}
+.perf-beats i{width:.72em;height:.72em;border-radius:50%;background:var(--line-strong)}
+.perf-beats i[data-on=true]{background:var(--accent)}
+.perf-count{display:flex;align-items:baseline;gap:.12em;font-size:clamp(60px,min(14cqw,21vh),220px);line-height:1;letter-spacing:-.05em}
+.perf-count b{font-weight:780;min-width:1ch}
+.perf-count span{font-size:.24em;color:var(--muted);letter-spacing:0}
+.perf-next[data-soon=true]{border-color:var(--accent);background:var(--accent-soft)}
+.perf-next[data-soon=true] .perf-count b{color:var(--accent)}
+.perf-hold{color:var(--accent);font-size:clamp(15px,1.6cqw,24px);margin-top:8px}
+.perf-queued{min-height:1.5em;color:var(--accent);font-size:clamp(13px,1.3cqw,20px);font-weight:600}
+.perf-grid>.live-sections{grid-column:1/-1;margin:0;flex-wrap:wrap;overflow:visible;gap:6px}
+.perf-grid>.live-sections button{min-width:104px;min-height:clamp(44px,7vh,60px);font-size:15px}
+
+.perf-order{width:clamp(180px,17cqw,290px);flex:none;overflow:auto;border-right:1px solid var(--line);background:var(--surface);padding:clamp(10px,2vh,22px) 10px}
+.perf-order h2{padding:0 8px 8px}
+.perf-order button{display:flex;gap:10px;width:100%;min-height:44px;align-items:center;text-align:left;padding:7px 8px;border-radius:9px;font-size:15px;border:1px solid transparent}
+.perf-order button:disabled{cursor:default}
+.perf-order button:enabled:hover{border-color:var(--line-strong)}
+.perf-order span{color:var(--muted);font-size:12px;min-width:1.4em;text-align:right}
+.perf-order b{font-weight:600;overflow-wrap:anywhere}
+.perf-order [aria-current]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+@container(max-width:1080px){.perf-order{display:none}}
+
+.perf-desk{flex:none;display:grid;gap:8px;padding:10px var(--pad);border-top:1px solid var(--line-strong);background:var(--bg)}
+.perf-main,.perf-more{display:grid;gap:8px}
+.perf-main{grid-template-columns:1.5fr 1.5fr 1fr 1fr 1fr}
+.perf-more{grid-template-columns:repeat(6,1fr)}
+.live-console .perf-main .live-key{height:clamp(84px,15vh,150px);flex-direction:column;border-radius:16px;gap:4px}
+.live-console .perf-main .live-key svg{width:clamp(24px,4vh,40px);height:clamp(24px,4vh,40px)}
+.live-console .perf-main .live-key>span.font-semibold{font-size:clamp(17px,min(2cqw,3.2vh),30px);white-space:nowrap}
+.live-console .perf-more :is(.live-key,.live-feel){height:clamp(46px,7vh,62px);border-radius:12px}
+.live-console .perf-more :is(.live-key>span:first-of-type,.live-feel .font-display){font-size:clamp(13px,1.35cqw,18px);white-space:nowrap}
+.perf-main>.live-key:first-child{background:var(--accent);color:var(--accent-ink)}
+.perf-main>.live-key:first-child kbd{color:inherit;border-color:currentColor}
+.perf-main>.live-key:nth-child(2){border-color:var(--danger)}
+.perf-main>.live-key:nth-child(2) svg{color:var(--danger);fill:currentColor}
+.perf-desk .live-key .absolute,.perf-desk .live-feel .absolute:not(:last-child){top:4px;right:4px}
+.perf-more kbd{display:none}
+@container(max-width:900px){.perf-desk kbd,.perf-more svg{display:none}}
+@container(max-width:460px){.perf-grid{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}}
+@container(max-width:640px){.perf-main{grid-template-columns:repeat(6,1fr)}.perf-main>.live-key{grid-column:span 2}.perf-main>.live-key:nth-child(-n+2){grid-column:span 3}.perf-more{grid-template-columns:repeat(3,1fr)}.live-console .perf-main .live-key{height:70px}}
+
+/* Setup waits here, beside the countdown and above the controls: it covers neither, nor Panic. */
+.perf-drawer{width:min(640px,50%);flex:none;overflow:auto;overscroll-behavior:contain;background:var(--bg);border-left:1px solid var(--line-strong);padding:12px;display:flex;flex-direction:column;gap:10px;container-type:inline-size}
+.perf-drawer>*{flex:none}
+.perf-drawer>header{display:flex;align-items:center;justify-content:space-between}
+.perf-drawer>header button{min-height:40px;padding:0 14px;border:1px solid var(--line-strong);border-radius:9px;font-size:13px;font-weight:600}
+.perf-drawer .song-shelf{border:1px solid var(--line);border-radius:10px;z-index:4}
+.perf-start{display:flex;flex-wrap:wrap;gap:12px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--surface)}
+.perf-start>div{flex:1 1 230px}
+.perf-options{display:grid;gap:8px}
+
+/* A live screen needs two buttons here: open its panel, or black it out. The panel holds the rest. */
+[data-view=performance] .congregation button:not(.project,.shade){display:none}
+/* The song arrows and the readiness light are touch targets too. */
+[data-view=performance] .live-service button{min-height:40px}
+[data-view=performance] .live-service [data-service]>button{min-width:40px}

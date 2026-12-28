@@ -3,8 +3,8 @@ setlocal
 cd /d "%~dp0"
 set "ELECTRON_RUN_AS_NODE="
 set "ELECTRON_RENDERER_URL="
-if exist "release\stage-safety\win-unpacked\Levora.exe" (
-  start "" "release\stage-safety\win-unpacked\Levora.exe"
+if exist "release\signature\win-unpacked\Levora.exe" (
+  start "" "release\signature\win-unpacked\Levora.exe"
   exit /b
 )
 if exist "release\take-live\win-unpacked\Levora.exe" (

@@ -42,7 +42,7 @@ export class PatternPreview {
   private listeners = new Set<() => void>()
 
   constructor(
-    private readonly output: Pick<PerformanceOutput, 'now' | 'outputLatency' | 'ensureRunning' | 'idle' | 'trigger' | 'stopAll' | 'playKeys' | 'playBass' | 'playOrgan' | 'playPerc' | 'setRotary' | 'playAccent'>,
+    private readonly output: Pick<PerformanceOutput, 'now' | 'outputLatency' | 'ensureRunning' | 'idle' | 'trigger' | 'stopAll' | 'playKeys' | 'playBass' | 'playOrgan' | 'playPerc' | 'setRotary' | 'playAccent' | 'playSignature'>,
     ticks: TickSource = createTickSource(),
     public rand: Rand = Math.random
   ) {

@@ -73,7 +73,7 @@ export function VariationDial({state,engine,start}:{state:LiveState;engine:Param
   </div>
 }
 
-const categories=['All','Christmas','Hymns','African','Grooves','My songs']
+const categories=['All','Signature','Christmas','Hymns','African','Grooves','My songs']
 export const SongShelf = memo(function SongShelf({state}:{state:LiveState}){
   const lib=useLibrary()
   const [query,setQuery]=useState('')

@@ -255,6 +255,7 @@ export function mountKit(canvas,label,rotate,onLost){
     active.clear()
     refresh()
   },{signal:events.signal})
+  canvas.addEventListener('turn',({detail})=>{angle=detail;refresh()},{signal:events.signal})
   const center=new T.Vector3(0,1.84,0)
   kit.traverse(obj=>{
     if(obj.isMesh && obj.material.isMeshStandardMaterial){

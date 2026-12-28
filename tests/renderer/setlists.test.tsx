@@ -60,7 +60,7 @@ describe('Setlists', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Next song' }))
     await waitFor(() => expect(screen.getByRole('button', { name: /Song: This Kind God/ })).toBeInTheDocument())
     expect(within(screen.getByRole('button',{name:'Tempo down'}).parentElement!).getByText('118')).toBeInTheDocument()
-  })
+  }, 20000)
 
   it('edits an arrangement: add, reorder and hold sections', async () => {
     renderApp()

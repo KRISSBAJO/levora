@@ -2,7 +2,7 @@ import {HAND_DRUMS} from '@shared/band/settings'
 import type {Chord} from '@shared/band/harmony'
 import {midiToHz} from './bassVoice'
 export const leads=[['trumpet','Trumpet'],['trombone','Trombone'],['alto','Alto sax'],['tenor','Tenor sax'],['soprano','Soprano sax'],['flute','Flute'],['bells','Bells']] as const
-export const channels=[['kit','Drums'],['bass','Bass'],['melody','Melody'],['keys','Keys'],['organ','Organ'],['strings','Strings'],['guitar','Guitar'],['brass','Brass'],...HAND_DRUMS.map(d=>[d.id,d.name])]
+export const channels=[['kit','Drums'],['bass','Bass'],['melody','Melody'],['keys','Keys'],['organ','Organ'],['strings','Strings'],['signature','Signature sound'],['guitar','Guitar'],['brass','Brass'],...HAND_DRUMS.map(d=>[d.id,d.name])]
 export type Desk='stage'|'studio'
 export type Mix=Record<string,{gain:number;mute:boolean;solo:boolean}>
 export function level(mix:Mix,id:string){

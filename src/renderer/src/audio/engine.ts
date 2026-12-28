@@ -1,5 +1,7 @@
 import {loadStudio,layerFor,drumIndex,sampleNote,type StudioBank} from './studioBank'
 
+import {isSustained,isUnpitched} from '@shared/band/signature'
+import {loadSignature,playSignatureNote,type SignatureBank,type SignatureNoteSpec} from './signatureVoice'
 import {SessionMix,playAccent,type Accent} from './sessionMix'
 import {drumFor} from '@shared/band/percussion'
 import type { LatencyMode } from '@shared/types'
@@ -273,6 +275,7 @@ export class AudioEngine {
     ctx.onstatechange = () => this.onStateChange()
     prepareTalkingDrum(ctx)
     void this.prepareStudio()
+    void this.signatureReady()
     this.ctx = ctx
     this.graph = graph
     this.sessionMix.clear()
@@ -614,6 +617,32 @@ export class AudioEngine {
     const voice: Voice = { src: h, gain: h.gain, group: 'hand', end: h.end }
     h.onEnded(() => this.voices.delete(voice))
     this.voices.add(voice)
+  }
+
+  private signature:SignatureBank={}
+  private signatureLoading?:Promise<void>
+  /** Resolves when Levora's own instruments are ready; they are made once, in a worker. */
+  signatureReady():Promise<void>{
+    return this.signatureLoading??=new Promise(done=>loadSignature(this.signature,done))
+  }
+
+  /** Plays one of Levora's own instruments: voices through the Keys channel, claps and drums through Hand percussion. */
+  playSignature(note: SignatureNoteSpec, time: number): void {
+    const graph = this.graph
+    if (!graph || !this.signature[note.voice]) return
+    const dest = this.sessionMix.input('signature', graph.strips[isUnpitched(note.voice) ? 'hand' : 'keys'].input)
+    if (!isSustained(note.voice)) {
+      const ctx = this.ctx!
+      const h = playSignatureNote(ctx, dest, note, Math.max(time, ctx.currentTime), this.signature)
+      if (!h) return
+      const voice: Voice = { src: h, gain: h.gain, group: 'signature', end: h.end }
+      h.onEnded(() => this.voices.delete(voice))
+      this.voices.add(voice)
+      return
+    }
+    // A choir holds a note its chords share, as singers would.
+    this.playHeld(`signature:${note.voice}:${note.midi}`, note.duration >= 0.8, time, note.duration, 'signature', (ctx, start) =>
+      playSignatureNote(ctx, dest, note, start, this.signature)!)
   }
 
   /** Fades out one musician's sounds now (the operator took them out of the band). */

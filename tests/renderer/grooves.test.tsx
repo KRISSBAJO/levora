@@ -62,7 +62,7 @@ describe('Groove Library', () => {
   it('shelves grooves by style and puts one on stage', async () => {
     renderAt('groove-library')
     expect(await screen.findByText('Gospel Shuffle 12/8')).toBeInTheDocument()
-    expect(screen.getByText(/50 grooves in 12 styles/)).toBeInTheDocument()
+    expect(screen.getByText(/64 grooves in 12 styles/)).toBeInTheDocument()
     for (const style of ['Nigerian praise', 'Yoruba gospel', 'Caribbean gospel', 'Prophetic worship']) {
       expect(screen.getByRole('region', { name: style })).toBeInTheDocument()
     }
@@ -92,7 +92,7 @@ describe('Groove Library', () => {
     expect(screen.getByText('No grooves match.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
     // Every built-in groove is back (an earlier test may have saved a copy of one).
-    expect(screen.getAllByRole('button', { name: /^Preview (?!.*my version)/ })).toHaveLength(50)
+    expect(screen.getAllByRole('button', { name: /^Preview (?!.*my version)/ })).toHaveLength(64)
   })
 })
 

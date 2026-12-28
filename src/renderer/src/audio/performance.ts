@@ -10,6 +10,8 @@ import type { BassNoteSpec } from './bassVoice'
 import type { KeysNoteSpec } from './keysVoice'
 import type { OrganNoteSpec } from './organVoice'
 import type { PercHitSpec } from './percVoice'
+import type { SignatureNoteSpec } from './signatureVoice'
+import { isUnpitched } from '@shared/band/signature'
 import { GroovePlayer, upcoming, type GrooveSource } from './grooveEngine'
 import { BeatScheduler } from './scheduler'
 import type { DrumSound } from './synthKit'
@@ -36,6 +38,8 @@ export interface PerformanceOutput {
   setRotary?(speed: 'slow' | 'fast' | 'off', time: number): void
   /** The virtual percussionist's hand drums. */
   playPerc?(hit: PercHitSpec, time: number): void
+  /** Levora's own instruments. */
+  playSignature?(note: SignatureNoteSpec, time: number): void
   /** Fades out one musician's sounds at once. */
   silence?(group: string): void
 }
@@ -344,6 +348,10 @@ export function scheduleBand(output: Partial<PerformanceOutput>, band: BandPlaye
     const chord=band.chordNow(state)
     if(chord)for(const note of accents(chord,state.beat,state.barInSection,state.intensity,state.feel==='worship',now.part==='ending'))
       if(!praise || !turn || state.beat<3)output.playAccent?.(note,time,length)
+  }
+  for (const n of band.signatureForBeat(state, now)) {
+    if (percussionOnly && !isUnpitched(n.voice)) continue
+    output.playSignature?.({ voice: n.voice, midi: n.midi, duration: n.length * length, velocity: n.velocity }, time + n.at * length)
   }
   for (const n of band.notesForBeat(state, now)) {
     if(theme && n.instrument!=='hand')continue

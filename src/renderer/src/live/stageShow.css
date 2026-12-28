@@ -1,0 +1,43 @@
+.show{position:absolute;inset:0;overflow:hidden;pointer-events:none;background:#07060c}
+.show-shade{position:absolute;inset:0;background:linear-gradient(90deg,#07060ccc 0,#07060c66 32%,transparent 50%,#07060c66 68%,#07060ccc),linear-gradient(transparent 62%,#07060cd9)}
+.show[data-playing=false] .show-shade{background-color:#07060c66}
+.show-shade{transition:background-color 1.2s}
+.show-kit{position:absolute;inset:0 32% 74px 30%;opacity:0;transition:opacity 1s}
+.show-kit[data-ready=true]{opacity:1}
+.show-kit canvas{position:absolute;inset:0;width:100%;height:100%}
+.show-kit i{position:absolute;left:50%;top:54%;width:min(100%,62vh);aspect-ratio:1;translate:-50% -50%;border-radius:50%;opacity:0;will-change:transform,opacity}
+.show-kit .show-ring{border:3px solid #ffc577;box-shadow:0 0 50px #ff9a3c,inset 0 0 50px #ff9a3c88}
+.show-kit .show-flare{background:radial-gradient(circle,#ffe9c8,#ffb45a55 35%,transparent 68%)}
+.show-kit .show-burst{background:conic-gradient(from 8deg,transparent 0 4%,#ffe2ae99 5%,transparent 7% 15%,#ffc57788 16%,transparent 19% 29%,#ffe2ae99 30%,transparent 32% 44%,#ffc57788 45%,transparent 48% 58%,#ffe2ae99 60%,transparent 62% 73%,#ffc57788 74%,transparent 77% 88%,#ffe2ae99 90%,transparent 92%);mask:radial-gradient(circle,#000,transparent 70%)}
+
+/* On the show, the panels give way to light on glass. */
+.perf-view{position:relative}
+.perf-grid{position:relative}
+[data-show=true] .perf-grid{grid-template-columns:minmax(0,1.05fr) minmax(0,.62fr) minmax(0,.8fr)}
+[data-show=true] .perf-next{grid-column:3}
+[data-show=true] .perf-now{background:none;border-color:transparent;grid-column:1/3;padding-right:47%}
+[data-show=true] .perf-section{font-size:clamp(38px,min(7.6cqw,13vh),140px)}
+[data-show=true] .perf-section[data-long=true]{font-size:clamp(30px,min(5.6cqw,8.4vh),104px)}
+[data-show=true] .perf-next{background:#0b0a1080;border-color:#ffffff24;backdrop-filter:blur(14px)}
+[data-show=true] .perf-next[data-soon=true]{background:#5a320ecc;border-color:var(--accent);box-shadow:0 0 60px #ff9a3c55}
+[data-show=true] :is(.perf-now,.perf-next){text-shadow:0 2px 18px #000c;color:#fff}
+[data-show=true] :is(.perf-song,.perf-facts,.perf-count span,.perf-view h2){color:#ffffffd0}
+[data-show=true] .perf-facts b{color:#fff}
+[data-show=true] .perf-progress{background:#ffffff2b}
+[data-show=true] .perf-progress i{box-shadow:0 0 18px #ffae57}
+[data-show=true] .perf-beats i{background:#ffffff40}
+[data-show=true] .perf-beats i[data-on=true]{background:var(--accent);box-shadow:0 0 14px #ffae57;scale:1.25}
+[data-show=true] .perf-grid>.live-sections button{background:#0b0a10a8;color:#ffffffd8;border-color:#ffffff24}
+[data-show=true] .perf-grid>.live-sections button[aria-current]{background:#4a2c10d9;color:#ffd9a3;border-color:var(--accent)}
+@container(max-width:820px){
+  .show-kit{display:none}
+  [data-show=true] .perf-grid{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+  [data-show=true] .perf-now{grid-column:1;padding-right:0}
+  [data-show=true] .perf-section{font-size:clamp(32px,min(9.5cqw,13vh),110px)}
+  [data-show=true] .perf-next{grid-column:2}
+}
+@container(max-width:460px){[data-show=true] .perf-grid{grid-template-columns:minmax(0,1fr)}[data-show=true] .perf-next{grid-column:1}}
+
+.show-picker{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface);font-size:13px}
+.show-picker small{display:block;color:var(--muted);font-size:12px}
+.show-picker select{min-height:40px;padding:0 10px;border:1px solid var(--line-strong);border-radius:8px;background:var(--raised);color:var(--text)}
