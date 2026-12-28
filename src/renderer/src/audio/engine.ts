@@ -249,6 +249,13 @@ export class AudioEngine {
     return this.ctx ? this.ctx.currentTime : performance.now() / 1000
   }
 
+  /** When a moment on the audio clock is heard, on the performance.now() clock, ms. */
+  heardAt(time: number): number {
+    const s = this.ctx?.getOutputTimestamp?.()
+    if (s?.performanceTime && s.contextTime !== undefined) return s.performanceTime + (time - s.contextTime) * 1000
+    return performance.now() + (time - this.now() + this.outputLatency) * 1000
+  }
+
   /** Seconds between scheduling a sound and hearing it. */
   get outputLatency(): number {
     if (!this.ctx) return 0

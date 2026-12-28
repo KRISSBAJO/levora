@@ -8,6 +8,7 @@ import { builtInGrooves } from '@shared/builtinGrooves'
 import { isBuiltInGroove, sanitizeGroove, type Groove } from '@shared/groove'
 import { builtInKit, isBuiltIn, kitSampleIds, sanitizeKit, type Kit, type SampleInfo } from '@shared/kit'
 import { parseWav } from '@shared/wav'
+import { sanitizeMoment } from '@shared/moment'
 import {
   SANITIZE,
   builtInTemplates,
@@ -27,6 +28,7 @@ declare global {
 const STORAGE_KEY = 'levora.settings'
 const LIBRARY_KEY = 'levora.library'
 const HISTORY_KEY = 'levora.history'
+const MOMENT_KEY = 'levora.moment'
 
 /**
  * Stand-in used when the renderer runs without Electron (tests, or opening
@@ -34,7 +36,7 @@ const HISTORY_KEY = 'levora.history'
  */
 const DESKTOP_ONLY = 'Backups are made by the Levora desktop app.'
 
-const UNSUPPORTED_REMOTE: RemoteStatus = { supported: false, running: false, port: 0, urls: [], pairing: null, devices: [], error: null }
+const UNSUPPORTED_REMOTE: RemoteStatus = { supported: false, running: false, port: 0, urls: [], pairing: null, devices: [], error: null, message: null }
 
 export function createBrowserBridge(storage: Storage = window.localStorage): LevoraBridge {
   const read = (): AppSettings => {
@@ -253,8 +255,13 @@ export function createBrowserBridge(storage: Storage = window.localStorage): Lev
     async closeRemotePairing() {},
     async setRemoteRole() {},
     async forgetRemoteDevice() {},
+    async sendTeamMessage() {},
     publishRemoteState() {},
     onRemoteStatus() {
+      return () => {}
+    },
+    publishPlay() {},
+    onRemotePlay() {
       return () => {}
     },
     onRemoteCommand() {
@@ -264,6 +271,17 @@ export function createBrowserBridge(storage: Storage = window.localStorage): Lev
       const handler = (): void => listener(!!document.fullscreenElement)
       document.addEventListener('fullscreenchange', handler)
       return () => document.removeEventListener('fullscreenchange', handler)
+    },
+    async getMoment() {
+      try {
+        return sanitizeMoment(JSON.parse(storage.getItem(MOMENT_KEY) ?? 'null'))
+      } catch {
+        return null
+      }
+    },
+    async saveMoment(moment) {
+      if (moment) storage.setItem(MOMENT_KEY, JSON.stringify(moment))
+      else storage.removeItem(MOMENT_KEY)
     },
     async setPerforming(on) {
       // Keep the screen on where the browser allows it.

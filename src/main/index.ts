@@ -19,12 +19,14 @@ import { LibraryRepository } from './library/libraryRepository'
 import { buildKitPackage, MAX_PACKAGE_BYTES, parseKitPackage } from './kits/kitPackage'
 import { IPC, type AppInfo, type AppSettings, type ErrorReport } from '@shared/types'
 import type { LibraryKind } from '@shared/setlist'
+import { sanitizeMoment } from '@shared/moment'
+import { MomentStore } from './library/momentStore'
 import { sanitizeSettings } from '@shared/settings'
 import { LevoraDatabase } from './db/database'
 import { ErrorLogRepository, SettingsRepository } from './db/repositories'
 import { RemoteServer } from './remote/remoteServer'
 import { DeviceRepository } from './remote/deviceRepository'
-import type { RemoteRole, RemoteState } from '@shared/remote'
+import type { PlayState, RemoteRole, RemoteState } from '@shared/remote'
 
 let displayWindow: BrowserWindow | null = null
 let mainWindow: BrowserWindow | null = null
@@ -35,6 +37,7 @@ let samples: SampleStore | null = null
 let kits: KitRepository | null = null
 let grooves: GrooveRepository | null = null
 let library: LibraryRepository | null = null
+let moments: MomentStore | null = null
 let remote: RemoteServer | null = null
 let recoveredFromBackup = false
 let backups: BackupService | null = null
@@ -51,6 +54,18 @@ const databasePath = (): string => join(app.getPath('userData'), 'levora.db')
 // Levora is an instrument: audio must start on the first command, keyboard
 // shortcuts and MIDI pedals included, not only after a mouse click.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
+
+/** The renderer says whether the band is playing: updates wait and the screen stays awake. */
+function setPerforming(on: boolean): void {
+  performing = on
+  updates?.performanceChanged(performing)
+  // A screen that sleeps or dims mid-song leaves the operator blind.
+  if (performing && powerBlockId === null) powerBlockId = powerSaveBlocker.start('prevent-display-sleep')
+  if (!performing && powerBlockId !== null) {
+    powerSaveBlocker.stop(powerBlockId)
+    powerBlockId = null
+  }
+}
 
 function logError(report: ErrorReport): void {
   console.error(`[levora:${report.source}]`, report.message, report.stack ?? '')
@@ -126,6 +141,8 @@ function createWindow(settings: AppSettings): void {
   // Recover from a crashed renderer by reloading instead of leaving a blank window.
   mainWindow.webContents.on('render-process-gone', (_e, details) => {
     logError({ source: 'main', message: `Renderer gone: ${details.reason}`, context: `exitCode=${details.exitCode}` })
+    // Nothing is playing any more, until the window is back and someone presses Resume.
+    setPerforming(false)
     if (details.reason !== 'clean-exit' && mainWindow && !mainWindow.isDestroyed()) {
       setTimeout(() => mainWindow?.webContents.reload(), 500)
     }
@@ -283,9 +300,13 @@ function registerIpc(): void {
   ipcMain.handle(IPC.remoteClosePairing, () => remote!.closePairing())
   ipcMain.handle(IPC.remoteSetRole, (_e, id: unknown, role: unknown) => remote!.setRole(String(id), role as RemoteRole))
   ipcMain.handle(IPC.remoteForget, (_e, id: unknown) => remote!.forget(String(id)))
+  ipcMain.handle(IPC.remoteMessage, (_e, text: unknown) => remote!.say(text))
   ipcMain.on(IPC.remotePublish, (e, state: RemoteState) => {
     // Only the app's own window may speak for the stage.
     if (e.sender === mainWindow?.webContents && state && typeof state === 'object') remote!.setState(state)
+  })
+  ipcMain.on(IPC.remotePublishPlay, (e, state: PlayState) => {
+    if (e.sender === mainWindow?.webContents && state && typeof state === 'object') remote!.setPlay(state)
   })
   ipcMain.handle(IPC.reportError, (_e, report: ErrorReport) => logError({ ...report, source: 'renderer' }))
   ipcMain.handle(IPC.openDataFolder, () => shell.openPath(app.getPath('userData')))
@@ -349,15 +370,11 @@ function registerIpc(): void {
   ipcMain.handle(IPC.setFullScreen, (_e, on: unknown) => {
     mainWindow?.setFullScreen(on === true)
   })
+  moments = new MomentStore(join(app.getPath('userData'), 'stage-place.json'))
+  ipcMain.handle(IPC.getMoment, () => moments!.read())
+  ipcMain.handle(IPC.saveMoment, (_e, moment: unknown) => moments!.save(sanitizeMoment(moment)))
   ipcMain.handle(IPC.setPerforming, (_e, on: unknown) => {
-    performing = on === true
-    updates?.performanceChanged(performing)
-    // A screen that sleeps or dims mid-song leaves the operator blind.
-    if (performing && powerBlockId === null) powerBlockId = powerSaveBlocker.start('prevent-display-sleep')
-    if (!performing && powerBlockId !== null) {
-      powerSaveBlocker.stop(powerBlockId)
-      powerBlockId = null
-    }
+    setPerforming(on === true)
   })
   ipcMain.handle(IPC.getSystemIsDark, () => nativeTheme.shouldUseDarkColors)
   registerBackupIpc()
@@ -491,6 +508,9 @@ if (!app.requestSingleInstanceLock()) {
       store: new DeviceRepository(database),
       newDeviceRole: () => settingsRepo!.get().remote.newDeviceRole,
       onCommand: (action, device) => mainWindow?.webContents.send(IPC.remoteCommand, { action, device: device.name }),
+      onPlay: (message) => {
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(IPC.remotePlay, message)
+      },
       onStatus: (status) => {
         if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(IPC.remoteStatusChanged, status)
       }
@@ -531,6 +551,7 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   app.on('before-quit', () => {
+    moments?.close()
     stopWhisper()
     if (backupTimer) clearInterval(backupTimer)
     if (updateTimer) clearInterval(updateTimer)

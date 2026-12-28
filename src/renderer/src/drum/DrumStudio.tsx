@@ -4,6 +4,8 @@ import { usePerformance } from '../audio/PerformanceContext'
 import { Icon, type IconName } from '../components/Icon'
 import { styleArt } from '../groove/styleArt'
 import { DrumPanel, SAMPLE_DRAG_TYPE } from './DrumPanel'
+import { PlayOnPhone } from '../remote/PlayOnPhone'
+import { drumsFromPhones } from '../remote/playing'
 import { Kit3D } from './Kit3D'
 import { KitPads, PictureColours, PLAY_KEYS } from './KitPads'
 import { useKitEditor } from './useKitEditor'
@@ -33,6 +35,8 @@ export function DrumStudio() {
     setHits((h) => ({ ...h, [id]: stamp }))
     setTimeout(() => setHits((h) => (h[id] === stamp ? { ...h, [id]: undefined } : h)), 140)
   }, [])
+
+  useEffect(() => drumsFromPhones(hit), [hit])
 
   // Computer keyboard plays the kit.
   useEffect(() => {
@@ -98,6 +102,7 @@ export function DrumStudio() {
           </label>
         )}
         <KitMenu editor={editor} onRename={() => setRenaming(true)} />
+        <PlayOnPhone what="drums" />
         <button type="button" className="mus-toggle" onClick={() => { window.location.hash = '/beat-band' }}><Icon name="spark" size={17} />Beat &amp; Band</button>
       </header>
 

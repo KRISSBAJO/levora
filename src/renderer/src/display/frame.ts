@@ -1,4 +1,4 @@
-export type Frame={title:string;index:number;bar:number;bars:number;chart:string;labels:string[];chord:string;bpm:number;next:string;beat:number;meter:number;lengths?:number[];beatRate?:number}
+export type Frame={title:string;index:number;bar:number;bars:number;chart:string;labels:string[];chord:string;bpm:number;next:string;beat:number;meter:number;lengths?:number[];beatRate?:number;/** The band has stopped and a pad is held: a time to pray, not to read. */waiting?:boolean}
 export type ScreenData={text:string;blank:boolean;top?:string;bottom?:string;chord?:string;look?:import('./looks').Look;credit?:string;opening?:import('./opening').OpeningData}
 export const lyrics:Record<string,string[]>={
   'Amazing Grace':[

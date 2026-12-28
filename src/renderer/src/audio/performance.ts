@@ -63,6 +63,8 @@ const INSTANT_KEYS = [
   'onward',
   'director',
   'nextSection',
+  'called',
+  'tag',
   'nextFeel',
   'queuedEvent',
   'targetIntensity',
@@ -358,7 +360,7 @@ export class PerformanceController {
       this.tellClock({
         time, length: beatMs(state) / 1000, perBar, compound: isCompound(state.timeSignature),
         // A count-in counts its beats straight through.
-        bar: state.bar, beat: ((state.beat - 1) % perBar) + 1
+        bar: state.bar, beat: ((state.beat - 1) % perBar) + 1, countIn: state.transport === 'count-in'
       })
     }
 

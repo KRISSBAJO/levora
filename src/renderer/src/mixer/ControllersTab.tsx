@@ -9,6 +9,7 @@ import { BandIcon, type BandIconName } from '../band/BandIcon'
 import { Choices, More } from '../band/parts'
 import { Icon, type IconName } from '../components/Icon'
 import { useHardware } from '../hardware/HardwareContext'
+import { TempoSync } from '../team/TeamPage'
 import { useSettings } from '../settings/SettingsContext'
 
 const STATUS: Record<string, string> = {
@@ -25,9 +26,9 @@ const CURVES: Record<VelocityCurve, { name: string; description: string }> = {
 }
 const ACTION_ICON: Record<HardwareAction, IconName> = {
   play: 'play', stop: 'stop', panic: 'octagon', 'count-in': 'metronome', worship: 'spark', praise: 'drum', fill: 'fill', break: 'pause',
-  ending: 'flag', repeat: 'repeat', build: 'up', 'bring-down': 'down', pad: 'wave', tap: 'hands', 'next-song': 'chevron', 'previous-song': 'chevron', metronome: 'metronome'
+  ending: 'flag', repeat: 'repeat', build: 'up', 'bring-down': 'down', pad: 'wave', again: 'repeat', verse: 'list', chorus: 'users', bridge: 'expand', tag: 'flag', tap: 'hands', 'next-song': 'chevron', 'previous-song': 'chevron', metronome: 'metronome'
 }
-const SHORT: Partial<Record<HardwareAction, string>> = { fill: 'Fill', pad: 'Pad', metronome: 'Click' }
+const SHORT: Partial<Record<HardwareAction, string>> = { fill: 'Fill', pad: 'Pad', again: 'Again', tag: 'Tag', metronome: 'Click' }
 const PAD_ICON: Record<InstrumentId, BandIconName> = {
   kick: 'kick', snare: 'snare', rim: 'snare', hatClosed: 'cymbal', hatOpen: 'cymbal', hatPedal: 'pedal', tomHigh: 'bongos', tomMid: 'bongos', tomFloor: 'congas',
   crash: 'cymbal', crash2: 'cymbal', ride: 'cymbal', splash: 'cymbal', cowbell: 'ogene', tambourine: 'pad', shaker: 'shekere'
@@ -137,6 +138,8 @@ export function ControllersTab() {
         </ul>
         <p className="ctl-small">Stop and Panic always work at once. The rest follow the stage lock, and keys work on the Live Stage.</p>
       </section>
+
+      <TempoSync />
 
       <section aria-label="Drum pads" className="ctl-pads">
         <header>

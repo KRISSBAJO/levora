@@ -32,10 +32,12 @@ describe('Setlists', () => {
   it('builds a service from a template, fills its slots and plays it on stage', async () => {
     renderApp()
     await addExampleSongs()
-    expect(within(screen.getByRole('list', { name: 'Songs' })).getAllByRole('button')).toHaveLength(5)
+    await userEvent.click(screen.getByRole('button', { name: 'All songs' }))
+    // The five songs, and the card that makes a new one.
+    expect(within(screen.getByRole('list', { name: 'Songs' })).getAllByRole('button')).toHaveLength(6)
 
     await userEvent.click(screen.getByRole('tab', { name: 'Services' }))
-    await userEvent.click(screen.getByRole('button', { name: '+ New service' }))
+    await userEvent.click(screen.getByRole('button', { name: 'New service' }))
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Start a service from' })).getByRole('button', { name: /Midweek service/ }))
     const service = await screen.findByRole('region', { name: /^Service: Midweek service/ })
     expect(within(service).getByText(/3 slots still to fill/)).toBeInTheDocument()
@@ -68,7 +70,7 @@ describe('Setlists', () => {
     const editor = screen.getByRole('region', { name: /^Song: / })
     const arrangement = within(editor).getByRole('list', { name: 'Arrangement' })
     const before = within(arrangement).getAllByRole('listitem').length
-    await userEvent.click(within(editor).getByRole('button', { name: '+ Tag' }))
+    await userEvent.click(within(editor).getByRole('button', { name: 'Tag' }))
     const rows = within(arrangement).getAllByRole('listitem')
     expect(rows).toHaveLength(before + 1)
     expect(within(editor).getByLabelText(`Section ${before + 1} name`)).toHaveValue('Tag')

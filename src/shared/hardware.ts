@@ -15,6 +15,11 @@ export const HARDWARE_ACTIONS = [
   { id: 'break', label: 'Break' },
   { id: 'ending', label: 'Ending' },
   { id: 'repeat', label: 'Repeat' },
+  { id: 'again', label: 'This section again' },
+  { id: 'verse', label: 'Verse' },
+  { id: 'chorus', label: 'Chorus' },
+  { id: 'bridge', label: 'Bridge' },
+  { id: 'tag', label: 'Tag (last line again)' },
   { id: 'build', label: 'Build' },
   { id: 'bring-down', label: 'Bring down' },
   { id: 'pad', label: 'Pad on/off' },
@@ -58,6 +63,8 @@ export interface HardwareSettings {
   padMap: Record<string, InstrumentId>
   velocityCurve: VelocityCurve
   mappings: Mapping[]
+  /** MIDI outputs that get Levora's tempo, by name. */
+  clockTo: string[]
 }
 
 /** General MIDI drum notes, as most pads and keyboards send them. */
@@ -93,7 +100,8 @@ export const DEFAULT_HARDWARE: HardwareSettings = {
   padChannel: null,
   padMap: GM_PAD_MAP,
   velocityCurve: 'linear',
-  mappings: []
+  mappings: [],
+  clockTo: []
 }
 
 export const MAX_MAPPINGS = 64
@@ -225,6 +233,7 @@ export function sanitizeHardware(input: unknown, base: HardwareSettings = DEFAUL
     }
     out.padMap = map
   }
+  if (Array.isArray(s.clockTo)) out.clockTo = [...new Set(s.clockTo.filter((n): n is string => typeof n === 'string' && !!n).map((n) => n.slice(0, 200)))].slice(0, 16)
   if (Array.isArray(s.mappings)) {
     const list: Mapping[] = []
     for (const m of s.mappings.slice(0, MAX_MAPPINGS)) {

@@ -61,7 +61,7 @@ describe('the strip between songs', () => {
   })
   it('can be planned ahead in Setlists', async () => {
     open('#/setlists')
-    fireEvent.click(await screen.findByRole('button', { name: /^Sunday/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Sunday/ }))
     fireEvent.change(await screen.findByRole('combobox', { name: 'After item 1' }), { target: { value: 'pad' } })
     expect(screen.queryByRole('combobox', { name: 'After item 2' })).toBeNull()
     await waitFor(() => expect(saved()[0]).toBe('pad'), { timeout: 3000 })

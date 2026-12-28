@@ -5,6 +5,8 @@ import { songItem, type LibraryItem, type LibraryKind, type PerformanceRecord, t
 import { bridge } from '../bridge'
 import { useSettings } from '../settings/SettingsContext'
 import type { After } from '@shared/band/flow'
+import { isFresh, type Moment } from '@shared/moment'
+import { momentOf, placeKey } from '../live/moment'
 import type { PerformanceController } from '../audio/performance'
 import { setlistSlots, type SongGrooves, type StageSlot } from '../live/songStage'
 
@@ -38,6 +40,11 @@ export interface LibraryValue {
   nextSlot: StageSlot | null
   rehearsal: Rehearsal
   setRehearsal(r: Rehearsal): void
+  /** Levora died while the band was playing: where it was, until resumed or dismissed. */
+  lost: Moment | null
+  /** Picks the music up from a section, or brings back the held pad. */
+  resume(section: number, how: 'play' | 'count-in' | 'pad'): void
+  forget(): void
 }
 
 const Ctx = createContext<LibraryValue | null>(null)
@@ -246,7 +253,73 @@ export function LibraryProvider({
     })
   }, [controller, apply])
 
+  /* ---------- coming back after a crash ---------- */
+
+  const [lost, setLost] = useState<Moment | null>(null)
+  const place = useRef({ setlistId: '', slot: 0, rehearsal: null as number | null })
+  place.current = { setlistId: stageId, slot: moving.current?.index ?? stageIndex, rehearsal: rehearsal.on ? rehearsal.tempoPercent : null }
+  useEffect(() => {
+    if (!controller) return
+    let gone = false
+    void bridge
+      .getMoment()
+      .then((m) => {
+        if (!m) return
+        if (!isFresh(m)) return bridge.saveMoment(null)
+        // Already playing again: the operator did not wait to be asked.
+        if (!gone && controller.getState().transport === 'stopped') setLost(m)
+        return
+      })
+      .catch(() => undefined)
+    let last = ''
+    const off = controller.subscribe(() => {
+      const s = controller.getSnapshot()
+      const key = placeKey(s)
+      if (key === last) return
+      last = key
+      if (key) setLost(null)
+      void bridge.saveMoment(momentOf(s, place.current)).catch(() => undefined)
+    })
+    return () => {
+      gone = true
+      off()
+    }
+  }, [controller])
+
+  const forget = useCallback(() => {
+    setLost(null)
+    void bridge.saveMoment(null).catch(() => undefined)
+  }, [])
+  const back = useRef<{ m: Moment; section: number; how: 'play' | 'count-in' | 'pad' } | null>(null)
+  const [, retry] = useState(0)
+  const resume = useCallback((section: number, how: 'play' | 'count-in' | 'pad') => {
+    if (!lost) return
+    back.current = { m: lost, section, how }
+    setLost(null)
+    if (lost.rehearsal !== null) setRehearsal({ on: true, tempoPercent: lost.rehearsal })
+    if (stageId !== lost.setlistId || stageIndex !== lost.slot) setStage(lost.setlistId, lost.slot)
+    retry((n) => n + 1)
+  }, [lost, stageId, stageIndex, setStage])
+  // Runs after the stage has been given its song (above), once it is the right one.
+  useEffect(() => {
+    const b = back.current
+    if (!b || !controller || !loaded || stageId !== b.m.setlistId) return
+    if (stageIndex !== Math.min(b.m.slot, Math.max(0, stageSlots.length - 1))) return
+    if (b.m.rehearsal !== null && !rehearsal.on) return
+    back.current = null
+    if (b.how === 'pad') return controller.dispatch({ type: 'pad', key: b.m.pad ?? undefined })
+    const same = b.section === b.m.section
+    controller.dispatch({
+      type: 'resume', index: b.section, bpm: b.m.bpm, shift: b.m.shift,
+      ...(same ? { feel: b.m.feel, intensity: b.m.intensity, repeat: b.m.repeat } : {})
+    })
+    controller.dispatch({ type: b.how })
+  })
+
   const value: LibraryValue = {
+    lost,
+    resume,
+    forget,
     songs,
     setlists,
     templates,

@@ -117,7 +117,7 @@ export const TUTORIALS: Tutorial[] = [
         id: 'song',
         title: 'Add a song',
         screen: 'setlists',
-        text: 'Setlists › Songs › + New song. Enter its title, tempo, time signature, starting feel and intensity. If you do not know the tempo, tap it on the Live Stage first.'
+        text: 'Setlists › Songs › New song. Enter its title, tempo, time signature, starting feel and intensity. If you do not know the tempo, tap it on the Live Stage first.'
       },
       {
         id: 'arrangement',
@@ -135,7 +135,7 @@ export const TUTORIALS: Tutorial[] = [
         id: 'service',
         title: 'Build the service',
         screen: 'setlists',
-        text: 'Setlists › Services › + New service, from a template or empty. Fill each slot with a song, add Spontaneous worship where the leader may flow, and reorder with the arrows.'
+        text: 'Setlists › Services › New service, from a template or empty. Fill each slot with a song, add Spontaneous worship where the leader may flow, and reorder with the arrows.'
       },
       {
         id: 'rehearse',
@@ -148,6 +148,12 @@ export const TUTORIALS: Tutorial[] = [
         title: 'Load it on the stage',
         screen: 'setlists',
         text: 'Press Load on stage. The stage shows each song in order; [ and ] move between songs while nothing is playing. Levora remembers the service if the computer restarts.'
+      },
+      {
+        id: 'check',
+        title: 'Check it before people arrive',
+        screen: 'home',
+        text: 'Home › Check the service. Test the sound and the projector for real, and tap anything marked in the song list to put it right.'
       }
     ]
   },
@@ -285,6 +291,53 @@ export const GUIDES: HelpGuide[] = [
         ]
       },
       {
+        heading: 'Before the service: one check',
+        blocks: [
+          { kind: 'p', text: 'Home › Check the service (or tap the readiness light on the Live Stage, then Check the whole service). It opens only while the band is stopped.' },
+          {
+            kind: 'list',
+            items: [
+              'Sound: Test plays kick and snare through the real output. Say whether you heard it.',
+              'Songs: finds empty slots, missing grooves and sections without chords for the band.',
+              'Lyrics: finds sung sections with no words, and words timed outside their section.',
+              'Projector: Test shows a slide on the second screen. Walk to the back row and see if you can read it.',
+              'A laptop running on battery is pointed out. A dashed circle means not tested or not used; it is not a fault.'
+            ]
+          }
+        ]
+      },
+      {
+        heading: 'If Levora or the computer crashes',
+        blocks: [
+          { kind: 'p', text: 'While the band plays, Levora writes down its place every bar. Start Levora again and it asks at once: Resume from Chorus 2, for example.' },
+          {
+            kind: 'list',
+            items: [
+              'Resume starts the band at that section, at the same tempo, feel and intensity.',
+              'If the singers have moved on, tap another section first. Count in first gives everyone a bar to join.',
+              'A held pad comes back too, and so does the projector, with the words following again.',
+              'Nothing ever starts by itself. The offer is gone after three hours, or once you press Play.'
+            ]
+          }
+        ]
+      },
+      {
+        heading: 'Following the leader',
+        blocks: [
+          { kind: 'p', text: "The row above the play controls holds the song's own sections: Verse, Chorus, Bridge and whatever else it has, plus Tag. When the leader calls one, tap it." },
+          {
+            kind: 'list',
+            items: [
+              'One tap: the band goes there when this section ends, with a fill leading in. The section you are in reads "again".',
+              'A second tap: it goes on the very next bar. A third tap cancels.',
+              'Tag plays the last line (four bars) again. Tap it up to three times for more rounds. If the song has its own Tag section, it goes there.',
+              'If the band has already started the ending, a tap still brings everyone back in on the next bar.',
+              'Lyrics set to follow the beat go with the band. A chorus or bridge typed once is shown every time it is sung, and when songs run straight on, the next song\'s words carry on by themselves.'
+            ]
+          }
+        ]
+      },
+      {
         heading: 'From one song to the next',
         blocks: [
           { kind: 'p', text: 'The strip under the song map shows this song, the next one, and what happens in between. Choose it for this song, or press Every song. It is saved with the service, and you can plan it in Setlists too.' },
@@ -340,6 +393,8 @@ export const GUIDES: HelpGuide[] = [
               ['R', 'Repeat the section'],
               ['B', 'Break'],
               ['E', 'Ending'],
+              ['1 to 9', "The leader's calls, in the order shown"],
+              ['A', 'This section again'],
               ['H', 'Hold or release the pad'],
               ['K', 'Click (metronome) on or off'],
               ['L', 'Lock or unlock the stage'],
@@ -467,6 +522,10 @@ export const GUIDES: HelpGuide[] = [
           {
             kind: 'p',
             text: 'Touch the keys, or type A to L on your computer (Z and X move lower and higher, Space is the sustain pedal). Pressing nearer the front of a key plays it louder.'
+          },
+          {
+            kind: 'p',
+            text: 'To play from a phone or iPad, press "Phone or iPad" and scan the code. The keyboard opens there, with the scenes, Sustain, and − and + to move lower and higher. Keep Keys Studio open while you play. The sound comes from the computer.'
           }
         ]
       },
@@ -563,6 +622,27 @@ export const GUIDES: HelpGuide[] = [
           {
             kind: 'p',
             text: 'Tap a drum on the kit, or one of the 16 pictures under it, to hear it and choose it. The letter on each picture plays it from the keyboard. Soft, Medium and Hard let you hear the drum at each strength. Under Shape, set its pitch, loudness, side (left or right) and ring. The arrow beside a setting puts it back. The kit you choose here is the one your band plays.'
+          }
+        ]
+      },
+      {
+        heading: 'Play on a phone or iPad',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              'In Drum Studio or Keys Studio, press "Phone or iPad".',
+              'On the phone, on the same Wi-Fi, scan the square code with the camera. The drums or keys open at once, with nothing to install.',
+              'Play with as many fingers as you like. The middle of a pad is louder than its edge.'
+            ]
+          },
+          {
+            kind: 'p',
+            text: 'The sound comes from the computer, never from the phone. The drums play from any page of Levora; the keys need Keys Studio to be open. If the phone leaves or loses the Wi-Fi, the notes it held are let go. To stop a phone from playing, remove it on Team Screens. This needs the desktop app, and works without internet.'
+          },
+          {
+            kind: 'tip',
+            text: 'The top of the phone shows the delay from finger to computer sound. Pads, slow chords and percussion feel fine; for fast drumming or piano runs, a USB keyboard or drum pad is quicker. Bluetooth speakers add much more delay, so use a cable.'
           }
         ]
       },
@@ -717,6 +797,54 @@ export const GUIDES: HelpGuide[] = [
             ]
           },
           { kind: 'p', text: 'Computer keys can be assigned the same way. Esc always stays Panic.' }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'team-screens',
+    title: 'Team Screens',
+    summary: 'Chords, a countdown and your messages on the musicians’ own tablets, and Levora’s tempo for other software.',
+    category: 'perform',
+    screen: 'team-screens',
+    sections: [
+      {
+        heading: 'Put a tablet on a music stand',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              'Team Screens: press "Add a phone or tablet".',
+              'On each tablet or phone, on the same Wi-Fi, scan the square code with the camera. Or open the address shown and type the number.',
+              'Tap what you play, then "Open my chart". The tablet is remembered: next week, open the same page.'
+            ]
+          },
+          {
+            kind: 'p',
+            text: 'It shows the chord now, the chord after it, every bar of this section, and what is next with a countdown in bars and then beats. Chords come from the song (Setlists) and move with the band’s key. A tablet can only watch unless you let it control the stage. This needs the desktop app, and works without internet.'
+          },
+          {
+            kind: 'tip',
+            text: 'Guitar with a capo, trumpet or saxophone? Choose it at the top right of the tablet and the chords are written for that instrument. Set the tablet’s own screen to stay on.'
+          }
+        ]
+      },
+      {
+        heading: 'Send a message',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'Tap a few words such as "Softer" or "Last time", or type your own: on Team Screens, on the Live Stage (Message, once a tablet has joined) or on a phone that controls the stage. It fills every tablet. Each musician taps it away, and Levora shows who has seen it. After 45 seconds it goes by itself.'
+          }
+        ]
+      },
+      {
+        heading: 'Keep other software in time',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'In Mixer › Controllers, under "Tempo for other software", tap a MIDI output. Levora sends MIDI clock: the tempo from the count-in on, Start on the first downbeat and Stop when the band stops. In the other program, choose to follow external MIDI clock. For a program on the same computer you also need a virtual MIDI cable. Levora leads; it does not follow another program’s tempo. In 6/8 and 12/8 the other program counts quarter notes, so its number is one and a half times Levora’s.'
+          }
         ]
       }
     ]

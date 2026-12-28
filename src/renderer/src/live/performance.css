@@ -3,10 +3,10 @@
 .perf-body{display:flex;flex:1;min-height:0}
 .perf-view{flex:1;min-width:0;min-height:0;overflow:auto;container-type:inline-size}
 .perf-grid{min-height:100%;padding:clamp(10px,2vh,24px) var(--pad);display:grid;gap:clamp(8px,1.6vh,18px);grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);grid-template-rows:minmax(min-content,1fr) auto}
-.perf-now,.perf-next{min-width:0;border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:clamp(12px,2.6vh,32px) clamp(14px,2.2cqw,40px);display:flex;flex-direction:column;justify-content:center}
+.perf-now,.perf-next{min-width:0;border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:clamp(8px,1.6vh,32px) clamp(14px,2.2cqw,40px);display:flex;flex-direction:column;justify-content:center}
 .perf-now{background:radial-gradient(ellipse at 20% 50%,var(--accent-soft),transparent 65%),var(--surface)}
 .perf-section,.perf-next>strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;letter-spacing:-.045em;font-weight:760;line-height:1.04;padding-bottom:.2em;margin-bottom:-.08em}
-.perf-section{font-size:clamp(38px,min(9.5cqw,14vh),150px)}
+.perf-section{font-size:clamp(38px,min(9.5cqw,12.5vh),150px)}
 .perf-next>strong{font-size:clamp(24px,min(4.3cqw,6.4vh),64px);margin-top:6px}
 .perf-song{color:var(--muted);font-size:clamp(15px,min(2cqw,3vh),28px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .perf-progress{height:clamp(8px,1.5vh,16px);border-radius:9px;background:var(--raised);overflow:hidden;margin:clamp(8px,2.4vh,26px) 0 clamp(8px,1.6vh,18px)}
@@ -16,7 +16,7 @@
 .perf-beats{display:flex;gap:.45em}
 .perf-beats i{width:.72em;height:.72em;border-radius:50%;background:var(--line-strong)}
 .perf-beats i[data-on=true]{background:var(--accent)}
-.perf-count{display:flex;align-items:baseline;gap:.12em;font-size:clamp(60px,min(14cqw,21vh),220px);line-height:1;letter-spacing:-.05em}
+.perf-count{display:flex;align-items:baseline;gap:.12em;font-size:clamp(52px,min(14cqw,18vh),220px);line-height:1;letter-spacing:-.05em}
 .perf-count b{font-weight:780;min-width:1ch}
 .perf-count span{font-size:.24em;color:var(--muted);letter-spacing:0}
 .perf-next[data-soon=true]{border-color:var(--accent);background:var(--accent-soft)}
@@ -36,14 +36,14 @@
 .perf-order [aria-current]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
 @container(max-width:1080px){.perf-order{display:none}}
 
-.perf-desk{flex:none;display:grid;gap:8px;padding:10px var(--pad);border-top:1px solid var(--line-strong);background:var(--bg)}
+.perf-desk{flex:none;display:grid;gap:7px;padding:8px var(--pad);border-top:1px solid var(--line-strong);background:var(--bg)}
 .perf-main,.perf-more{display:grid;gap:8px}
 .perf-main{grid-template-columns:1.5fr 1.5fr 1fr 1fr 1fr}
 .perf-more{grid-template-columns:repeat(6,1fr)}
-.live-console .perf-main .live-key{height:clamp(84px,15vh,150px);flex-direction:column;border-radius:16px;gap:4px}
-.live-console .perf-main .live-key svg{width:clamp(24px,4vh,40px);height:clamp(24px,4vh,40px)}
+.live-console .perf-main .live-key{height:clamp(66px,11.5vh,140px);flex-direction:column;border-radius:16px;gap:4px}
+.live-console .perf-main .live-key svg{width:clamp(22px,3.4vh,38px);height:clamp(22px,3.4vh,38px)}
 .live-console .perf-main .live-key>span.font-semibold{font-size:clamp(17px,min(2cqw,3.2vh),30px);white-space:nowrap}
-.live-console .perf-more :is(.live-key,.live-feel){height:clamp(46px,7vh,62px);border-radius:12px}
+.live-console .perf-more :is(.live-key,.live-feel){height:clamp(42px,5.8vh,62px);border-radius:12px}
 .live-console .perf-more :is(.live-key>span:first-of-type,.live-feel .font-display){font-size:clamp(13px,1.35cqw,18px);white-space:nowrap}
 .perf-main>.live-key:first-child{background:var(--accent);color:var(--accent-ink)}
 .perf-main>.live-key:first-child kbd{color:inherit;border-color:currentColor}
@@ -70,3 +70,5 @@
 /* The song arrows and the readiness light are touch targets too. */
 [data-view=performance] .live-service button{min-height:40px}
 [data-view=performance] .live-service [data-service]>button{min-width:40px}
+/* On a short screen the leader's calls stand in for the map of sections. */
+@media(max-height:740px){.perf-grid>.live-sections{display:none}}

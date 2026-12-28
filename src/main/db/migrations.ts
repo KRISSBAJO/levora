@@ -97,5 +97,10 @@ export const MIGRATIONS: Migration[] = [
         last_seen  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
       );
     `
+  },
+  {
+    version: 6,
+    name: 'phones-that-play',
+    sql: `ALTER TABLE remote_devices ADD COLUMN plays INTEGER NOT NULL DEFAULT 0;`
   }
 ]

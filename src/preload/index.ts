@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { IPC, type LevoraBridge } from '@shared/types'
 import type { HardwareAction } from '@shared/hardware'
-import type { RemoteStatus } from '@shared/remote'
+import type { PlayMessage, RemoteStatus } from '@shared/remote'
 import type { UpdateStatus } from '@shared/updates'
 
 const bridge: LevoraBridge = {
@@ -60,16 +60,25 @@ const bridge: LevoraBridge = {
   openTextFile: (opts) => ipcRenderer.invoke(IPC.openTextFile, opts),
   setFullScreen: (on) => ipcRenderer.invoke(IPC.setFullScreen, on),
   setPerforming: (on) => ipcRenderer.invoke(IPC.setPerforming, on),
+  getMoment: () => ipcRenderer.invoke(IPC.getMoment),
+  saveMoment: (moment) => ipcRenderer.invoke(IPC.saveMoment, moment),
   getRemoteStatus: () => ipcRenderer.invoke(IPC.remoteStatus),
   openRemotePairing: () => ipcRenderer.invoke(IPC.remoteOpenPairing),
   closeRemotePairing: () => ipcRenderer.invoke(IPC.remoteClosePairing),
   setRemoteRole: (id, role) => ipcRenderer.invoke(IPC.remoteSetRole, id, role),
   forgetRemoteDevice: (id) => ipcRenderer.invoke(IPC.remoteForget, id),
+  sendTeamMessage: (text) => ipcRenderer.invoke(IPC.remoteMessage, text),
   publishRemoteState: (state) => ipcRenderer.send(IPC.remotePublish, state),
   onRemoteStatus: (listener) => {
     const handler = (_e: Electron.IpcRendererEvent, s: RemoteStatus): void => listener(s)
     ipcRenderer.on(IPC.remoteStatusChanged, handler)
     return () => ipcRenderer.removeListener(IPC.remoteStatusChanged, handler)
+  },
+  publishPlay: (state) => ipcRenderer.send(IPC.remotePublishPlay, state),
+  onRemotePlay: (listener) => {
+    const handler = (_e: Electron.IpcRendererEvent, message: PlayMessage): void => listener(message)
+    ipcRenderer.on(IPC.remotePlay, handler)
+    return () => ipcRenderer.removeListener(IPC.remotePlay, handler)
   },
   onRemoteCommand: (listener) => {
     const handler = (_e: Electron.IpcRendererEvent, cmd: { action: HardwareAction; device: string }): void => listener(cmd)

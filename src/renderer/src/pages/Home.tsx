@@ -1,171 +1,118 @@
-import { readFavorites } from './Studio'
+import type { CSSProperties } from 'react'
+import { useEngineStatus, usePerformance, useStageTransport } from '../audio/PerformanceContext'
+import { Icon } from '../components/Icon'
+import players from '../assets/players.webp'
+import stage from '../assets/stage.webp'
+import { styleArt } from '../groove/styleArt'
 import { readiness } from '../live/readiness'
-import { useOnline } from '../useOnline'
 import { NAV_ITEMS, type RouteId } from '../navigation'
-import { Icon, type IconName } from '../components/Icon'
-import { useSettings } from '../settings/SettingsContext'
 import { useLibrary } from '../setlist/LibraryContext'
-import { useGrooves, useEngineStatus, usePerformance } from '../audio/PerformanceContext'
+import { cover, covers, todayISO, when, writeView } from '../setlist/covers'
+import { useOnline } from '../useOnline'
+import './home.css'
+
+const at = (art: string, i: number, across: number): CSSProperties => ({
+  backgroundImage: `url(${art})`, backgroundSize: `${across * 100}% ${across * 100}%`,
+  backgroundPosition: `${((i % across) * 100) / (across - 1)}% ${(Math.floor(i / across) * 100) / (across - 1)}%`
+})
+const PLACES: [RouteId, CSSProperties][] = [
+  ['drum-studio', { backgroundImage: `url(${stage})`, backgroundSize: '190%', backgroundPosition: '72% 30%' }],
+  ['keys-studio', at(players, 1, 2)],
+  ['musicians', at(players, 0, 2)],
+  ['groove-library', at(players, 3, 2)],
+  ['beat-band', at(players, 2, 2)],
+  ['ai-studio', { ...styleArt('all'), backgroundPosition: '66.67% 66.67%' }],
+  ['mixer', { ...styleArt('all'), backgroundPosition: '100% 66.67%' }],
+  ['team-screens', { ...styleArt('all'), backgroundPosition: '33.33% 66.67%' }]
+]
 
 /**
- * Home: what is on stage today, whether Levora is ready, and the way to
- * everything else. Nothing here is needed during worship.
+ * Home: what is on stage, whether it is ready, and pictures of everywhere
+ * else. Nothing here is needed during worship.
  */
-export function Home({ onNavigate }: { onNavigate(id: RouteId): void }) {
-  const { settings } = useSettings()
+export function Home({ onNavigate, onCheck }: { onNavigate(id: RouteId): void; onCheck?(): void }) {
+  const playing = useStageTransport() !== 'stopped'
   const online = useOnline()
   const lib = useLibrary()
   const perf = usePerformance()
   const audio = useEngineStatus(perf?.engine)
-  const { grooves } = useGrooves()
-  const favorites = readFavorites()
-  const saved = grooves.filter(g => favorites.includes(g.id))
-  const today = new Date()
-  const localDate = new Date(today.getTime() - today.getTimezoneOffset()*60000).toISOString().slice(0,10)
-  const upcoming = lib.setlists.filter(s => s.date >= localDate).sort((a,b) => a.date.localeCompare(b.date))
   const service = lib.stageSetlist
-  const slots = lib.stageSlots
-  const songs = slots.filter((s) => s.song).length
-
-  const quick: { id: RouteId; icon: IconName; label: string; text: string }[] = [
-    { id: 'pattern-editor', icon: 'grid', label: 'Edit patterns', text: 'Build beats and fills' },
-    { id: 'groove-library', icon: 'library', label: 'Choose grooves', text: 'Explore the groove library' },
-    { id: 'musicians', icon: 'users', label: 'Add the band', text: 'Bass, keys, organ, percussion' },
-    { id: 'drum-studio', icon: 'drum', label: 'Shape the kit', text: 'Tune drums, load samples' },
-    { id: 'keys-studio', icon: 'keys', label: 'Play the keys', text: 'Piano, organ, one-finger chords' },
-    { id: 'mixer', icon: 'sliders', label: 'Mix and outputs', text: 'Levels, click and pedals' },
-    { id: 'help', icon: 'help', label: 'Learn Levora', text: 'Guides and tutorials, offline' }
-  ]
-  const label = (id: RouteId): string => NAV_ITEMS.find((n) => n.id === id)?.label ?? ''
-
+  const today = todayISO()
+  const services = lib.setlists.filter((s) => s.id !== service?.id && (!s.date || s.date >= today)).sort((a, b) => (a.date || '9').localeCompare(b.date || '9')).slice(0, 6)
   const ready = readiness({
     status: audio,
     grooveName: perf?.controller.getSnapshot().grooveName || perf?.controller.upcoming()?.groove.name || '',
     desktop: !!window.levora,
     online
   })
-  const tempo = settings?.defaultTempo ?? 72
+  const wrong = ready.checks.find((c) => c.level === 'fail') ?? ready.checks.find((c) => c.level === 'warn')
+  const songArt = covers(lib.stageSlots.map((s) => s.songId || s.label))
+  const open = (index: number): void => {
+    // A song in the middle of being played is never swapped from here.
+    if (service && !playing) lib.setStage(service.id, index)
+    onNavigate('live-stage')
+  }
+
+  const plan = (): void => {
+    writeView({ tab: 'services', setlist: service && lib.setlists.some((s) => s.id === service.id) ? service.id : '', song: '' })
+    onNavigate('setlists')
+  }
+
   return (
-    <div className="dashboard mx-auto max-w-[1400px] px-5 py-6 lg:px-8 xl:px-10 short:py-4">
-      <header className="mb-5 flex flex-wrap items-center justify-between gap-3 short:mb-3">
-        <h1 className="text-[30px] font-bold tracking-[-0.05em]">Welcome to <em>Levora</em></h1>
-        <div className="flex items-center gap-4">
-          <span className="text-[13px] font-semibold text-muted">
-            {new Date().toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric'})}
-          </span>
-          <button type="button" aria-label="Open settings" onClick={() => onNavigate('settings')}
-            className="rounded-full border border-line bg-surface p-2.5 hover:text-accent"><Icon name="gear" size={18}/></button>
+    <div className="home">
+      <section className="home-hero" aria-label="On stage">
+        <div className="home-light" data-level={ready.level} role="status">
+          <i />{wrong ? <span><b>{wrong.label}</b> {wrong.detail}</span> : <span><b>Ready</b></span>}
         </div>
-      </header>
-      <section aria-label="On stage" className="stage-banner">
-        <div className="relative">
-          <div className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.19em] text-[#ffbd70]">
-            <Icon name="wave" size={21} /> {lib.rehearsal.on ? 'Rehearsal' : 'On stage'}
-          </div>
-          <h2 className="mt-3 truncate text-[clamp(34px,4vw,62px)] font-bold leading-[1.12] tracking-[-.055em]" title={service?.name}>
-            {service?.name ?? 'Free play'}
-          </h2>
-          <div className="mt-3 flex flex-wrap items-center gap-3 text-sm font-semibold text-[#e1d8d0]">
-            {service ? (
-              <span>{service.date && !service.name.includes(service.date) && service.date + ' · '}{slots.length} {slots.length === 1 ? 'item' : 'items'} · {songs} {songs === 1 ? 'song' : 'songs'}</span>
-            ) : (
-              <><span className="flex items-center gap-1.5"><Icon name="metronome" size={17}/>{tempo} BPM</span>
-              <span className="border-x border-white/20 px-3">{settings?.defaultTimeSignature ?? '4/4'}</span>
-              <span className="truncate">{audio?.kitName ?? 'Levora Studio'}</span></>
-            )}
-            {lib.rehearsal.on && <span>{lib.rehearsal.tempoPercent}% speed</span>}
-          </div>
-          <div className="mt-7 flex flex-wrap gap-3 short:mt-5">
-            <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/30 bg-black/40 px-4 text-sm font-bold hover:bg-white/10" onClick={() => onNavigate('studio')}>
-              <Icon name="wave" size={18}/> Studio
-            </button>
-            <button type="button" onClick={() => onNavigate('live-stage')}
-              className="lit inline-flex min-h-11 items-center gap-2 rounded-full border px-5 text-sm font-extrabold">
-              <Icon name="play" size={17} className="fill-current" /> Open {label('live-stage')}
-            </button>
-            <button type="button" onClick={() => onNavigate('setlists')}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/30 bg-black/40 px-5 text-sm font-bold hover:bg-white/10">
-              <Icon name={service ? 'list' : 'plus'} size={17}/>{service ? 'Edit the service' : 'Plan a service'}
-            </button>
-          </div>
+        <p>{lib.rehearsal.on ? 'Rehearsal' : service ? when(service.date) || 'On stage' : new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
+        <h1 title={service?.name}>{service ? service.name : <>Welcome to <em>Levora</em></>}</h1>
+        <div>
+          <button type="button" className="home-go" data-live={playing} onClick={() => onNavigate('live-stage')}>
+            <Icon name="play" size={22} className="fill-current" />{playing ? 'Back to the stage' : 'Open Live Stage'}
+          </button>
+          <button type="button" disabled={playing} onClick={onCheck}><Icon name="check" size={19} />Check the service</button>
+          <button type="button" onClick={plan}><Icon name={service ? 'list' : 'plus'} size={19} />{service ? 'Edit' : 'Plan a service'}</button>
+          {!service && <button type="button" onClick={() => onNavigate('help')}><Icon name="help" size={19} />Learn</button>}
         </div>
       </section>
-      {service && <section className="panel mt-5 p-5">
-        <h2 className="font-bold">Service order</h2>
-        <ol className="mt-3 grid gap-x-6 sm:grid-cols-2">
-          {slots.slice(0, 8).map((slot, i) => (
-            <li key={i} className="flex items-center gap-3 border-t border-line py-2 text-sm">
-              <span className={`w-5 text-right tabular-nums ${i === lib.stageIndex ? 'text-accent' : 'text-muted'}`}>{i + 1}</span>
-              <span className={`flex-1 truncate ${slot.song ? 'font-semibold' : 'text-muted'}`}>{slot.label}</span>
-              {slot.song && <span className="text-xs tabular-nums text-muted">{slot.song.bpm} BPM</span>}
+
+      {service && lib.stageSlots.length > 0 && (
+        <ol className="home-songs" aria-label="Songs in this service">
+          {lib.stageSlots.map((s, i) => (
+            <li key={i}>
+              {s.song ? (
+                <button type="button" aria-current={i === lib.stageIndex ? 'step' : undefined} aria-label={`${i + 1}. ${s.label}, ${s.song.bpm} BPM`} style={songArt[i]} onClick={() => open(i)}>
+                  <b>{i + 1}</b><span><strong>{s.label}</strong><small>{s.song.bpm} BPM</small></span>
+                </button>
+              ) : (
+                <button type="button" data-empty aria-label={`${i + 1}. ${s.label}: choose a song`} onClick={plan}>
+                  <Icon name="plus" size={26} /><span><strong>{s.label}</strong><small>Choose a song</small></span>
+                </button>
+              )}
             </li>
           ))}
         </ol>
-        {slots.length > 8 && <p className="mt-1 text-xs text-muted">and {slots.length - 8} more</p>}
+      )}
 
-      </section>}
-      <div className="mt-7 grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(275px,1fr)] short:mt-4">
-        <section className="flex flex-col">
-          <h2 className="mb-3 text-lg font-bold tracking-tight">Quick actions</h2>
-          <div className="grid flex-1 gap-3 sm:grid-cols-2">
-            {quick.map((q) => (
-              <button
-                key={q.id}
-                type="button"
-                onClick={() => onNavigate(q.id)}
-                className="group flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 short:p-3 text-left transition-colors hover:border-accent/60 hover:bg-raised/60"
-              >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
-                  <Icon name={q.icon} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-bold">{q.label}</span>
-                  <span className="mt-0.5 block text-xs text-muted">{q.text}</span>
-                </span>
-                <Icon name="chevron" size={16} className="rotate-180 text-muted transition-transform group-hover:translate-x-0.5" />
+      {!service && services.length > 0 && (
+        <ul className="home-songs" aria-label="Your services">
+          {services.map((s) => (
+            <li key={s.id}>
+              <button type="button" disabled={playing} title="Put it on stage" style={cover(s.id)} onClick={() => lib.setStage(s.id, 0)}>
+                <span><strong>{s.name}</strong><small>{when(s.date) || `${s.items.length} ${s.items.length === 1 ? 'item' : 'items'}`}</small></span>
               </button>
-            ))}
+            </li>
+          ))}
+        </ul>
+      )}
 
-          </div>
-        </section>
-        <section aria-label="Readiness" className="flex flex-col">
-          <h2 className="mb-3 text-lg font-bold tracking-tight">Stage readiness</h2>
-          <div className="panel flex-1 px-5 pb-2">
-            <ul className="mt-2 divide-y divide-line">
-              {ready.checks.filter(c => c.level !== 'ok' || !['device', 'internet'].includes(c.id)).map(c => (
-                <Check key={c.id} ok={c.level === 'ok'} label={c.label} detail={c.detail} />
-              ))}
-            </ul>
-          </div>
-        </section>
-      </div>
-      {(saved.length + upcoming.length + lib.history.length > 0) && <div className="mt-5 grid gap-4 md:grid-cols-3">
-        {[
-          { title:'Recent performances', route:'setlists', rows:lib.history.map(r => r.title+' · '+r.bpm+' BPM') },
-          { title:'Upcoming services', route:'setlists', rows:upcoming.map(s => s.name+' · '+s.date) },
-          { title:'Favorite grooves', route:'studio', rows:saved.map(g => g.name+' · '+g.timeSignature) }
-        ].map(group => group.rows.length > 0 && <button key={group.title} className="panel p-4 text-left hover:border-accent" onClick={() => onNavigate(group.route as RouteId)}>
-          <span className="font-bold">{group.title} ↗</span>
-          {group.rows.slice(0,3).map((row,i) => <span className="mt-2 block truncate text-sm text-muted" key={i}>{row}</span>)}
-        </button>)}
-      </div>}
+      <nav className="home-places" aria-label="Go to">
+        {PLACES.map(([id, art]) => (
+          <button key={id} type="button" onClick={() => onNavigate(id)}>
+            <i style={art} /><strong>{NAV_ITEMS.find((n) => n.id === id)!.label}</strong>
+          </button>
+        ))}
+      </nav>
     </div>
-  )
-}
-
-function Check({ ok, label, detail }: { ok: boolean; label: string; detail: string }) {
-  return (
-    <li className="flex gap-3 py-3 short:py-2">
-      <span
-        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${ok ? 'bg-ok/15 text-ok' : 'bg-warn/15 text-warn'}`}
-        aria-hidden="true"
-      >
-        <Icon name={ok ? 'check' : 'alert'} size={13} />
-      </span>
-      <span className="min-w-0">
-        <span className="block text-sm font-semibold">{label}</span>
-        <span className="block text-xs text-muted">{detail}</span>
-      </span>
-    </li>
   )
 }

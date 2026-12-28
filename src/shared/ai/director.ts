@@ -160,7 +160,7 @@ export class AdaptiveDirector {
           ? 'feel'
           : type === 'event'
             ? 'event'
-            : type === 'repeat'
+            : type === 'repeat' || type === 'call'
               ? 'repeat'
               : type === 'set-bpm' || type === 'tap'
                 ? 'tempo'

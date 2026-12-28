@@ -5,6 +5,7 @@ import { Studio, Transport } from './pages/Studio'
 import { Credits } from './pages/Credits'
 import { HelpPage } from './help/HelpPage'
 import { MusiciansPage } from './band/MusiciansPage'
+import { TeamPage } from './team/TeamPage'
 import { AiPage } from './ai/AiPage'
 import { MixerPage } from './mixer/MixerPage'
 import { SetlistsPage } from './setlist/SetlistsPage'
@@ -17,7 +18,11 @@ import { findRoute, type RouteId } from './navigation'
 import { Home } from './pages/Home'
 import { Planned } from './pages/Planned'
 import { Settings } from './pages/Settings'
-import { LiveStage } from './live/LiveStage'
+import { LiveStage, type StageAsk } from './live/LiveStage'
+import { ServiceCheck } from './live/ServiceCheck'
+import { ResumeCard } from './live/ResumeCard'
+import { around } from './live/moment'
+import { useLibrary } from './setlist/LibraryContext'
 import { useEmergencyStop } from './live/useEmergencyStop'
 import { useStageTransport } from './audio/PerformanceContext'
 import { DrumStudio } from './drum/DrumStudio'
@@ -89,6 +94,14 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [navigate, toggleSidebar])
 
+  // Before the service, and after a crash. Neither ever stands in front of a playing band.
+  const lib = useLibrary()
+  const [checking, setChecking] = useState(false)
+  const [ask, setAsk] = useState<StageAsk | null>(null)
+  useEffect(() => { if (performing) setChecking(false) }, [performing])
+  useEffect(() => { around.stageMode = stageMode }, [stageMode])
+  const go = (id: RouteId): void => { setChecking(false); navigate(id) }
+
   const item = findRoute(route)
   return (
     <div className="flex h-full">
@@ -99,20 +112,23 @@ export function App() {
       {settings && (onStage || screenLive) && (
         <main className="min-h-0 min-w-0 flex-1 overflow-y-auto" key="live-stage" hidden={!onStage}>
           <ErrorBoundary area="Live Stage" resetKey="live-stage">
-            <LiveStage settings={settings} active={onStage} stageMode={stageMode} onStageModeChange={setStageMode} onScreenLive={setScreenLive} />
+            <LiveStage settings={settings} active={onStage} stageMode={stageMode} onStageModeChange={setStageMode} onScreenLive={setScreenLive}
+              onCheck={() => setChecking(true)} ask={ask} onAsked={() => setAsk(null)} />
           </ErrorBoundary>
         </main>
       )}
       {!onStage && <main className="min-h-0 min-w-0 flex-1 overflow-y-auto" key={route}>
         <ErrorBoundary area={item.label} resetKey={route}>
           {route === 'account'? <Account/> : route === 'home' ? (
-            <Home onNavigate={navigate} />
+            <Home onNavigate={navigate} onCheck={() => setChecking(true)} />
           ) : route === 'studio' ? (
             <Studio onNavigate={navigate} />
           ) : route === 'ai-assistant' ? (
             <AiPage />
           ) : route === 'musicians' ? (
             <MusiciansPage onNavigate={navigate} />
+          ) : route === 'team-screens' ? (
+            <TeamPage onNavigate={navigate} />
           ) : route === 'mixer' ? (
             <MixerPage />
           ) : route === 'setlists' ? (
@@ -145,6 +161,15 @@ export function App() {
       {!onStage && (performing || (route !== 'account' && route !== 'beat-band')) && <Transport onNavigate={navigate} />}
       <StatusBar />
       </div>
+      {lib.lost && lib.loaded ? <ResumeCard moment={lib.lost} onForget={() => { if (lib.lost?.stageMode) setStageMode(false); lib.forget() }}
+        onResume={(section, how) => {
+          const m = lib.lost!
+          navigate('live-stage')
+          if (m.stageMode) setStageMode(true)
+          if (m.screen) setAsk({ what: m.screen, title: m.title })
+          lib.resume(section, how)
+        }} />
+        : checking && !performing && <ServiceCheck onClose={() => setChecking(false)} onNavigate={go} onLyrics={() => { setAsk({ what: 'lyrics', title: '' }); go('live-stage') }} />}
     </div>
   )
 }

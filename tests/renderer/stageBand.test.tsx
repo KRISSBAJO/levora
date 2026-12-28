@@ -83,7 +83,7 @@ describe('the band under the Live Stage monitor', () => {
     expect(screen.getByRole('button', { name: 'Bass' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Band up a semitone' })).toBeDisabled()
     const deck = within(screen.getByRole('region', { name: 'Play controls' }))
-    expect(deck.getByRole('button', { name: /^Build/ })).toBeDisabled()
+    expect(deck.getByRole('button', { name: /^Build(?! section)/ })).toBeDisabled()
     // A knob is dragged, not clicked, so it must refuse by itself.
     tab('Levels')
     const knob = screen.getByLabelText('Drums level')

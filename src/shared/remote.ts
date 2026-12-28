@@ -3,6 +3,7 @@
  * web page that Levora serves itself. Nothing goes through the internet.
  */
 import { HARDWARE_ACTION_IDS, type HardwareAction } from './hardware'
+import { INSTRUMENT_IDS, type InstrumentId } from './kit'
 
 export const DEFAULT_REMOTE_PORT = 7710
 export const MIN_REMOTE_PORT = 1024
@@ -29,6 +30,8 @@ export interface RemoteDevice {
   id: string
   name: string
   role: RemoteRole
+  /** May play the drums and keys: it scanned a code from one of the studios. */
+  plays: boolean
   pairedAt: string
   lastSeen: string
   /** Has the live page open right now. */
@@ -45,6 +48,44 @@ export interface RemoteStatus {
   pairing: { code: string; expiresAt: number } | null
   devices: RemoteDevice[]
   error: string | null
+  /** The message on the band's screens now. */
+  message: TeamMessage | null
+}
+
+/** A few words from the leader, shown big on every screen until it is cleared or grows old. */
+export interface TeamMessage {
+  id: number
+  text: string
+  /** The phone that sent it, or '' for the computer. */
+  from: string
+  until: number
+  /** Who has tapped it. */
+  seen: string[]
+}
+export const MESSAGE_SECONDS = 45
+export const MESSAGE_LENGTH = 60
+export const QUICK_MESSAGES = ['Softer', 'Bigger', 'Last time', 'One more time', 'Watch the leader', 'Prayer now', 'Wrap up'] as const
+export const cleanMessage = (v: unknown): string =>
+  typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, MESSAGE_LENGTH) : ''
+
+/** What a musician reads: the chords of this section and the next, bar by bar. */
+export interface TeamChart {
+  key: string
+  /** The chord at the speakers now, or ''. */
+  chord: string
+  /** A live player leads the chords, so the chart below cannot be trusted. */
+  live: boolean
+  /** This section, one list per bar. Empty when nobody wrote its chords. */
+  bars: string[][]
+  sections: string[]
+  index: number
+  /** What the countdown runs to. */
+  next: string
+  counting: boolean
+  barsLeft: number
+  beatsLeft: number
+  /** The first bars of what comes next. */
+  nextBars: string[][]
 }
 
 /** What phones see: the stage, made small. */
@@ -63,6 +104,10 @@ export interface RemoteState {
   repeat: boolean
   locked: boolean
   metronome: boolean
+  /** Which of verse, chorus, bridge and tag this song has. */
+  calls: string[]
+  /** The one that was called and is still to come, or ''. */
+  called: string
   /** The held chord is sounding. */
   pad: boolean
   /** What happens next, in words ("Fill next bar"). */
@@ -73,6 +118,58 @@ export interface RemoteState {
   songCount: number
   nextSong: string
   service: string
+  chart: TeamChart
+}
+
+/* ---------- playing the drums and keys from a phone ---------- */
+
+export type PlayEvent =
+  | { kind: 'on'; midi: number; velocity: number }
+  | { kind: 'off'; midi: number }
+  | { kind: 'pedal'; down: boolean }
+  | { kind: 'hit'; id: InstrumentId; velocity: number }
+  | { kind: 'scene'; at: number }
+  /** The phone left, so everything it held is let go. */
+  | { kind: 'gone' }
+export interface PlayMessage {
+  /** The phone's id. */
+  from: string
+  event: PlayEvent
+}
+/** What a phone that plays shows about the computer. */
+export interface PlayState {
+  /** Null while Keys Studio is not open: nothing would be heard. */
+  keys: { name: string; scenes: string[]; at: number } | null
+  kit: string
+  /** How long the computer's sound takes to reach the speakers, ms. */
+  latency: number
+}
+
+/** Touches arrive as a few letters, to be quick: "n 60 100", "o 60", "p 1", "h kick 90", "s 2". */
+export function parsePlay(text: string): PlayEvent | null {
+  const [what, a, b, more] = text.split(' ')
+  const whole = (v: string | undefined, low: number, high: number): number | null => {
+    const n = v !== undefined && /^\d{1,3}$/.test(v) ? Number(v) : NaN
+    return n >= low && n <= high ? n : null
+  }
+  if (more !== undefined) return null
+  if (what === 'n' || what === 'o') {
+    const midi = whole(a, 21, 108)
+    if (midi === null) return null
+    if (what === 'o') return { kind: 'off', midi }
+    const v = whole(b, 1, 127)
+    return v === null ? null : { kind: 'on', midi, velocity: v / 127 }
+  }
+  if (what === 'p') return a === '1' || a === '0' ? { kind: 'pedal', down: a === '1' } : null
+  if (what === 'h') {
+    const v = whole(b, 1, 127)
+    return v !== null && INSTRUMENT_IDS.includes(a as InstrumentId) ? { kind: 'hit', id: a as InstrumentId, velocity: v / 127 } : null
+  }
+  if (what === 's') {
+    const at = whole(a, 0, 9)
+    return at === null ? null : { kind: 'scene', at }
+  }
+  return null
 }
 
 export const REMOTE_ACTIONS: readonly HardwareAction[] = HARDWARE_ACTION_IDS

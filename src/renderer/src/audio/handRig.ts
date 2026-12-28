@@ -41,6 +41,8 @@ export interface HandBeat {
   perBar: number
   /** 6/8 and 12/8, counted in eighths. */
   compound: boolean
+  /** The band is still counting in. */
+  countIn?: boolean
 }
 
 /** By hand the keys lead; the band's keys sit further back. */

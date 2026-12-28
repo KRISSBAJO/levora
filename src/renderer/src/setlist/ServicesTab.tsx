@@ -1,6 +1,8 @@
 import type { After } from '@shared/band/flow'
 import { AFTER_WORDS } from '../live/SongFlow'
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
+import { Icon } from '../components/Icon'
+import { cover, covers, todayISO as today, when } from './covers'
 import {
   SETLIST_FILE_EXTENSION,
   createSetlist,
@@ -21,9 +23,7 @@ import type { Feel } from '@shared/groove'
 import { bridge } from '../bridge'
 import { errorMessage as ipcMessage } from '../ipcError'
 import { useLibrary } from './LibraryContext'
-import { Empty, Field, ReorderList, buttonClass, inputClass, moveItem, primaryClass, smallInput, useAutosave } from './ui'
-
-const today = (): string => new Date().toISOString().slice(0, 10)
+import { Hero, ReorderList, moveItem, useAutosave } from './ui'
 
 /** Seconds a slot takes (spontaneous worship counts as unknown). */
 export function itemSeconds(item: SetlistItem, songs: Map<string, Song>): number {
@@ -73,70 +73,42 @@ export function ServicesTab({
   }
 
   return (
-    <div className="grid min-h-0 gap-4 lg:grid-cols-[18rem_1fr]">
-      <aside className="flex min-h-0 flex-col gap-3">
-        <div className="flex gap-2">
-          <button type="button" className={`${primaryClass} flex-1`} aria-expanded={choosing} onClick={() => setChoosing((c) => !c)}>
-            + New service
-          </button>
-          <button type="button" className={buttonClass} onClick={() => void importFile()}>
-            Import
-          </button>
-        </div>
-        {choosing && (
-          <div role="dialog" aria-label="Start a service from" className="rounded-2xl border border-accent/50 bg-surface p-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">Start from</p>
-            <ul className="mt-2 flex flex-col gap-1">
-              <li>
-                <button type="button" onClick={() => void create('')} className="w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-raised">
-                  <span className="font-semibold">Blank service</span>
-                </button>
-              </li>
-              {lib.templates.map((t) => (
-                <li key={t.id}>
-                  <button type="button" onClick={() => void create(t.id)} className="w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-raised">
-                    <span className="font-semibold">{t.name}</span>
-                    <span className="block text-xs text-muted">{t.slots.length} slots</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+    <div className="sl-stack">
+      {notice && <p className="sl-notice" data-tone={notice.tone} role={notice.tone === 'error' ? 'alert' : 'status'}>{notice.text}</p>}
+      {setlist ? (
+        <ServiceEditor key={setlist.id} setlist={setlist} art={cover(setlist.id)} onBack={() => onSelect('')} onPlay={onPlay} onSongs={onSongs} onDeleted={() => onSelect('')} onNotice={setNotice} />
+      ) : choosing ? (
+        <div role="dialog" aria-label="Start a service from" className="sl-stack">
+          <div className="sl-bar">
+            <button type="button" className="sl-icon" aria-label="Back to services" onClick={() => setChoosing(false)}><Icon name="chevron" size={22} /></button>
+            <h2>Start from</h2>
           </div>
-        )}
-        {notice && (
-          <p role={notice.tone === 'error' ? 'alert' : 'status'} className={`text-sm ${notice.tone === 'error' ? 'text-danger' : 'text-ok'}`}>
-            {notice.text}
-          </p>
-        )}
-        {list.length === 0 ? (
-          <Empty title="No services yet">Start one from a template, then put songs in each slot.</Empty>
-        ) : (
-          <ul aria-label="Services" className="flex flex-col gap-1 overflow-y-auto">
-            {list.map((s) => (
-              <li key={s.id}>
-                <button
-                  type="button"
-                  aria-current={s.id === selected ? 'true' : undefined}
-                  onClick={() => onSelect(s.id)}
-                  className={`w-full rounded-xl px-3 py-2 text-left ${s.id === selected ? 'bg-accent-soft text-accent' : 'hover:bg-raised'}`}
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="truncate font-semibold">{s.name}</span>
-                    {lib.stageSetlist?.id === s.id && <span className="rounded-full bg-ok/15 px-2 text-[11px] font-semibold text-ok">On stage</span>}
-                  </div>
-                  <div className="text-xs text-muted">
-                    {s.date || 'No date'} · {s.items.length} item{s.items.length === 1 ? '' : 's'}
-                  </div>
+          <ul className="sl-cards">
+            <li><button type="button" data-new onClick={() => void create('')}><Icon name="plus" size={34} /><span><strong>Blank service</strong></span></button></li>
+            {lib.templates.map((t) => (
+              <li key={t.id}>
+                <button type="button" style={cover(t.id)} onClick={() => void create(t.id)}>
+                  <span><strong>{t.name}</strong><small>{t.slots.length} slots</small></span>
                 </button>
               </li>
             ))}
           </ul>
-        )}
-      </aside>
-      {setlist ? (
-        <ServiceEditor key={setlist.id} setlist={setlist} onPlay={onPlay} onSongs={onSongs} onDeleted={() => onSelect('')} onNotice={setNotice} />
+        </div>
       ) : (
-        <Empty title={list.length ? 'Choose a service to plan it.' : 'Your services appear here.'} />
+        <>
+          <ul className="sl-cards" aria-label="Services">
+            <li><button type="button" data-new onClick={() => setChoosing(true)}><Icon name="plus" size={34} /><span><strong>New service</strong></span></button></li>
+            {list.map((s) => (
+              <li key={s.id}>
+                <button type="button" style={cover(s.id)} data-stage={lib.stageSetlist?.id === s.id || undefined} onClick={() => onSelect(s.id)}>
+                  {lib.stageSetlist?.id === s.id && <em>On stage</em>}
+                  <span><strong>{s.name}</strong><small>{[when(s.date), `${s.items.length} item${s.items.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}</small></span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="sl-quiet" onClick={() => void importFile()}><Icon name="folder" size={18} />Import a service</button>
+        </>
       )}
     </div>
   )
@@ -147,9 +119,13 @@ function ServiceEditor({
   onPlay,
   onSongs,
   onDeleted,
-  onNotice
+  onNotice,
+  art,
+  onBack
 }: {
   setlist: Setlist
+  art: CSSProperties
+  onBack(): void
   onPlay(id: string, index: number): void
   onSongs(songId?: string): void
   onDeleted(): void
@@ -188,37 +164,19 @@ function ServiceEditor({
     onNotice({ tone: 'ok', text: `Saved as template "${t.name}".` })
   }
 
+  const pictures = covers(draft.items.map((i) => i.songId || i.id))
   return (
-    <section aria-label={`Service: ${draft.name}`} className="flex min-w-0 flex-col gap-5 rounded-3xl border border-line bg-surface p-5">
-      <div className="flex flex-wrap items-start gap-3">
-        <input
-          aria-label="Service name"
-          value={draft.name}
-          onChange={(e) => set({ name: e.target.value })}
-          className="h-12 min-w-0 flex-1 rounded-xl border border-transparent bg-transparent px-2 text-2xl font-semibold hover:border-line focus:border-accent"
-        />
-        <span className="self-center text-xs text-muted" aria-live="polite">
-          {saving ? 'Saving…' : 'Saved'}
-        </span>
-        <button type="button" className={primaryClass} disabled={draft.items.length === 0} onClick={() => onPlay(draft.id, onStage ? lib.stageIndex : 0)}>
-          {onStage ? 'Open on stage' : 'Load on stage'}
+    <section aria-label={`Service: ${draft.name}`} className="sl-stack">
+      <Hero art={art} back="All services" onBack={onBack} name={draft.name} label="Service name" saving={saving} onName={(name) => set({ name })}>
+        <button type="button" className="sl-go" disabled={draft.items.length === 0} onClick={() => onPlay(draft.id, onStage ? lib.stageIndex : 0)}>
+          <Icon name="play" size={20} className="fill-current" />{onStage ? 'Open on stage' : 'Load on stage'}
         </button>
-      </div>
+        <input type="date" aria-label="Service date" value={draft.date} onChange={(e) => set({ date: e.target.value })} />
+        <span className="sl-fact">{formatDuration(total)}{draft.items.some((i) => i.kind === 'spontaneous') ? ' +' : ''}</span>
+        {open > 0 && <span className="sl-fact" data-warn>{open} slot{open === 1 ? '' : 's'} still to fill</span>}
+      </Hero>
 
-      <div className="flex flex-wrap items-end gap-4">
-        <Field label="Date">
-          <input type="date" aria-label="Service date" value={draft.date} onChange={(e) => set({ date: e.target.value })} className={inputClass} />
-        </Field>
-        <div className="pb-2 text-sm text-muted tabular-nums">
-          {draft.items.length} item{draft.items.length === 1 ? '' : 's'} · about {formatDuration(total)} of songs
-          {draft.items.some((i) => i.kind === 'spontaneous') ? ' + spontaneous worship' : ''}
-          {open ? ` · ${open} slot${open === 1 ? '' : 's'} still to fill` : ''}
-        </div>
-      </div>
-
-      {draft.items.length === 0 ? (
-        <Empty title="This service is empty.">Add songs and spontaneous worship below, then drag them into order.</Empty>
-      ) : (
+      {draft.items.length > 0 && (
         <ReorderList
           items={draft.items}
           keyOf={(i) => i.id}
@@ -229,168 +187,87 @@ function ServiceEditor({
           {(it, i) => {
             const song = songs.get(it.songId)
             const n = i + 1
+            const free = it.kind === 'spontaneous'
             return (
-              <div className="grid grid-cols-[1.5rem_minmax(0,1fr)] items-center gap-x-2 gap-y-1.5">
-                <span className={`text-center font-semibold tabular-nums ${onStage && lib.stageIndex === i ? 'text-ok' : 'text-muted'}`}>{n}</span>
-                {it.kind === 'song' ? (
-                  <div className="flex min-w-0 items-center gap-2">
-                    <select
-                      aria-label={`Item ${n} song`}
-                      value={song ? it.songId : ''}
-                      onChange={(e) => setItem(i, { songId: e.target.value })}
-                      className={`${smallInput} min-w-0 flex-1 font-semibold ${song ? '' : 'border-dashed text-muted'}`}
-                    >
+              <div className="sl-row" data-now={(onStage && lib.stageIndex === i) || undefined}>
+                <i className="sl-thumb" style={song || free ? pictures[i] : undefined} data-empty={!(song || free) || undefined}>{free ? <Icon name="hands" size={24} /> : n}</i>
+                <div className="sl-name">
+                  {free ? (
+                    <input aria-label={`Item ${n} label`} value={it.label} onChange={(e) => setItem(i, { label: e.target.value })} />
+                  ) : (
+                    <select aria-label={`Item ${n} song`} value={song ? it.songId : ''} data-empty={!song || undefined} onChange={(e) => setItem(i, { songId: e.target.value })}>
                       <option value="">{it.label ? `${it.label}: choose a song` : 'Choose a song'}</option>
-                      {sortedSongs.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.title} · {s.bpm} BPM · {s.timeSignature}
-                        </option>
-                      ))}
+                      {sortedSongs.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
                     </select>
+                  )}
+                  {free ? (
+                    <small>
+                      <select aria-label={`Item ${n} feel`} value={it.feel} onChange={(e) => setItem(i, { feel: e.target.value as Feel })}>
+                        <option value="worship">Worship</option>
+                        <option value="praise">Praise</option>
+                      </select>
+                      <select aria-label={`Item ${n} time signature`} value={it.timeSignature} onChange={(e) => setItem(i, { timeSignature: e.target.value as TimeSignature })}>
+                        {TIME_SIGNATURES.map((t) => <option key={t}>{t}</option>)}
+                      </select>
+                    </small>
+                  ) : song && <small>{[it.label, song.key, song.timeSignature, formatDuration(itemSeconds(it, songs))].filter(Boolean).join(' · ')}</small>}
+                </div>
+                {(song || free) && (
+                  <label className="sl-bpm">
                     <input
                       type="number"
                       aria-label={`Item ${n} tempo`}
-                      title="Tempo for this service (empty: the song's tempo)"
+                      title="Tempo for this service"
                       placeholder={song ? String(song.bpm) : 'BPM'}
                       min={MIN_TEMPO}
                       max={MAX_TEMPO}
-                      value={it.bpm ?? ''}
-                      onChange={(e) =>
-                        setItem(i, { bpm: e.target.value ? Math.min(MAX_TEMPO, Math.max(MIN_TEMPO, Math.round(Number(e.target.value)))) : null })
-                      }
-                      className={`${smallInput} w-20 shrink-0 tabular-nums`}
+                      value={it.bpm ?? (free ? 66 : '')}
+                      onChange={(e) => setItem(i, { bpm: e.target.value ? Math.min(MAX_TEMPO, Math.max(MIN_TEMPO, Math.round(Number(e.target.value)) || 66)) : free ? 66 : null })}
                     />
-                  </div>
-                ) : (
-                  <div className="flex min-w-0 items-center gap-2">
-                    <input
-                      aria-label={`Item ${n} label`}
-                      value={it.label}
-                      onChange={(e) => setItem(i, { label: e.target.value })}
-                      className={`${smallInput} min-w-0 flex-1 font-semibold`}
-                    />
-                    <select aria-label={`Item ${n} feel`} value={it.feel} onChange={(e) => setItem(i, { feel: e.target.value as Feel })} className={`${smallInput} shrink-0`}>
-                      <option value="worship">Worship</option>
-                      <option value="praise">Praise</option>
-                    </select>
-                    <select
-                      aria-label={`Item ${n} time signature`}
-                      value={it.timeSignature}
-                      onChange={(e) => setItem(i, { timeSignature: e.target.value as TimeSignature })}
-                      className={`${smallInput} shrink-0`}
-                    >
-                      {TIME_SIGNATURES.map((t) => (
-                        <option key={t}>{t}</option>
-                      ))}
-                    </select>
-                    <input
-                      type="number"
-                      aria-label={`Item ${n} tempo`}
-                      min={MIN_TEMPO}
-                      max={MAX_TEMPO}
-                      value={it.bpm ?? 66}
-                      onChange={(e) => setItem(i, { bpm: Math.min(MAX_TEMPO, Math.max(MIN_TEMPO, Math.round(Number(e.target.value)) || 66)) })}
-                      className={`${smallInput} w-20 shrink-0 tabular-nums`}
-                    />
-                  </div>
+                    BPM
+                  </label>
                 )}
-                <div className="col-start-2 flex min-w-0 items-center gap-3 text-xs text-muted">
-                  <span className="truncate">
-                    {it.kind === 'spontaneous'
-                      ? 'Spontaneous worship · loops until you move on'
-                      : [it.label, song ? formatDuration(itemSeconds(it, songs)) : 'No song yet'].filter(Boolean).join(' · ')}
-                  </span>
-                  {i < draft.items.length - 1 && (
-                    <select aria-label={`After item ${n}`} title={AFTER_WORDS[it.after ?? 'stop'].hint} value={it.after ?? 'stop'}
-                      onChange={(e) => setItem(i, { after: e.target.value as After })} className={`${smallInput} ml-auto shrink-0`}>
-                      <option value="stop">Then stop</option>
-                      <option value="pad">Then hold a pad</option>
-                      <option value="straight">Then straight on</option>
-                    </select>
-                  )}
-                  {song && (
-                    <button type="button" className={`${i < draft.items.length - 1 ? '' : 'ml-auto'} shrink-0 rounded-lg px-2 py-0.5 hover:bg-raised hover:text-text`} onClick={() => onSongs(song.id)}>
-                      Arrangement
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    aria-label={`Remove item ${n}`}
-                    onClick={() => change((d) => ({ ...d, items: d.items.filter((_, j) => j !== i) }))}
-                    className={`${song || i < draft.items.length - 1 ? '' : 'ml-auto'} shrink-0 rounded-lg px-2 py-0.5 hover:bg-raised hover:text-danger`}
-                  >
-                    Remove
-                  </button>
-                </div>
+                {i < draft.items.length - 1 && (
+                  <select className="sl-after" aria-label={`After item ${n}`} title={AFTER_WORDS[it.after ?? 'stop'].hint} value={it.after ?? 'stop'}
+                    onChange={(e) => setItem(i, { after: e.target.value as After })}>
+                    <option value="stop">Then stop</option>
+                    <option value="pad">Then hold a pad</option>
+                    <option value="straight">Then straight on</option>
+                  </select>
+                )}
+                {song && <button type="button" className="sl-icon" aria-label={`Edit ${song.title}`} title="Edit the song" onClick={() => onSongs(song.id)}><Icon name="sliders" size={19} /></button>}
+                <button type="button" className="sl-icon" data-danger aria-label={`Remove item ${n}`} title="Remove" onClick={() => change((d) => ({ ...d, items: d.items.filter((_, j) => j !== i) }))}><Icon name="close" size={19} /></button>
               </div>
             )
           }}
         </ReorderList>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className={buttonClass} onClick={() => change((d) => ({ ...d, items: [...d.items, songItem('')] }))}>
-          + Song
-        </button>
-        <button type="button" className={buttonClass} onClick={() => change((d) => ({ ...d, items: [...d.items, spontaneousItem()] }))}>
-          + Spontaneous worship
-        </button>
-        {lib.songs.length === 0 && (
-          <button type="button" className={buttonClass} onClick={() => onSongs()}>
-            Add songs to the library first
-          </button>
-        )}
+      <div className="sl-add">
+        <button type="button" onClick={() => change((d) => ({ ...d, items: [...d.items, songItem('')] }))}><Icon name="plus" size={22} />Song</button>
+        <button type="button" onClick={() => change((d) => ({ ...d, items: [...d.items, spontaneousItem()] }))}><Icon name="hands" size={22} />Spontaneous worship</button>
+        {lib.songs.length === 0 && <button type="button" onClick={() => onSongs()}><Icon name="wave" size={22} />Add songs first</button>}
       </div>
 
-      <Field label="Notes">
-        <textarea
-          aria-label="Service notes"
-          rows={2}
-          value={draft.notes}
-          onChange={(e) => set({ notes: e.target.value })}
-          className="w-full resize-y rounded-xl border border-line bg-raised px-3 py-2 text-sm"
-        />
-      </Field>
-
-      <div className="flex flex-wrap gap-2 border-t border-line pt-4">
-        <button type="button" className={buttonClass} onClick={() => void exportFile()}>
-          Export
-        </button>
-        <button type="button" className={buttonClass} onClick={() => void saveTemplate()}>
-          Save as template
-        </button>
-        <button
-          type="button"
-          className={buttonClass}
-          onClick={() => void lib.save('setlist', { ...draft, id: '', name: `${draft.name} (copy)` }).then(() => onNotice({ tone: 'ok', text: 'Duplicated.' }))}
-        >
-          Duplicate
-        </button>
-        {confirmDelete ? (
-          <span className="flex items-center gap-2 text-sm">
-            Delete this service? Its songs stay in the library.
-            <button
-              type="button"
-              className={`${buttonClass} border-danger text-danger`}
-              onClick={() =>
-                void lib.remove('setlist', draft.id).then(() => {
-                  if (onStage) lib.setStage('')
-                  onDeleted()
-                })
-              }
-            >
-              Delete service
-            </button>
-            <button type="button" className={buttonClass} onClick={() => setConfirmDelete(false)}>
-              Keep
-            </button>
-          </span>
-        ) : (
-          <button type="button" className={`${buttonClass} ml-auto`} onClick={() => setConfirmDelete(true)}>
-            Delete
-          </button>
-        )}
-      </div>
+      <details className="sl-more" open={draft.notes ? true : undefined}>
+        <summary><Icon name="gear" size={19} />Notes and more</summary>
+        <textarea aria-label="Service notes" placeholder="Notes" rows={3} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />
+        <div className="sl-foot">
+          <button type="button" onClick={() => void saveTemplate()}>Save as template</button>
+          <button type="button" onClick={() => void lib.save('setlist', { ...draft, id: '', name: `${draft.name} (copy)` }).then(() => onNotice({ tone: 'ok', text: 'Duplicated.' }))}>Duplicate</button>
+          <button type="button" onClick={() => void exportFile()}>Export</button>
+          {confirmDelete ? (
+            <span>
+              Its songs stay in the library.
+              <button type="button" data-danger onClick={() => void lib.remove('setlist', draft.id).then(() => {
+                if (onStage) lib.setStage('')
+                onDeleted()
+              })}>Delete service</button>
+              <button type="button" onClick={() => setConfirmDelete(false)}>Keep</button>
+            </span>
+          ) : <button type="button" data-danger onClick={() => setConfirmDelete(true)}>Delete</button>}
+        </div>
+      </details>
     </section>
   )
 }

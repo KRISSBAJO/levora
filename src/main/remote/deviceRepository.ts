@@ -2,11 +2,12 @@ import type { RemoteDevice, RemoteRole } from '@shared/remote'
 import type { LevoraDatabase } from '../db/database'
 import type { DeviceStore } from './remoteServer'
 
-type Row = { id: string; name: string; role: RemoteRole; paired_at: string; last_seen: string }
+type Row = { id: string; name: string; role: RemoteRole; plays: number; paired_at: string; last_seen: string }
 const toDevice = (r: Row): Omit<RemoteDevice, 'connected'> => ({
   id: r.id,
   name: r.name,
   role: r.role,
+  plays: r.plays === 1,
   pairedAt: r.paired_at,
   lastSeen: r.last_seen
 })
@@ -19,16 +20,16 @@ export class DeviceRepository implements DeviceStore {
   constructor(private readonly db: LevoraDatabase) {}
 
   list(): Omit<RemoteDevice, 'connected'>[] {
-    return this.db.all<Row>('SELECT id, name, role, paired_at, last_seen FROM remote_devices ORDER BY paired_at').map(toDevice)
+    return this.db.all<Row>('SELECT id, name, role, plays, paired_at, last_seen FROM remote_devices ORDER BY paired_at').map(toDevice)
   }
 
   findByTokenHash(hash: string): Omit<RemoteDevice, 'connected'> | null {
-    const row = this.db.all<Row>('SELECT id, name, role, paired_at, last_seen FROM remote_devices WHERE token_hash = ?', [hash])[0]
+    const row = this.db.all<Row>('SELECT id, name, role, plays, paired_at, last_seen FROM remote_devices WHERE token_hash = ?', [hash])[0]
     return row ? toDevice(row) : null
   }
 
-  add(d: { id: string; name: string; role: RemoteRole; tokenHash: string }): void {
-    this.db.run('INSERT INTO remote_devices (id, name, role, token_hash) VALUES (?, ?, ?, ?)', [d.id, d.name, d.role, d.tokenHash])
+  add(d: { id: string; name: string; role: RemoteRole; plays: boolean; tokenHash: string }): void {
+    this.db.run('INSERT INTO remote_devices (id, name, role, plays, token_hash) VALUES (?, ?, ?, ?, ?)', [d.id, d.name, d.role, d.plays ? 1 : 0, d.tokenHash])
   }
 
   touch(id: string, at: string): void {
@@ -41,6 +42,10 @@ export class DeviceRepository implements DeviceStore {
   setRole(id: string, role: RemoteRole): void {
     if (role !== 'control' && role !== 'view') throw new Error('Unknown role.')
     this.db.run('UPDATE remote_devices SET role = ? WHERE id = ?', [role, id])
+  }
+
+  letPlay(id: string): void {
+    this.db.run('UPDATE remote_devices SET plays = 1 WHERE id = ?', [id])
   }
 
   remove(id: string): void {

@@ -12,6 +12,7 @@ import {
 } from '@shared/hardware'
 import { usePerformance } from '../audio/PerformanceContext'
 import { useLibrary } from '../setlist/LibraryContext'
+import { ClockOut } from './clockOut'
 import { useSettings } from '../settings/SettingsContext'
 
 export type MidiStatus = 'off' | 'unsupported' | 'starting' | 'ready' | 'denied'
@@ -31,6 +32,8 @@ export interface Activity {
 interface HardwareValue {
   status: MidiStatus
   devices: MidiDevice[]
+  /** Where Levora can send its tempo. */
+  outputs: MidiDevice[]
   /** The last message any device sent (for the activity light). */
   activity: Activity | null
   /** While set, the next control pressed (MIDI or key) is captured instead of acting. */
@@ -68,6 +71,8 @@ export function HardwareProvider({ children }: { children: ReactNode }) {
   const hw = settings?.hardware
   const [status, setStatus] = useState<MidiStatus>('off')
   const [devices, setDevices] = useState<MidiDevice[]>([])
+  const [outputs, setOutputs] = useState<MidiDevice[]>([])
+  const midi = useRef<MIDIAccess | null>(null)
   const [activity, setActivity] = useState<Activity | null>(null)
   const [learning, setLearning] = useState<string | null>(null)
   const learnResolve = useRef<((t: Trigger | null) => void) | null>(null)
@@ -106,6 +111,12 @@ export function HardwareProvider({ children }: { children: ReactNode }) {
         return c.dispatch({ type: 'event', event: action })
       case 'repeat':
         return c.dispatch({ type: 'repeat' })
+      case 'again':
+      case 'verse':
+      case 'chorus':
+      case 'bridge':
+      case 'tag':
+        return c.dispatch({ type: 'call', name: action })
       case 'build':
         return c.dispatch({ type: 'build' })
       case 'bring-down':
@@ -161,6 +172,7 @@ export function HardwareProvider({ children }: { children: ReactNode }) {
     if (!hw?.midiEnabled) {
       setStatus('off')
       setDevices([])
+      setOutputs([])
       return
     }
     const nav = navigator as Navigator & { requestMIDIAccess?: Navigator['requestMIDIAccess'] }
@@ -179,12 +191,15 @@ export function HardwareProvider({ children }: { children: ReactNode }) {
         list.push({ id: input.id, name, connected: input.state !== 'disconnected' })
       }
       setDevices(list)
+      // Windows' built-in synthesizer has no use for a tempo.
+      setOutputs([...access.outputs.values()].filter((o) => !/wavetable synth/i.test(o.name ?? '')).map((o) => ({ id: o.id, name: o.name || 'MIDI device', connected: o.state !== 'disconnected' })))
     }
     setStatus('starting')
     nav.requestMIDIAccess({ sysex: false }).then(
       (a) => {
         if (!alive) return
         access = a
+        midi.current = a
         a.onstatechange = attach
         attach()
         setStatus('ready')
@@ -195,12 +210,38 @@ export function HardwareProvider({ children }: { children: ReactNode }) {
     )
     return () => {
       alive = false
+      midi.current = null
       if (access) {
         access.onstatechange = null
         for (const input of access.inputs.values()) input.onmidimessage = null
       }
     }
   }, [hw?.midiEnabled, onMessage])
+
+  // Levora's tempo for other music software. Read by name each time, so a cable put back in just works.
+  const clockTo = hw?.midiEnabled ? hw.clockTo.join('\n') : ''
+  useEffect(() => {
+    if (!perf || !clockTo) return
+    const names = clockTo.split('\n')
+    const clock = new ClockOut(
+      (byte, at) => {
+        for (const o of midi.current?.outputs.values() ?? []) {
+          if (!names.includes(o.name || 'MIDI device') || o.state === 'disconnected') continue
+          try {
+            o.send([byte], at)
+          } catch {
+            /* being unplugged: the band plays on */
+          }
+        }
+      },
+      (time) => perf.engine.heardAt(time)
+    )
+    const off = perf.controller.onClock((b) => clock.beat(b))
+    return () => {
+      off()
+      clock.stop()
+    }
+  }, [perf, clockTo])
 
   const learn = useCallback(
     (id: string) => {
@@ -248,8 +289,8 @@ export function HardwareProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo<HardwareValue>(
-    () => ({ status, devices, activity, learning, learn, cancelLearn: () => finishLearn(null), perform, handleKey, playNotes }),
-    [status, devices, activity, learning, learn, finishLearn, perform, handleKey, playNotes]
+    () => ({ status, devices, outputs, activity, learning, learn, cancelLearn: () => finishLearn(null), perform, handleKey, playNotes }),
+    [status, devices, outputs, activity, learning, learn, finishLearn, perform, handleKey, playNotes]
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

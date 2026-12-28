@@ -9,6 +9,9 @@ import { LibraryRepository } from '../../src/main/library/libraryRepository'
 import { BackupService } from '../../src/main/backup/backupService'
 import { backupFileName } from '@shared/backup'
 import { makeWav } from '../wavFixture'
+import { MIGRATIONS } from '../../src/main/db/migrations'
+
+const SCHEMA = MIGRATIONS[MIGRATIONS.length - 1].version
 
 let dir: string
 let db: LevoraDatabase | null
@@ -51,7 +54,7 @@ describe('Backups', () => {
     rmSync(paths().databasePath + '.bak', { force: true })
     rmSync(paths().samplesDir, { recursive: true })
 
-    const { token, summary } = await backups.check(readFileSync(file, 'utf8'), 5)
+    const { token, summary } = await backups.check(readFileSync(file, 'utf8'), SCHEMA)
     expect(summary).toMatchObject({ appVersion: '1.2.3', reason: 'manual', counts: { songs: 2, samples: 1, kits: 0 } })
     backups.install(backups.take(token))
 
@@ -65,18 +68,18 @@ describe('Backups', () => {
     await fillLibrary()
     const backups = service()
     const good = JSON.parse(backups.build('manual'))
-    await expect(backups.check('{"hello":1}', 5)).rejects.toThrow('not a Levora backup')
-    await expect(backups.check('not json', 5)).rejects.toThrow('not a Levora backup')
-    await expect(backups.check(JSON.stringify({ ...good, version: 2 }), 5)).rejects.toThrow('newer version')
+    await expect(backups.check('{"hello":1}', SCHEMA)).rejects.toThrow('not a Levora backup')
+    await expect(backups.check('not json', SCHEMA)).rejects.toThrow('not a Levora backup')
+    await expect(backups.check(JSON.stringify({ ...good, version: 2 }), SCHEMA)).rejects.toThrow('newer version')
 
     const bytes = Buffer.from(good.database.data, 'base64')
     bytes[200] ^= 0xff
-    await expect(backups.check(JSON.stringify({ ...good, database: { ...good.database, data: bytes.toString('base64') } }), 5)).rejects.toThrow('damaged')
+    await expect(backups.check(JSON.stringify({ ...good, database: { ...good.database, data: bytes.toString('base64') } }), SCHEMA)).rejects.toThrow('damaged')
 
     const sound = Buffer.from(good.samples[0].data, 'base64')
     sound[60] ^= 0xff
     const badSound = { ...good, samples: [{ ...good.samples[0], data: sound.toString('base64') }] }
-    await expect(backups.check(JSON.stringify(badSound), 5)).rejects.toThrow('sound in this backup is damaged')
+    await expect(backups.check(JSON.stringify(badSound), SCHEMA)).rejects.toThrow('sound in this backup is damaged')
 
     // A library from a newer Levora is not put under an older one.
     await expect(backups.check(JSON.stringify(good), 4)).rejects.toThrow('newer version')
@@ -84,12 +87,12 @@ describe('Backups', () => {
 
   it('only restores a backup that was checked, once', async () => {
     const backups = service()
-    const { token } = await backups.check(backups.build('manual'), 5)
+    const { token } = await backups.check(backups.build('manual'), SCHEMA)
     expect(() => backups.take('made-up')).toThrow('Choose the backup again')
     backups.take(token)
     expect(() => backups.take(token)).toThrow('Choose the backup again')
     // The open library is never overwritten.
-    const again = await backups.check(backups.build('manual'), 5)
+    const again = await backups.check(backups.build('manual'), SCHEMA)
     expect(() => backups.install(backups.take(again.token))).toThrow('Close the library')
   })
 

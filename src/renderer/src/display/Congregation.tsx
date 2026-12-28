@@ -1,4 +1,5 @@
-import {praiseTitles,savedPraise} from './praiseList'
+import {praiseTitles} from './praiseList'
+import {badTiming as mistimed,missingWords,readWords as read,wordsKey} from './words'
 import {PraisePanel} from './PraisePanel'
 import {LookPanel} from './LookPanel'
 import {DisplayGallery} from './DisplayGallery'
@@ -9,31 +10,24 @@ import {Credits,getCredit,creditLine,type Credit} from './Credits'
 import {SongFinder} from './SongFinder'
 import type {Match} from './songMatch'
 import {Slide} from './Slide'
-import {lyricSlides,parseSong,beatSlide,timeline,alignRecording} from './importSong'
+import {fillWords,lyricSlides,parseSong,beatSlide,timeline,alignRecording} from './importSong'
 import {createPortal} from 'react-dom'
 import {audience,choir,renderSlide,type Layout} from './frame'
 import {useEffect,useRef,useState} from 'react'
 import {bridge} from '../bridge'
+import {around} from '../live/moment'
 import {usePerformance} from '../audio/PerformanceContext'
-import {lyrics,type Frame,type ScreenData} from './frame'
+import type {Frame,ScreenData} from './frame'
 import './screen.css'
 
 type Monitor={availLeft:number;availTop:number;availWidth:number;availHeight:number}
 type Screens={getScreenDetails?:()=>Promise<{screens:Monitor[];currentScreen:Monitor}>}
-function read(key:string,chart:string):string[]{
-  try{
-    const raw=JSON.parse(localStorage.getItem(key)??'null')
-    if(Array.isArray(raw)&&raw.every(x=>typeof x==='string'))return raw
-  }catch{/* Local storage may be disabled. */}
-  const praise=praiseTitles.find(s=>s.title===chart)
-  if(praise)return ['',savedPraise()[praise.id]??'','','']
-  return Array.isArray(lyrics[chart])?lyrics[chart]:[]
-}
 /** Closes the display now open, whichever page opened it. */
 let holder:(()=>void)|undefined
-export function Congregation({frame,dock,onLive}:{frame:Frame;dock:HTMLElement|null;onLive?:(on:boolean)=>void}){
+export function Congregation({frame,dock,onLive,ask,onAsked}:{frame:Frame;dock:HTMLElement|null;onLive?:(on:boolean)=>void
+  ask?:{what:'lyrics'|'words'|'open';title:string}|null;onAsked?:()=>void}){
   const praise=praiseTitles.find(s=>s.title===frame.title)
-  const key='levora.words.v1.'+frame.title
+  const key=wordsKey(frame.title)
   const [words,setWords]=useState(()=>read(key,frame.chart))
   const [panel,show]=useState(false)
   const [prepare,preparing]=useState(false)
@@ -82,16 +76,19 @@ export function Congregation({frame,dock,onLive}:{frame:Frame;dock:HTMLElement|n
   const bus=useRef<BroadcastChannel|null>(null)
   const perform=useRef(usePerformance())
   perform.current=usePerformance()
+  const followed=useRef('')
+  const controller=perform.current?.controller
+  useEffect(()=>controller?.onFollow(when=>{if(when==='heard')followed.current=controller.getState().songTitle}),[controller])
   const watchdog=useRef<number|undefined>(undefined)
   const pending=useRef<(()=>void)|undefined>(undefined)
   const popup=useRef<Window|null>(null)
   const last=useRef<ScreenData>({blank:true,text:''})
-  const slides=frame.labels.flatMap((_,i)=>lyricSlides(words[i]??''))
-  const missing=frame.labels.filter((label,i)=>!words[i]?.trim()&&!/^(intro|outro|interlude|instrumental|lift|solo|ending)$/i.test(label))
-  const badTiming=(value:string,i:number)=>{
-    const times=timeline(value,frame.lengths?.[i]??frame.bars,frame.meter)
-    return times.some((t,j)=>t.invalid||(j>0&&t.start<=times[j-1].start))
-  }
+  const sung=fillWords(words,frame.labels)
+  // This render is the change of song itself: the screen keeps what it has until the new words are ready.
+  const handing=!!live?.auto&&!blank&&live.key!==key&&followed.current===frame.title
+  const slides=sung.flatMap(lyricSlides)
+  const missing=missingWords(words,frame.labels)
+  const badTiming=(value:string,i:number)=>mistimed(value,frame.lengths?.[i]??frame.bars,frame.meter)
   const blocks=source?parseSong(source,frame.labels):[]
   const proposed=blocks.map((b,i)=>targets[i]??b.target)
   const invalid=proposed.some(i=>i<0||i>=frame.labels.length)||new Set(proposed).size!==blocks.length
@@ -127,16 +124,22 @@ export function Congregation({frame,dock,onLive}:{frame:Frame;dock:HTMLElement|n
   }
   const follow=(lines:string[])=>beatSlide(lines[frame.index]??'',frame.bars,frame.meter,frame.bar,frame.beat)||
     (/^intro$/i.test(frame.labels[frame.index])?frame.title:'')
-  const text=typeof mode==='number'?slides[mode]??'':mode==='auto'?follow(words):frame.title
+  const text=typeof mode==='number'?slides[mode]??'':mode==='auto'?follow(sung):frame.title
   const current=typeof mode==='number'?mode:mode==='auto'&&text&&text!==frame.title?
-    words.slice(0,frame.index).reduce((n,w)=>n+lyricSlides(w).length,0)+lyricSlides(words[frame.index]??'').indexOf(text):-1
+    sung.slice(0,frame.index).reduce((n,w)=>n+lyricSlides(w).length,0)+lyricSlides(sung[frame.index]??'').indexOf(text):-1
   useEffect(()=>{
     pick(undefined);generation.current++;workingOn(false);setCredit(getCredit(frame.title))
     choose(read(key,frame.chart).some(w=>w.trim())?'auto':'title');select(0)
     clearImport()
     const loaded=read(key,frame.chart)
     setWords(loaded);edit(loaded[0]??'')
-    if(bus.current){pending.current=undefined;blackout(true);take(undefined)}
+    if(bus.current){
+      pending.current=undefined
+      // The band went straight on: words already following the beat go on with it. Anything else waits for the operator.
+      if(handing)take({...live,key,auto:fillWords(loaded,frame.labels),credit:creditLine(getCredit(frame.title))})
+      else{blackout(true);take(undefined)}
+    }
+    followed.current=''
   },[key])
   const finding=tools==='Find song'&&!prepare
   const found=finding?match:undefined
@@ -148,10 +151,11 @@ export function Congregation({frame,dock,onLive}:{frame:Frame;dock:HTMLElement|n
     return {text:body,blank:false,top:view.choir?title:undefined}
   }
   const preview={...screen(layout,previewText,found?.title),look,credit:byline}
-  const liveText=live?.auto?follow(live.auto):live?.text??''
+  const liveText=live?.auto?frame.waiting?'':follow(live.auto):live?.text??''
   const output:ScreenData=welcome?{text:'',blank:false,opening:welcome}:blank||!live||live.key!==key?{text:'',blank:true}:{...screen(live.layout,liveText,live.found),look:live.look,credit:live.credit}
   const serialized=JSON.stringify({...output,look:undefined})
   useEffect(()=>{
+    if(handing)return
     last.current=output
     bus.current?.postMessage(last.current)
   },[serialized,output.look])
@@ -165,7 +169,7 @@ export function Congregation({frame,dock,onLive}:{frame:Frame;dock:HTMLElement|n
     publish()
   }
   function publish(){
-    take({layout,key,text:previewText,found:found?.title,look:look.theme==='Photo'?look:{...look,photo:undefined},credit:byline,auto:!found&&mode==='auto'?[...words]:undefined})
+    take({layout,key,text:previewText,found:found?.title,look:look.theme==='Photo'?look:{...look,photo:undefined},credit:byline,auto:!found&&mode==='auto'?sung:undefined})
     blackout(false);greet(undefined)
   }
   function dark(){blackout(true);greet(undefined)}
@@ -190,6 +194,15 @@ export function Congregation({frame,dock,onLive}:{frame:Frame;dock:HTMLElement|n
   }
   useEffect(()=>()=>{close();release()},[])
   useEffect(()=>onLive?.(connected||opening),[connected,opening])
+  // What to bring back if Levora dies: see ResumeCard.
+  useEffect(()=>{around.screen=connected?(live?.auto&&!blank?'words':'open'):''},[connected,live,blank])
+  useEffect(()=>()=>{around.screen=''},[])
+  useEffect(()=>{
+    if(!ask||(ask.title&&ask.title!==frame.title)||(ask.what==='words'&&mode!=='auto'))return
+    onAsked?.()
+    if(ask.what==='lyrics'){show(true);preparing(true)}
+    else void open(ask.what==='words'?publish:undefined).then(()=>show(false))
+  },[ask,frame.title,mode])
   // One projector: whoever opens it next closes the last one cleanly first.
   const mine=useRef<(()=>void)|undefined>(undefined)
   function release(){if(holder===mine.current)holder=undefined}

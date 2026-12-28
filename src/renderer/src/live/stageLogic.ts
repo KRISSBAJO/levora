@@ -11,6 +11,7 @@
 import { MAX_TEMPO, MIN_TEMPO, TIME_SIGNATURES, type TimeSignature } from '@shared/types'
 import type { PartId } from '@shared/groove'
 import { closeTempos, findKey, glide, keyLabel, leadingChord, moveKey, type After, type SongKey } from '@shared/band/flow'
+import { familyOf, findCall, tagBar } from './calls'
 
 export type Feel = 'worship' | 'praise'
 export type Transport = 'stopped' | 'count-in' | 'playing'
@@ -62,6 +63,10 @@ export interface LiveState {
   barInSection: number
   sectionIndex: number
   nextSection: number | null
+  /** The section the leader called: played when this one ends. */
+  called: number | null
+  /** Times still to go back over the last line of this section. */
+  tag: number
   sections: Section[]
   countInBars: 1 | 2
   /** Beats left in the count-in. */
@@ -135,6 +140,8 @@ export function initialLiveState(opts: { bpm: number; timeSignature: TimeSignatu
     barInSection: 1,
     sectionIndex: 0,
     nextSection: null,
+    called: null,
+    tag: 0,
     sections: opts.sections ?? DEMO_SECTIONS,
     countInBars: 1,
     countInLeft: 0,
@@ -192,7 +199,15 @@ export type LiveAction =
   | { type: 'set-count-in-bars'; bars: 1 | 2 }
   | { type: 'tap'; at: number }
   | { type: 'set-bpm'; bpm: number }
+  /** After a crash: stand ready at a section, as the song was being played. */
+  | { type: 'resume'; index: number; bpm: number; shift: number; feel?: Feel; intensity?: number; repeat?: boolean }
   | { type: 'jump-section'; index: number }
+  /**
+   * The leader calls a section by its kind ("chorus"), this one ("again") or
+   * its last line ("tag"). Once: when this section ends. Twice: on the next
+   * bar. A third time: never mind. A tag counts to three instead.
+   */
+  | { type: 'call'; name: string }
   | { type: 'lock'; locked: boolean }
   | { type: 'set-time-signature'; timeSignature: TimeSignature }
   | { type: 'load-song'; song: StageSong | null }
@@ -207,7 +222,7 @@ const clampBpm = (n: number): number => Math.round(Math.min(MAX_TEMPO, Math.max(
 const clampIntensity = (n: number): number => Math.min(MAX_INTENSITY, Math.max(MIN_INTENSITY, n))
 
 function atTop(state: LiveState): LiveState {
-  return { ...state, director:undefined, joining: null, bar: 1, beat: 1, barInSection: 1, sectionIndex: 0, nextSection: null, countInLeft: 0 }
+  return { ...state, director:undefined, joining: null, bar: 1, beat: 1, barInSection: 1, sectionIndex: 0, nextSection: null, called: null, tag: 0, countInLeft: 0 }
 }
 
 export const keyOf = (song: StageSong): SongKey | null => findKey(song.key ?? '', song.sections.map((s) => s.chords ?? ''))
@@ -263,10 +278,25 @@ export function joiningChord(state: Partial<Pick<LiveState, 'joining' | 'onward'
   return key ? leadingChord(key) : ''
 }
 
+function call(state: LiveState, name: string): LiveState {
+  const own = name === 'again' ? state.sectionIndex : findCall(state.sections, state.sectionIndex, name)
+  if (state.transport !== 'playing') return own === null || name === 'again' ? state : cueSection(state, own)
+  // A song already turning towards the next one stays where it is, at its own speed.
+  const at: LiveState = {
+    ...state,
+    queuedEvent: state.queuedEvent === 'ending' ? null : state.queuedEvent,
+    ...(state.joining !== null ? { joining: null, bpm: state.joining } : {})
+  }
+  if (own === null) return name === 'tag' ? { ...at, nextSection: null, tag: (state.tag + 1) % 4 } : state
+  if (state.nextSection === own) return { ...at, nextSection: null, called: null }
+  if (state.called === own) return { ...at, nextSection: own, called: null, tag: 0 }
+  return { ...at, nextSection: null, called: own }
+}
+
 function cueSection(state: LiveState, index: number): LiveState {
   const section = state.sections[index]
   return {
-    ...state, sectionIndex: index, barInSection: 1, nextSection: null,
+    ...state, sectionIndex: index, barInSection: 1, nextSection: null, called: null, tag: 0,
     feel: section.feel ?? state.feel,
     intensity: section.intensity ?? state.intensity,
     targetIntensity: section.intensity ?? state.targetIntensity,
@@ -333,7 +363,11 @@ export function liveReducer(state: LiveState, action: LiveAction): LiveState {
       if (action.event === 'fill' && state.queuedEvent === 'fill') return { ...state, queuedEvent: 'fillLong' }
       if (action.event === 'fill' && state.queuedEvent === 'fillLong') return { ...state, queuedEvent: null }
       // Pressing any other queued event again cancels it.
-      return { ...state, queuedEvent: state.queuedEvent === action.event ? null : action.event }
+      return {
+        ...state,
+        queuedEvent: state.queuedEvent === action.event ? null : action.event,
+        ...(action.event === 'ending' ? { nextSection: null, called: null, tag: 0 } : {})
+      }
 
     case 'build':
     case 'bring-down': {
@@ -353,8 +387,25 @@ export function liveReducer(state: LiveState, action: LiveAction): LiveState {
     case 'jump-section': {
       if (!Number.isInteger(action.index) || !state.sections[action.index] || state.activeEvent === 'ending') return state
       if (state.transport !== 'playing') return cueSection(state, action.index)
-      return { ...state, nextSection: state.nextSection === action.index ? null : action.index }
+      return { ...state, called: null, tag: 0, nextSection: state.nextSection === action.index ? null : action.index }
     }
+
+    case 'resume': {
+      if (state.transport !== 'stopped' || !state.sections[action.index]) return state
+      const at = cueSection(state, action.index)
+      return {
+        ...at,
+        bpm: clampBpm(action.bpm),
+        feel: action.feel ?? at.feel,
+        intensity: action.intensity ?? at.intensity,
+        targetIntensity: action.intensity ?? at.targetIntensity,
+        repeat: action.repeat ?? at.repeat,
+        ...(action.shift ? { director: { shift: action.shift } } : {})
+      }
+    }
+
+    case 'call':
+      return call(state, action.name)
 
     case 'lock':
       return { ...state, locked: action.locked }
@@ -397,20 +448,36 @@ function tick(state: LiveState): LiveState {
   }
 
   // Downbeat of a new bar: the moment queued changes take effect.
-  if (state.activeEvent === 'ending' || state.joining !== null) return songOver(state)
+  const rescued = state.activeEvent === 'ending' && (state.nextSection !== null || state.called !== null || state.tag > 0)
+  if (rescued) {
+    // "One more time!", called while the band was already ending.
+    state = { ...state, activeEvent: null, pad: null }
+  } else if (state.activeEvent === 'ending' || state.joining !== null) return songOver(state)
 
   let { sectionIndex, barInSection } = state
   const section = state.sections[sectionIndex]
   // Catch a vamp requested on the final beat before the section rolls over.
   const pending=state.director?.pending
-  if(pending?.cue==='vamp'&&barInSection===section.bars&&state.nextSection===null){
+  if(pending?.cue==='vamp'&&barInSection===section.bars&&state.nextSection===null&&state.called===null&&!state.tag){
     state=direct(state,{...pending,when:'now'})
   }
   const last = sectionIndex === state.sections.length - 1
   let finished = false
-  if (state.nextSection !== null) {
-    sectionIndex = state.nextSection
+  let { called, tag } = state
+  /** The section gone to by being asked for, rather than by the song's own order. */
+  let sent = state.nextSection
+  const over = rescued || barInSection >= section.bars
+  if (sent !== null) {
+    sectionIndex = sent
     barInSection = 1
+  } else if (over && tag > 0) {
+    barInSection = tagBar(section.bars)
+    tag -= 1
+  } else if (over && called !== null) {
+    if (called !== sectionIndex) sent = called
+    sectionIndex = called
+    barInSection = 1
+    called = null
   } else if (barInSection < section.bars) {
     barInSection += 1
   } else if (state.director?.vamp) {
@@ -431,10 +498,10 @@ function tick(state: LiveState): LiveState {
         : state.intensity
   let targetIntensity = state.targetIntensity
   let feel = state.nextFeel ?? state.feel
-  let repeat = state.nextSection === null ? state.repeat : false
+  let repeat = sent === null ? state.repeat : false
 
   // A new section brings its own feel, intensity and hold (the operator can still change them).
-  const entered = state.nextSection !== null || sectionIndex !== state.sectionIndex ? state.sections[sectionIndex] : null
+  const entered = sent !== null || sectionIndex !== state.sectionIndex ? state.sections[sectionIndex] : null
   if (entered) {
     if (entered.feel && !state.nextFeel) feel = entered.feel
     if (entered.intensity) {
@@ -446,16 +513,21 @@ function tick(state: LiveState): LiveState {
 
   // The saved transition plays in a section's last bar, unless the operator queued something or it is held.
   const now = state.sections[sectionIndex]
+  const asked = called !== null || tag > 0
   let activeEvent: BarEvent | null = finished ? 'ending' : state.queuedEvent
   if (!activeEvent && !repeat && !state.director?.vamp && now.transition && barInSection === now.bars && !(sectionIndex === state.sections.length - 1 && !state.autoEnding)) {
     activeEvent = now.transition
   }
+  // The drummer leads everyone into what was called.
+  if (!activeEvent && asked && barInSection === now.bars) activeEvent = 'fill'
 
   const next: LiveState = {
     ...state,
     bar: state.bar + 1,
-    director: state.nextSection!==null && state.director?.vamp ? {...state.director,vamp:false}:state.director,
+    director: (sent!==null||tag!==state.tag||called!==state.called) && state.director?.vamp ? {...state.director,vamp:false}:state.director,
     nextSection: null,
+    called,
+    tag,
     beat: 1,
     sectionIndex,
     barInSection,
@@ -474,6 +546,14 @@ function tick(state: LiveState): LiveState {
 export const follows = (state: LiveState): StageSong | null => (state.onward && state.onward.after !== 'stop' ? state.onward.song : null)
 /** What the end of this song is called: the song it runs into, if it does. */
 const endName = (state: LiveState): string => (state.onward?.after === 'straight' && state.onward.song?.title) || (state.onward?.after === 'pad' ? 'Pad' : '')
+
+/** What was called and is still to come, as people say it: "Chorus again", "Bridge", "Tag ×2". */
+export function calledName(state: LiveState): string {
+  const to = state.nextSection ?? (state.tag ? null : state.called)
+  if (to !== null) return to === state.sectionIndex ? `${familyLabel(state.sections[to].name)} again` : state.sections[to].name
+  return state.tag ? (state.tag > 1 ? `Tag ×${state.tag}` : 'Tag') : ''
+}
+const familyLabel = (name: string): string => { const f = familyOf(name) || name; return f[0].toUpperCase() + f.slice(1) }
 
 /** What the next downbeat brings besides a new section: "Fill", "switch to Praise", "build to 4". */
 export function queuedChanges(state: LiveState): string[] {
@@ -506,9 +586,10 @@ export function nextUp(state: LiveState): NextUp {
   }
   const at = (name: string, bars: number): NextUp => ({ name, counting: true, bars, beats: (bars - 1) * perBar + perBar - state.beat + 1 })
   const left = section.bars - state.barInSection + 1
+  const call = calledName(state)
+  if (call) return at(call, state.nextSection !== null || state.activeEvent === 'ending' ? 1 : left)
   if (state.activeEvent === 'ending' || state.joining !== null) return at(endName(state) || 'End', 1)
   if (state.queuedEvent === 'ending') return at(endName(state) || 'Ending', 1)
-  if (state.nextSection !== null) return at(state.sections[state.nextSection].name, 1)
   if (state.repeat || state.director?.vamp) return { name: section.name, counting: false, bars: 0, beats: 0 }
   const next = state.sections[state.sectionIndex + 1]
   if (next) return at(next.name, left)
@@ -521,11 +602,14 @@ export function describeNext(state: LiveState): string {
   if (state.transport === 'stopped') return state.pad ? `Holding ${keyLabel(state.pad)}. Press Play when you are ready.` : 'Ready. Press Play or Count In.'
   if (state.transport === 'count-in') return `Counting in… ${state.countInLeft} to go`
   const end = endName(state)
+  const call = calledName(state)
+  if (state.activeEvent === 'ending' && call) return `Next bar: ${call}`
   if (state.joining !== null || (state.activeEvent === 'ending' && end)) return `Next bar: ${end}`
-  const parts = [...(state.nextSection !== null ? [state.sections[state.nextSection].name] : []), ...queuedChanges(state)]
+  const parts = [...(state.nextSection !== null ? [call] : []), ...queuedChanges(state)]
   if (parts.length) return `Next bar: ${parts.join(', ')}`
   const section = state.sections[state.sectionIndex]
   const left = section.bars - state.barInSection + 1
+  if (call) return `${call} ${left === 1 ? 'after this bar' : `in ${left} bars`}`
   const lastSection = state.sectionIndex === state.sections.length - 1
   if (!state.repeat && lastSection && state.autoEnding) {
     if (end) return `${end} ${left === 1 ? 'after this bar' : `in ${left} bars`}`

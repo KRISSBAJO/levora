@@ -20,6 +20,9 @@ import { useEngineStatus, useLiveState, usePerformance } from '../audio/Performa
 import type { EngineStatus } from '../audio/engine'
 import type { PerformanceController } from '../audio/performance'
 import { EventButton, FeelButton, Kbd, SongMap, StageButton, SubHeading, pressHandlers } from './stageControls'
+import { LeaderCalls } from './LeaderCalls'
+import { callNames } from './calls'
+import { StageMessages } from '../team/TeamMessages'
 import { SongFlow } from './SongFlow'
 import { PerformanceView } from './PerformanceView'
 import { ShowPicker, StageShow, readShow, saveShow } from './StageShow'
@@ -27,6 +30,7 @@ import {
   MAX_INTENSITY,
   beatsPerBar,
   describeNext,
+  nextUp,
   type LiveAction,
   type LiveState
 } from './stageLogic'
@@ -38,7 +42,14 @@ interface Props {
   /** False while the stage is only kept loaded for the projector: its keys belong to the page in front. */
   active?: boolean
   onScreenLive?(on: boolean): void
+  /** Opens the full check before a service. */
+  onCheck?(): void
+  /** Something another screen wants opened here. */
+  ask?: StageAsk | null
+  onAsked?(): void
 }
+/** Prepare lyrics; or, after a crash, the projector as it was (for the song named, once it is on the stage). */
+export interface StageAsk { what: 'lyrics' | 'words' | 'open'; title: string }
 
 /**
  * The Live Stage. Design rules:
@@ -61,6 +72,9 @@ function LiveStageView({
   onStageModeChange,
   active = true,
   onScreenLive,
+  onCheck,
+  ask,
+  onAsked,
   controller,
   engine
 }: Props & { controller: PerformanceController; engine: Parameters<typeof useEngineStatus>[0] }) {
@@ -113,7 +127,7 @@ function LiveStageView({
     <div className="stage-surface live-console" data-view={stageMode ? 'performance' : 'desk'} onContextMenu={e => e.preventDefault()}>
       <div className="live-toolbar">
         <h1>Live Stage</h1>
-        <div className="live-service"><StageReadiness engineStatus={engineStatus} state={state} controller={controller} />
+        <div className="live-service"><StageReadiness engineStatus={engineStatus} state={state} controller={controller} onCheck={onCheck} />
             <ServiceNav state={state} />
             {state.songTitle ? (
               <span className="shrink-0 rounded-md border border-line px-1.5 text-xs font-semibold tabular-nums">{writtenMeters.get(state.songTitle??'')??state.timeSignature}</span>
@@ -132,11 +146,12 @@ function LiveStageView({
               <span className="shrink-0 rounded-md border border-line px-1.5 text-xs font-semibold tabular-nums">{writtenMeters.get(state.songTitle??'')??state.timeSignature}</span>
             )}</div>
         <div className="live-tools">
-          <Congregation dock={dock} onLive={onScreenLive} frame={{title:state.songTitle||groove||'Levora',chart:carols.find(c=>'Christmas / '+c.id===controller.displayedPattern()?.groove.description)?.title??state.songTitle,
+          <Congregation dock={dock} onLive={onScreenLive} ask={ask} onAsked={onAsked} frame={{title:state.songTitle||groove||'Levora',chart:carols.find(c=>'Christmas / '+c.id===controller.displayedPattern()?.groove.description)?.title??state.songTitle,
             bpm:state.bpm,beat:playing?state.beat:0,meter:beatsPerBar(state.timeSignature),
             lengths:state.sections.map(s=>s.bars),beatRate:state.bpm*(state.timeSignature.endsWith('/8')?3:1),
-            next:state.repeat?'Repeat':state.sections[state.nextSection??state.sectionIndex+1]?.name??'End',
+            next:nextUp(state).counting?nextUp(state).name:'Repeat',waiting:stopped&&!!state.pad,
             chord:controller.band.chordNow(state)?.symbol??'',labels:state.sections.map(s=>s.name),index:state.sectionIndex,bar:state.barInSection,bars:section.bars}}/>
+          <StageMessages />
           {stageMode && <StageToggle icon="sliders" label="Tools" on={drawer} onClick={() => setDrawer(!drawer)} />}
           <StageToggle
                   icon="metronome"
@@ -204,7 +219,7 @@ function LiveStageView({
         <SongFlow state={state} controller={controller}/>
         {setup}
         </div>
-        <section className="live-desk" aria-label="Play controls"><div className="ld-grid">
+        <section className="live-desk" aria-label="Play controls"><LeaderCalls state={state} dispatch={dispatch}/><div className="ld-grid">
           <div className="ld-start">
             <StageButton icon="play" label={state.transport === 'count-in' ? 'Counting in' : playing ? 'Playing' : 'Play'} shortcut="Space"
               state={stopped ? 'idle' : 'go'} disabled={state.locked} onClick={() => dispatch({ type: 'play' })} />
@@ -377,7 +392,7 @@ function Switch({ on }: { on: boolean }) {
 }
 
 /** The readiness check, at the head of the stage: one word, and the detail on a tap. */
-function StageReadiness({ engineStatus, state: live, controller }: { engineStatus: EngineStatus | null; state: LiveState; controller: PerformanceController }) {
+function StageReadiness({ engineStatus, state: live, controller, onCheck }: { onCheck?(): void; engineStatus: EngineStatus | null; state: LiveState; controller: PerformanceController }) {
   const online = useOnline()
   const next = controller.upcoming()
   const ready = readiness({
@@ -388,7 +403,7 @@ function StageReadiness({ engineStatus, state: live, controller }: { engineStatu
   })
   return (
     <span className="relative flex shrink-0 items-center">
-      <ReadinessBadge ready={ready} />
+      <ReadinessBadge ready={ready} onCheck={live.transport === 'stopped' ? onCheck : undefined} />
     </span>
   )
 }
@@ -413,7 +428,7 @@ function UpcomingGroove({ state, controller }: { state: LiveState; controller: P
   )
 }
 
-function ReadinessBadge({ ready }: { ready: Readiness }) {
+function ReadinessBadge({ ready, onCheck }: { ready: Readiness; onCheck?(): void }) {
   const [open, setOpen] = useState(false)
   // It covers part of the stage: any tap elsewhere (or a performance key) closes it.
   useEffect(() => {
@@ -473,6 +488,9 @@ function ReadinessBadge({ ready }: { ready: Readiness }) {
               </li>
             ))}
           </ul>
+          {onCheck && <button type="button" onClick={() => { setOpen(false); onCheck() }} className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent font-bold text-accent-ink">
+            <Icon name="check" size={16} /> Check the whole service
+          </button>}
         </div>
       )}
     </>
@@ -672,6 +690,10 @@ function useStageKeys(
         return void stepSong(e.key === '[' ? -1 : 1)
       }
 
+      // 1 to 9: the leader's calls, in the order they are shown.
+      const called = /^[1-9]$/.test(e.key) && callNames(state.sections)[Number(e.key) - 1]
+      if (called) return void dispatch({ type: 'call', name: called.id })
+
       const map: Record<string, LiveAction> = {
         ' ': { type: 'play' },
         c: { type: 'count-in' },
@@ -682,6 +704,7 @@ function useStageKeys(
         e: { type: 'event', event: 'ending' },
         r: { type: 'repeat' },
         h: { type: 'pad' },
+        a: { type: 'call', name: 'again' },
         ArrowUp: { type: 'build' },
         ArrowDown: { type: 'bring-down' }
       }
@@ -697,6 +720,6 @@ function useStageKeys(
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [state.locked, state.transport, dispatch, toggleStageMode, toggleMetronome, stepSong, mappedKey, active])
+  }, [state.locked, state.transport, state.sections, dispatch, toggleStageMode, toggleMetronome, stepSong, mappedKey, active])
 }
 

@@ -1,6 +1,8 @@
 import { detectKey } from '@shared/band/coordination'
 import { badChords, keyDistance, parseChordLine, transposeKey, transposeLine } from '@shared/band/harmony'
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
+import { Icon } from '../components/Icon'
+import { cover } from './covers'
 import {
   MAX_SECTION_BARS,
   SECTION_NAMES,
@@ -21,16 +23,16 @@ import { useGrooves } from '../audio/PerformanceContext'
 import { builtInGrooveId } from '@shared/builtinGrooves'
 import { useLibrary } from './LibraryContext'
 import { exampleSongs } from './examples'
-import { Empty, Field, ReorderList, buttonClass, inputClass, moveItem, primaryClass, smallInput, useAutosave } from './ui'
+import { Field, Hero, ReorderList, inputClass, moveItem, smallInput, useAutosave } from './ui'
 
 /** Song library: every song with its tempo, meter, grooves and arrangement. */
 export function SongsTab({ selected, onSelect, onRehearse }: { selected: string; onSelect(id: string): void; onRehearse(id: string): void }) {
   const lib = useLibrary()
   const [query, setQuery] = useState('')
+  const all = [...lib.songs].sort((a, b) => a.title.localeCompare(b.title))
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
-  const shown = lib.songs
+  const shown = all
     .filter((s) => words.every((w) => `${s.title} ${s.artist} ${s.key} ${s.timeSignature} ${s.feel}`.toLowerCase().includes(w)))
-    .sort((a, b) => a.title.localeCompare(b.title))
   const song = lib.songs.find((s) => s.id === selected) ?? null
 
   const create = async (): Promise<void> => {
@@ -46,59 +48,32 @@ export function SongsTab({ selected, onSelect, onRehearse }: { selected: string;
     onSelect(first)
   }
 
+  if (song) return <SongEditor key={song.id} song={song} art={cover(song.id)} onBack={() => onSelect('')} onRehearse={() => onRehearse(song.id)} />
   return (
-    <div className="grid min-h-0 gap-4 lg:grid-cols-[18rem_1fr]">
-      <aside className="flex min-h-0 flex-col gap-3">
-        <div className="flex gap-2">
-          <button type="button" className={`${primaryClass} flex-1`} onClick={() => void create()}>
-            + New song
-          </button>
-        </div>
-        <input
-          type="search"
-          aria-label="Search songs"
-          placeholder="Search songs"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          className={inputClass}
-        />
-        {lib.songs.length === 0 ? (
-          <Empty title="No songs yet">
-            Add your church's songs with their tempo and arrangement.
-            <button type="button" className={`${buttonClass} mt-3`} onClick={() => void addExamples()}>
-              Add the example songs
-            </button>
-          </Empty>
-        ) : (
-          <ul aria-label="Songs" className="flex flex-col gap-1 overflow-y-auto">
-            {shown.map((s) => (
-              <li key={s.id}>
-                <button
-                  type="button"
-                  aria-current={s.id === selected ? 'true' : undefined}
-                  onClick={() => onSelect(s.id)}
-                  className={`w-full rounded-xl px-3 py-2 text-left ${s.id === selected ? 'bg-accent-soft text-accent' : 'hover:bg-raised'}`}
-                >
-                  <div className="truncate font-semibold">{s.title}</div>
-                  <div className="text-xs text-muted">
-                    {s.bpm} BPM · {s.timeSignature} · {s.feel === 'praise' ? 'Praise' : 'Worship'} · {formatDuration(songSeconds(s))}
-                  </div>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </aside>
-      {song ? (
-        <SongEditor key={song.id} song={song} onRehearse={() => onRehearse(song.id)} onDeleted={() => onSelect('')} />
-      ) : (
-        <Empty title={lib.songs.length ? 'Choose a song to edit its arrangement.' : 'Your songs appear here.'} />
+    <div className="sl-stack">
+      {all.length > 7 && (
+        <label className="sl-search"><Icon name="search" size={20} />
+          <input type="search" aria-label="Search songs" placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </label>
       )}
+      <ul className="sl-cards" data-small aria-label="Songs">
+        <li><button type="button" data-new onClick={() => void create()}><Icon name="plus" size={34} /><span><strong>New song</strong></span></button></li>
+        {all.length === 0 && <li><button type="button" data-new onClick={() => void addExamples()}><Icon name="wave" size={34} /><span><strong>Add the example songs</strong></span></button></li>}
+        {shown.map((s) => (
+          <li key={s.id}>
+            <button type="button" style={cover(s.id)} onClick={() => onSelect(s.id)}>
+              {s.key && <b>{s.key}</b>}
+              <span><strong>{s.title}</strong><small>{s.bpm} BPM · {s.timeSignature} · {formatDuration(songSeconds(s))}</small></span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {all.length > 0 && shown.length === 0 && <p className="sl-notice">No song matches “{query}”.</p>}
     </div>
   )
 }
 
-function SongEditor({ song, onRehearse, onDeleted }: { song: Song; onRehearse(): void; onDeleted(): void }) {
+function SongEditor({ song, art, onBack, onRehearse }: { song: Song; art: CSSProperties; onBack(): void; onRehearse(): void }) {
   const lib = useLibrary()
   const { grooves } = useGrooves()
   const [draft, change, saving] = useAutosave<Song>(song, (s) => lib.save('song', s))
@@ -111,126 +86,52 @@ function SongEditor({ song, onRehearse, onDeleted }: { song: Song; onRehearse():
 
   const grooveChoices = (feel: Feel) => grooves.filter((g) => g.timeSignature === draft.timeSignature && g.feel === feel)
 
+  const LONGEST = Math.max(...draft.sections.map((s) => s.bars * s.repeats), 1)
   return (
-    <section aria-label={`Song: ${draft.title}`} className="flex min-w-0 flex-col gap-5 rounded-3xl border border-line bg-surface p-5">
-      <div className="flex flex-wrap items-start gap-3">
-        <input
-          aria-label="Song title"
-          value={draft.title}
-          onChange={(e) => set({ title: e.target.value })}
-          className="h-12 min-w-0 flex-1 rounded-xl border border-transparent bg-transparent px-2 text-2xl font-semibold hover:border-line focus:border-accent"
-        />
-        <span className="self-center text-xs text-muted" aria-live="polite">
-          {saving ? 'Saving…' : 'Saved'}
-        </span>
-        <button type="button" className={buttonClass} onClick={onRehearse}>
-          Rehearse on stage
-        </button>
-        {confirmDelete ? (
-          <span className="flex items-center gap-2 text-sm">
-            {usedIn.length ? `Used in ${usedIn.length} service${usedIn.length > 1 ? 's' : ''}.` : ''} Delete?
-            <button
-              type="button"
-              className={`${buttonClass} border-danger text-danger`}
-              onClick={() => void lib.remove('song', draft.id).then(onDeleted)}
-            >
-              Delete song
-            </button>
-            <button type="button" className={buttonClass} onClick={() => setConfirmDelete(false)}>
-              Keep
-            </button>
-          </span>
-        ) : (
-          <button type="button" className={buttonClass} onClick={() => setConfirmDelete(true)}>
-            Delete
-          </button>
-        )}
-      </div>
+    <section aria-label={`Song: ${draft.title}`} className="sl-stack">
+      <Hero art={art} back="All songs" onBack={onBack} name={draft.title} label="Song title" saving={saving} onName={(title) => set({ title })}>
+        <button type="button" className="sl-go" onClick={onRehearse}><Icon name="play" size={20} className="fill-current" />Rehearse on stage</button>
+        <input aria-label="Artist" placeholder="Artist" value={draft.artist} onChange={(e) => set({ artist: e.target.value })} />
+        <span className="sl-fact">{formatDuration(songSeconds(draft))}{draft.sections.some((s) => s.hold) ? ' + held sections' : ''}</span>
+      </Hero>
 
-      <div className="grid gap-4 sm:grid-cols-3 xl:grid-cols-6">
-        <Field label="Artist">
-          <input aria-label="Artist" value={draft.artist} onChange={(e) => set({ artist: e.target.value })} className={inputClass} />
-        </Field>
-        <Field label="Key">
-          <input aria-label="Key" placeholder="G" value={draft.key} onChange={(e) => set({ key: e.target.value })} className={inputClass} />
-        </Field>
-        <Field label="Tempo">
-          <input
-            type="number"
-            aria-label="Tempo"
-            min={MIN_TEMPO}
-            max={MAX_TEMPO}
-            value={draft.bpm}
-            onChange={(e) => set({ bpm: Math.min(MAX_TEMPO, Math.max(MIN_TEMPO, Number(e.target.value) || draft.bpm)) })}
-            className={`${inputClass} tabular-nums`}
-          />
-        </Field>
-        <Field label="Time signature">
-          <select
-            aria-label="Song time signature"
-            value={draft.timeSignature}
-            onChange={(e) => set({ timeSignature: e.target.value as TimeSignature, grooves: { worship: '', praise: '' } })}
-            className={inputClass}
-          >
-            {TIME_SIGNATURES.map((t) => (
-              <option key={t}>{t}</option>
-            ))}
+      <div className="sl-facts">
+        <label><input aria-label="Key" placeholder="–" value={draft.key} onChange={(e) => set({ key: e.target.value })} />Key</label>
+        <label>
+          <input type="number" aria-label="Tempo" min={MIN_TEMPO} max={MAX_TEMPO} value={draft.bpm}
+            onChange={(e) => set({ bpm: Math.min(MAX_TEMPO, Math.max(MIN_TEMPO, Number(e.target.value) || draft.bpm)) })} />
+          BPM
+        </label>
+        <label>
+          <select aria-label="Song time signature" value={draft.timeSignature} onChange={(e) => set({ timeSignature: e.target.value as TimeSignature, grooves: { worship: '', praise: '' } })}>
+            {TIME_SIGNATURES.map((t) => <option key={t}>{t}</option>)}
           </select>
-        </Field>
-        <Field label="Starts in">
-          <select aria-label="Starting feel" value={draft.feel} onChange={(e) => set({ feel: e.target.value as Feel })} className={inputClass}>
+          Time
+        </label>
+        <label>
+          <select aria-label="Starting feel" value={draft.feel} onChange={(e) => set({ feel: e.target.value as Feel })}>
             <option value="worship">Worship</option>
             <option value="praise">Praise</option>
           </select>
-        </Field>
-        <Field label="Starting intensity">
-          <select
-            aria-label="Starting intensity"
-            value={draft.intensity}
-            onChange={(e) => set({ intensity: Number(e.target.value) })}
-            className={inputClass}
-          >
-            {[1, 2, 3, 4, 5].map((n) => (
-              <option key={n}>{n}</option>
-            ))}
-          </select>
-        </Field>
+          Feel
+        </label>
+        <div role="group" aria-label="Starting intensity">
+          <span>{[1, 2, 3, 4, 5].map((n) => (
+            <button key={n} type="button" aria-label={`Start at intensity ${n}`} aria-pressed={draft.intensity === n} data-on={n <= draft.intensity} style={{ height: `${28 + n * 14}%` }} onClick={() => set({ intensity: n })} />
+          ))}</span>
+          Energy
+        </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        {(['worship', 'praise'] as Feel[]).map((feel) => (
-          <Field key={feel} label={`${feel === 'praise' ? 'Praise' : 'Worship'} groove`}>
-            <select
-              aria-label={`${feel === 'praise' ? 'Praise' : 'Worship'} groove`}
-              value={draft.grooves[feel]}
-              onChange={(e) => set({ grooves: { ...draft.grooves, [feel]: e.target.value } })}
-              className={inputClass}
-            >
-              <option value="">Stage default ({grooves.find((g) => g.id === builtInGrooveId(draft.timeSignature, feel))?.name ?? 'built-in'})</option>
-              {grooveChoices(feel).map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
-          </Field>
+      <div className="sl-map" aria-hidden="true">
+        {draft.sections.map((s) => (
+          <i key={s.id} data-kind={kindOf(s.name)} style={{ flexGrow: s.bars * s.repeats, height: `${50 + (50 * (s.intensity ?? draft.intensity)) / 5}%` }}>
+            {s.bars * s.repeats * 6 >= LONGEST ? s.name : ''}
+          </i>
         ))}
-        <Field label="After the last section">
-          <select aria-label="Song end" value={draft.end} onChange={(e) => set({ end: e.target.value as Song['end'] })} className={inputClass}>
-            <option value="ending">Play the ending and stop</option>
-            <option value="loop">Keep looping (end by hand)</option>
-          </select>
-        </Field>
       </div>
 
       <div>
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Arrangement</h3>
-          <span className="text-sm text-muted tabular-nums">
-            {songBars(draft)} bars · {formatDuration(songSeconds(draft))}
-            {draft.sections.some((s) => s.hold) ? ' + held sections' : ''}
-          </span>
-        </div>
         <SongChords
           song={draft}
           onTranspose={(semis) =>
@@ -254,12 +155,11 @@ function SongEditor({ song, onRehearse, onDeleted }: { song: Song; onRehearse():
             } onDuplicate={() => change((d) => ({ ...d, sections: [...d.sections.slice(0, i + 1), { ...s, id: localId() }, ...d.sections.slice(i + 1)] }))} />}
           </ReorderList>
         </div>
-        <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Add section">
+        <div className="sl-add" aria-label="Add section">
           {['Verse', 'Chorus', 'Bridge', 'Tag', 'Vamp', 'Outro'].map((name) => (
             <button
               key={name}
               type="button"
-              className={buttonClass}
               onClick={() =>
                 change((d) => ({
                   ...d,
@@ -267,23 +167,58 @@ function SongEditor({ song, onRehearse, onDeleted }: { song: Song; onRehearse():
                 }))
               }
             >
-              + {name}
+              <Icon name="plus" size={18} />{name}
             </button>
           ))}
         </div>
       </div>
 
-      <Field label="Notes for the band">
-        <textarea
-          aria-label="Song notes"
-          rows={3}
-          value={draft.notes}
-          onChange={(e) => set({ notes: e.target.value })}
-          className="w-full resize-y rounded-xl border border-line bg-raised px-3 py-2 text-sm"
-        />
-      </Field>
+      <details className="sl-more" open={draft.notes ? true : undefined}>
+        <summary><Icon name="gear" size={19} />Grooves, notes and more</summary>
+        <div className="grid gap-4 sm:grid-cols-3">
+        {(['worship', 'praise'] as Feel[]).map((feel) => (
+          <Field key={feel} label={`${feel === 'praise' ? 'Praise' : 'Worship'} groove`}>
+            <select
+              aria-label={`${feel === 'praise' ? 'Praise' : 'Worship'} groove`}
+              value={draft.grooves[feel]}
+              onChange={(e) => set({ grooves: { ...draft.grooves, [feel]: e.target.value } })}
+              className={inputClass}
+            >
+              <option value="">Stage default ({grooves.find((g) => g.id === builtInGrooveId(draft.timeSignature, feel))?.name ?? 'built-in'})</option>
+              {grooveChoices(feel).map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        ))}
+        <Field label="After the last section">
+          <select aria-label="Song end" value={draft.end} onChange={(e) => set({ end: e.target.value as Song['end'] })} className={inputClass}>
+            <option value="ending">Play the ending and stop</option>
+            <option value="loop">Keep looping (end by hand)</option>
+          </select>
+        </Field>
+        </div>
+        <textarea aria-label="Song notes" placeholder="Notes for the band" rows={3} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />
+        <div className="sl-foot">
+          {confirmDelete ? (
+            <span>
+              {usedIn.length ? `Used in ${usedIn.length} service${usedIn.length > 1 ? 's' : ''}.` : ''}
+              <button type="button" data-danger onClick={() => void lib.remove('song', draft.id).then(onBack)}>Delete song</button>
+              <button type="button" onClick={() => setConfirmDelete(false)}>Keep</button>
+            </span>
+          ) : <button type="button" data-danger onClick={() => setConfirmDelete(true)}>Delete song…</button>}
+        </div>
+      </details>
     </section>
   )
+}
+
+/** Which colour a section wears, by what it is called. */
+function kindOf(name: string): string {
+  const n = name.toLowerCase()
+  return ['chorus', 'verse', 'bridge', 'vamp', 'intro', 'outro', 'tag'].find((k) => n.includes(k)) ?? 'other'
 }
 
 /** Times a section can play in a row; Hold loops it with no limit until the operator moves on. */
@@ -303,8 +238,10 @@ function SectionRow({
   onDuplicate(): void
 }) {
   const n = index + 1
+  const [more, setMore] = useState(false)
+  const extra = [s.feel === 'praise' ? 'Praise' : s.feel ? 'Worship' : '', s.intensity ? `Energy ${s.intensity}` : '', s.transition === 'none' ? '' : `Then ${TRANSITION_LABEL[s.transition]}`].filter(Boolean).join(' · ')
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="sl-part" data-kind={kindOf(s.name)}>
       <input
         aria-label={`Section ${n} name`}
         list="levora-section-names"
@@ -345,6 +282,13 @@ function SectionRow({
         {!REPEAT_CHOICES.includes(s.repeats) && !s.hold && <option value={s.repeats}>×{s.repeats}</option>}
         <option value="hold">Hold: until released</option>
       </select>
+      <ChordField n={n} value={s.chords} onChange={(chords) => onChange({ chords })} />
+      <span className="ml-auto flex gap-1">
+        <button type="button" className="sl-icon" aria-label={`More for section ${n}`} aria-expanded={more} title="Feel, energy and what comes after" onClick={() => setMore((m) => !m)}><Icon name="sliders" size={18} /></button>
+        <button type="button" className="sl-icon" aria-label={`Duplicate section ${n}`} title="Duplicate" onClick={onDuplicate}><Icon name="plus" size={18} /></button>
+        {onRemove && <button type="button" className="sl-icon" data-danger aria-label={`Remove section ${n}`} title="Remove" onClick={onRemove}><Icon name="close" size={18} /></button>}
+      </span>
+      {more ? <div className="sl-extra">
       <select
         aria-label={`Section ${n} feel`}
         value={s.feel ?? ''}
@@ -361,10 +305,10 @@ function SectionRow({
         onChange={(e) => onChange({ intensity: e.target.value ? Number(e.target.value) : null })}
         className={smallInput}
       >
-        <option value="">Intensity —</option>
+        <option value="">Energy —</option>
         {[1, 2, 3, 4, 5].map((x) => (
           <option key={x} value={x}>
-            Intensity {x}
+            Energy {x}
           </option>
         ))}
       </select>
@@ -380,17 +324,7 @@ function SectionRow({
           </option>
         ))}
       </select>
-      <ChordField n={n} value={s.chords} onChange={(chords) => onChange({ chords })} />
-      <span className="ml-auto flex gap-1">
-        <button type="button" aria-label={`Duplicate section ${n}`} onClick={onDuplicate} className="rounded-lg px-2 py-1 text-xs text-muted hover:bg-raised hover:text-text">
-          Copy
-        </button>
-        {onRemove && (
-          <button type="button" aria-label={`Remove section ${n}`} onClick={onRemove} className="rounded-lg px-2 py-1 text-xs text-muted hover:bg-raised hover:text-danger">
-            Remove
-          </button>
-        )}
-      </span>
+      </div> : extra && <small className="sl-extra">{extra}</small>}
     </div>
   )
 }

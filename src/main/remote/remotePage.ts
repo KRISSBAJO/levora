@@ -3,22 +3,27 @@
  * RemoteServer. All text from the server is set with textContent.
  */
 
-export const REMOTE_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a99dff"/><stop offset="1" stop-color="#5a45e6"/></linearGradient></defs><rect width="32" height="32" fill="#07080d"/><path d="M5 28V15.5C5 9.4 9.9 4.5 16 4.5S27 9.4 27 15.5V28z" fill="url(#g)"/><g fill="#fff"><rect x="10" y="19" width="3" height="6" rx="1.5" opacity=".7"/><rect x="14.5" y="15.5" width="3" height="9.5" rx="1.5" opacity=".85"/><rect x="19" y="11.5" width="3" height="13.5" rx="1.5"/></g></svg>`
+import { QUICK_MESSAGES } from '@shared/remote'
+
+export const REMOTE_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 52"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#ffd696"/><stop offset="1" stop-color="#ffa042"/></linearGradient></defs><rect width="52" height="52" rx="12" fill="#1d110a"/><path transform="translate(10 10)" d="M2 14v4M7.6 8v16M13.2 3v26M18.8 10v12M24.4 7v18M30 14v4.010" stroke="url(#g)" stroke-width="3.4" stroke-linecap="round"/></svg>`
+
+import font from './assets/manrope.woff2?inline'
 
 export const REMOTE_MANIFEST = JSON.stringify({
   name: 'Levora Remote',
   short_name: 'Levora',
   start_url: '/',
   display: 'standalone',
-  background_color: '#07080d',
-  theme_color: '#07080d',
+  background_color: '#0a0706',
+  theme_color: '#0a0706',
   icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' }]
 })
 
 const CSS = `
-:root{--bg:#07080d;--surface:#0f111a;--raised:#171a26;--line:#262a3c;--text:#eceaf4;--muted:#8a8fa6;--accent:#9184ff;--ink:#0c0a1f;--ok:#41c98f;--danger:#f2555a;color-scheme:dark}
+@font-face{font-family:Manrope;src:url(${font}) format('woff2');font-weight:200 800}
+:root{--bg:#0a0706;--surface:#17110e;--raised:#241c17;--line:#3a2f27;--text:#fff8f0;--muted:#ab9f95;--accent:#ffb45e;--ink:#231204;--ok:#41c98f;--danger:#f2555a;color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+html,body{margin:0;background:var(--bg);color:var(--text);font:500 16px/1.35 Manrope,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 body{min-height:100dvh;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 main{flex:1;display:flex;flex-direction:column;gap:12px;padding:max(12px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));max-width:560px;width:100%;margin:0 auto}
 [hidden]{display:none!important}
@@ -57,6 +62,9 @@ button.pressed{transform:scale(.97);filter:brightness(1.2)}
 .banner{border-radius:14px;padding:10px 12px;font-size:14px;font-weight:600}
 .warn{background:#3b2a10;color:#f8d48a}
 .bad{background:#3a1416;color:#ffb4b4}
+#said{border-radius:14px;padding:12px;background:#ffc65c;color:#211500;font-size:20px;font-weight:800;text-align:center}
+#say{display:flex;gap:8px}#say input{flex:1;min-width:0}#say button{min-width:84px}
+.quick{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}.quick button{flex:none;min-height:48px;padding:0 16px;font-size:15px}
 .next{margin-top:8px;font-size:15px;color:var(--accent);font-weight:600}
 `
 
@@ -81,6 +89,7 @@ const HTML = `
     <p id="offline" class="banner warn" hidden>Lost the connection to Levora. Reconnecting… The drummer keeps playing.</p>
     <p id="locked" class="banner warn" hidden>The stage is locked: only Stop and Panic work.</p>
     <p id="msg" class="banner bad" role="alert" hidden></p>
+    <p id="said" role="status" style="margin:0" hidden></p>
     <div class="card" aria-live="polite">
       <div class="row small muted"><span id="pos"></span><span id="service" class="grow truncate"></span></div>
       <div id="song" class="song truncate">Free play</div>
@@ -97,6 +106,12 @@ const HTML = `
       <div class="grid g2">
         <button id="play" class="big primary" data-action="play">Play</button>
         <button class="big" data-action="count-in">Count in</button>
+      </div>
+      <div class="grid" style="grid-template-columns:repeat(4,1fr)">
+        <button data-action="verse">Verse</button>
+        <button data-action="chorus">Chorus</button>
+        <button data-action="bridge">Bridge</button>
+        <button data-action="tag">Tag</button>
       </div>
       <div class="grid g2">
         <button id="worship" data-action="worship">Worship</button>
@@ -122,10 +137,15 @@ const HTML = `
         <button id="click" data-action="metronome">Click</button>
       </div>
     </div>
+    <div id="talk" class="grid">
+      <div id="quick" class="quick"></div>
+      <form id="say"><input id="words" maxlength="60" placeholder="Message the band" aria-label="Message the band"><button type="submit">Send</button></form>
+    </div>
     <div class="grid">
       <button id="stop" data-action="stop">Stop</button>
       <button class="panic" data-action="panic">PANIC</button>
     </div>
+    <a href="/band" class="muted small" style="text-align:center;padding:10px">Show the band chart</a>
     <button id="unpair" type="button" style="min-height:40px;background:none;border:none;color:var(--muted);font-weight:500;font-size:14px">Unpair this phone</button>
   </section>
 </main>
@@ -140,6 +160,7 @@ const JS = `
   let source = null
   let state = null
   let msgTimer = 0
+  let saidTimer = 0
 
   const show = (id) => { $('pair').hidden = id !== 'pair'; $('live').hidden = id !== 'live' }
   const flash = (text) => {
@@ -186,6 +207,11 @@ const JS = `
       online(true)
     })
     source.addEventListener('state', (e) => { state = JSON.parse(e.data); render() })
+    source.addEventListener('message', (e) => {
+      const m = JSON.parse(e.data)
+      clearTimeout(saidTimer); $('said').hidden = !m; $('said').textContent = m ? m.text : ''
+      if (m) saidTimer = setTimeout(() => { $('said').hidden = true }, Math.max(1000, m.left))
+    })
     source.addEventListener('revoked', () => { forget(); $('pairError').textContent = 'This phone was removed on the Levora computer.'; $('pairError').hidden = false })
     source.onerror = async () => {
       online(false)
@@ -201,6 +227,7 @@ const JS = `
     $('viewOnly').hidden = control
     $('controls').hidden = !control
     $('stop').hidden = !control
+    $('talk').hidden = !control
     document.querySelector('.panic').hidden = !control
     if (!s) return
     $('pos').textContent = s.songCount ? s.songIndex + '/' + s.songCount : ''
@@ -236,6 +263,7 @@ const JS = `
       const a = b.dataset.action
       const always = a === 'stop' || a === 'panic'
       if (!connected || (s.locked && !always)) b.disabled = true
+      else if (['verse', 'chorus', 'bridge', 'tag'].includes(a)) { b.disabled = !s.calls.includes(a); b.classList.toggle('on', s.called === a) }
       else if (b.id !== 'play' && b.id !== 'prev' && b.id !== 'nextSong') b.disabled = false
     }
   }
@@ -249,6 +277,20 @@ const JS = `
       if (!r.ok) { const b = await r.json().catch(() => ({})); flash(b.error || 'Levora did not accept that.') }
     } catch { flash('Not sent: no connection to Levora.') }
   }
+
+  async function tell(text) {
+    try {
+      const r = await fetch('/api/message', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ text }) })
+      if (r.status === 401) return forget()
+      if (!r.ok) { const b = await r.json().catch(() => ({})); return flash(b.error || 'Not sent.') }
+      return true
+    } catch { flash('Not sent: no connection to Levora.') }
+  }
+  for (const q of ${JSON.stringify(QUICK_MESSAGES)}) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = q
+    b.addEventListener('click', () => tell(q)); $('quick').appendChild(b)
+  }
+  $('say').addEventListener('submit', async (e) => { e.preventDefault(); const text = $('words').value.trim(); if (text && await tell(text)) $('words').value = '' })
 
   // Act on press, not release, like the desktop stage; keyboard and screen readers use click.
   for (const b of document.querySelectorAll('[data-action]')) {
@@ -267,12 +309,12 @@ export function remotePage(): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#07080d">
+<meta name="theme-color" content="#0a0706">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg">
-<link rel="apple-touch-icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon.png">
 <title>Levora Remote</title>
 <style>${CSS}</style>
 </head>

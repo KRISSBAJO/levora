@@ -19,7 +19,7 @@ beforeEach(() => {
   window.sessionStorage.clear()
   window.location.hash = '#/keys-studio'
   input = { id: 'k', name: 'Stage Keyboard', state: 'connected', onmidimessage: null }
-  Object.defineProperty(navigator, 'requestMIDIAccess', { configurable: true, value: vi.fn(async () => ({ inputs: new Map([[input.id, input]]), onstatechange: null })) })
+  Object.defineProperty(navigator, 'requestMIDIAccess', { configurable: true, value: vi.fn(async () => ({ inputs: new Map([[input.id, input]]), outputs: new Map(), onstatechange: null })) })
   sounding = []
   struck = []
   vi.spyOn(AudioEngine.prototype, 'playHand').mockImplementation((sound, midi) => {

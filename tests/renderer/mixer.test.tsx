@@ -20,7 +20,7 @@ beforeEach(() => {
   window.location.hash = '#/mixer'
   bridge = createBrowserBridge(window.localStorage)
   input = { id: 'pad-1', name: 'Practice Pad Kit', state: 'connected', onmidimessage: null }
-  const access = { inputs: new Map([[input.id, input]]), onstatechange: null }
+  const access = { outputs: new Map(), inputs: new Map([[input.id, input]]), onstatechange: null }
   Object.defineProperty(navigator, 'requestMIDIAccess', { configurable: true, value: vi.fn(async () => access) })
 })
 afterEach(() => {

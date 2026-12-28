@@ -127,7 +127,7 @@ export interface Held {
   /** Ends a note that has not been heard yet without a sound. */
   cancel?(): void
 }
-type Source = 'touch' | 'type' | 'midi' | 'chord'
+type Source = 'touch' | 'type' | 'midi' | 'chord' | `phone-${string}`
 
 /** Which keys are down, from every source at once, and the sustain pedal. */
 export class LiveKeys {

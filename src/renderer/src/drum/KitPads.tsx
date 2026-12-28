@@ -1,4 +1,5 @@
-import { useState, type DragEvent, type PointerEvent, type ReactNode } from 'react'
+import { useState, type DragEvent, type PointerEvent } from 'react'
+import { DRUM_COLOURS, DRUM_PICTURES } from '@shared/drumPictures'
 import { INSTRUMENTS, type InstrumentId, type Kit } from '@shared/kit'
 
 /** Keys that play each piece in the Drum Studio. */
@@ -93,77 +94,11 @@ function velocityFrom(e: PointerEvent<HTMLElement>): number {
 
 /* ---------- pictures, in the colours of the 3D kit ---------- */
 
-const drum = (w: number, h: number, chrome = false): ReactNode => {
-  const x = 40 - w / 2, y = 30 - h / 2, ry = w * 0.15
-  return (
-    <>
-      <path d={`M${x} ${y}v${h}a${w / 2} ${ry} 0 0 0 ${w} 0v${-h}z`} fill={chrome ? 'url(#dp-chrome)' : 'url(#dp-wood)'} />
-      <path d={`M${x} ${y + h}a${w / 2} ${ry} 0 0 0 ${w} 0`} fill="none" stroke="#d9d4cd" strokeWidth="2.4" />
-      {[0.18, 0.5, 0.82].map((n) => <path key={n} d={`M${x + w * n} ${y + ry * 1.2}v${h * 0.75}`} stroke="#eee9e2" strokeWidth="1.6" opacity=".75" />)}
-      <ellipse cx="40" cy={y} rx={w / 2} ry={ry} fill="#f3eee6" stroke="#c9c3ba" strokeWidth="2.2" />
-    </>
-  )
-}
-const cymbal = (rx: number, y = 24, tilt = -8): ReactNode => (
-  <g transform={`rotate(${tilt} 40 ${y})`}>
-    <ellipse cx="40" cy={y} rx={rx} ry={rx * 0.27} fill="url(#dp-brass)" />
-    <ellipse cx="40" cy={y} rx={rx * 0.66} ry={rx * 0.17} fill="none" stroke="#8a5514" strokeOpacity=".45" />
-    <ellipse cx="40" cy={y - 1.5} rx={rx * 0.2} ry={rx * 0.09} fill="#ffe2a1" />
-  </g>
-)
-const stand = <path d="M40 24v28M30 55l10-7 10 7" stroke="#a9a39b" strokeWidth="2.4" fill="none" strokeLinecap="round" />
-const stick = <path d="M20 10 58 31" stroke="#e6bd83" strokeWidth="3.6" strokeLinecap="round" />
-
-const PICTURES: Record<InstrumentId, ReactNode> = {
-  kick: (
-    <>
-      <path d="m20 50-5 7M60 50l5 7" stroke="#a9a39b" strokeWidth="3" strokeLinecap="round" />
-      <circle cx="40" cy="30" r="26" fill="url(#dp-wood)" />
-      <circle cx="40" cy="30" r="21.5" fill="#15120f" stroke="#d9d4cd" strokeWidth="2" />
-      <path d="M30 26v8M35 21v18M40 25v10M45 19v22M50 26v8" stroke="#ffb75a" strokeWidth="2.6" strokeLinecap="round" />
-    </>
-  ),
-  snare: drum(54, 19, true),
-  rim: <>{drum(54, 19, true)}{stick}</>,
-  tomHigh: drum(40, 24),
-  tomMid: drum(48, 27),
-  tomFloor: <><path d="M17 26v31M63 26v31" stroke="#a9a39b" strokeWidth="2.6" strokeLinecap="round" />{drum(46, 36)}</>,
-  hatClosed: <>{stand}{cymbal(28, 28, 0)}{cymbal(28, 24, 0)}</>,
-  hatOpen: <>{stand}{cymbal(28, 34, 0)}{cymbal(28, 17, -7)}</>,
-  hatPedal: (
-    <>
-      <path d="M40 4v36" stroke="#a9a39b" strokeWidth="2.6" />
-      <path d="m27 55 6-29h14l6 29z" fill="url(#dp-chrome)" stroke="#8f8981" strokeWidth="1.4" />
-      <path d="M33 34h14M32 41h16M30 48h20" stroke="#6d6861" strokeWidth="1.8" />
-    </>
-  ),
-  crash: <>{stand}{cymbal(34, 22, -11)}</>,
-  crash2: <>{stand}{cymbal(34, 22, 11)}</>,
-  ride: <>{stand}{cymbal(38, 24, 4)}</>,
-  splash: <>{stand}{cymbal(21, 22, -6)}</>,
-  cowbell: <><path d="M31 11h18l9 38H22z" fill="url(#dp-brass)" /><ellipse cx="40" cy="49" rx="18" ry="4.6" fill="#5b3a12" /><path d="M35 11V6h10v5" fill="none" stroke="#a9a39b" strokeWidth="2.6" /></>,
-  tambourine: (
-    <>
-      <circle cx="40" cy="30" r="22" fill="#f3eee614" stroke="url(#dp-wood)" strokeWidth="7" />
-      {Array.from({ length: 8 }, (_, i) => <ellipse key={i} cx={40 + 22 * Math.cos((i * Math.PI) / 4)} cy={30 + 22 * Math.sin((i * Math.PI) / 4)} rx="4.6" ry="3" fill="#ffd98a" stroke="#8a5514" strokeWidth=".8" />)}
-    </>
-  ),
-  shaker: <g transform="rotate(28 40 30)"><rect x="27" y="6" width="26" height="48" rx="13" fill="url(#dp-wood)" /><path d="M27 21h26M27 39h26" stroke="#ffd98a" strokeWidth="3" /></g>
-}
-
 export function DrumPicture({ id }: { id: InstrumentId }) {
-  return <svg viewBox="0 0 80 60" aria-hidden="true" className="drum-picture">{PICTURES[id]}</svg>
+  return <svg viewBox="0 0 80 60" aria-hidden="true" className="drum-picture" dangerouslySetInnerHTML={{ __html: DRUM_PICTURES[id] }} />
 }
 
 /** The colours the pictures share. Once per page. */
 export function PictureColours() {
-  return (
-    <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
-      <defs>
-        <linearGradient id="dp-wood"><stop stopColor="#6d1f0a" /><stop offset=".35" stopColor="#d4561f" /><stop offset=".55" stopColor="#ef8038" /><stop offset="1" stopColor="#7c260d" /></linearGradient>
-        <linearGradient id="dp-chrome"><stop stopColor="#8b867f" /><stop offset=".35" stopColor="#f4f1ed" /><stop offset=".6" stopColor="#bdb7af" /><stop offset="1" stopColor="#7d7871" /></linearGradient>
-        <linearGradient id="dp-brass"><stop stopColor="#b9771f" /><stop offset=".4" stopColor="#ffd27a" /><stop offset=".62" stopColor="#e0a03f" /><stop offset="1" stopColor="#a4641a" /></linearGradient>
-      </defs>
-    </svg>
-  )
+  return <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }} dangerouslySetInnerHTML={{ __html: DRUM_COLOURS }} />
 }

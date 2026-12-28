@@ -6,6 +6,7 @@ import { usePerformance } from '../audio/PerformanceContext'
 import { useHardware } from '../hardware/HardwareContext'
 import { useLibrary } from '../setlist/LibraryContext'
 import { useSettings } from '../settings/SettingsContext'
+import { connectPhones } from './playing'
 import { toRemoteState } from './remoteState'
 
 interface RemoteValue {
@@ -52,6 +53,9 @@ export function RemoteProvider({ children }: { children: ReactNode }) {
     []
   )
 
+  const engine = perf?.engine
+  useEffect(() => (engine ? connectPhones(engine) : undefined), [engine])
+
   // Publish the stage while the remote is on.
   const service = lib.stageSetlist
     ? {
@@ -66,7 +70,7 @@ export function RemoteProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!enabled || !perf) return
     const c = perf.controller
-    const publish = (): void => bridge.publishRemoteState(toRemoteState(c.getSnapshot(), serviceRef.current, metronome))
+    const publish = (): void => bridge.publishRemoteState(toRemoteState(c.getSnapshot(), serviceRef.current, metronome, c.band))
     publish()
     return c.subscribe(publish)
   }, [enabled, perf, metronome, service?.service, service?.index, service?.count, service?.nextSong]) // eslint-disable-line react-hooks/exhaustive-deps

@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { RemoteServer, hashToken, type DeviceStore } from '../../src/main/remote/remoteServer'
+import { RemoteServer, hashToken, lanAddresses, type DeviceStore } from '../../src/main/remote/remoteServer'
 import { DeviceRepository } from '../../src/main/remote/deviceRepository'
 import { LevoraDatabase } from '../../src/main/db/database'
 import { MAX_PAIRING_FAILURES, cleanDeviceName, sanitizeRemote, type RemoteDevice, type RemoteRole, type RemoteState, type RemoteStatus } from '@shared/remote'
@@ -19,13 +19,17 @@ class MemoryStore implements DeviceStore {
     const { tokenHash: _t, ...d } = r
     return d
   }
-  add(d: { id: string; name: string; role: RemoteRole; tokenHash: string }) {
+  add(d: { id: string; name: string; role: RemoteRole; plays: boolean; tokenHash: string }) {
     this.rows.push({ ...d, pairedAt: new Date().toISOString(), lastSeen: new Date().toISOString() })
   }
   touch() {}
   setRole(id: string, role: RemoteRole) {
     const r = this.rows.find((x) => x.id === id)
     if (r) r.role = role
+  }
+  letPlay(id: string) {
+    const r = this.rows.find((x) => x.id === id)
+    if (r) r.plays = true
   }
   remove(id: string) {
     this.rows = this.rows.filter((x) => x.id !== id)
@@ -35,7 +39,8 @@ class MemoryStore implements DeviceStore {
 const STATE: RemoteState = {
   transport: 'playing', bpm: 72, timeSignature: '4/4', bar: 3, beat: 2, beatsPerBar: 4, section: 'Verse', sectionBar: 3, sectionBars: 8,
   feel: 'worship', intensity: 2, repeat: false, locked: false, metronome: false, next: 'Chorus in 6 bars', song: 'Way Maker',
-  pad: false, songIndex: 2, songCount: 5, nextSong: 'Imela', service: 'Sunday'
+  calls: ['verse', 'tag'], called: '', pad: false, songIndex: 2, songCount: 5, nextSong: 'Imela', service: 'Sunday',
+  chart: { key: 'G', chord: 'G', live: false, bars: [['G']], sections: ['Verse'], index: 0, next: 'Chorus', counting: true, barsLeft: 6, beatsLeft: 23, nextBars: [] }
 }
 
 let server: RemoteServer
@@ -123,6 +128,40 @@ describe('phone remote server', () => {
     expect(await me.json()).toMatchObject({ name: 'Pastor bJohn/b', role: 'control' })
     expect((await fetch(base + '/api/me')).status).toBe(401)
     expect((await fetch(base + '/api/me', { headers: { Authorization: 'Bearer wrong' } })).status).toBe(401)
+  })
+
+  it('serves the band page, and a screen that joins from it can only watch', async () => {
+    const page = await fetch(base + '/band')
+    expect(page.headers.get('content-security-policy')).toContain("default-src 'none'")
+    expect(await page.text()).toContain('Levora Band')
+    const code = server.openPairing().pairing!.code
+    const { token, device } = (await (await post('/api/pair', { code, name: 'Bass', screen: true })).json()) as { token: string; device: { role: string } }
+    expect(device.role).toBe('view') // although new phones may control
+    expect((await post('/api/command', { action: 'stop' }, token)).status).toBe(403)
+    expect((await post('/api/message', { text: 'Hi' }, token)).status).toBe(403)
+  })
+
+  it('puts a message on every screen, says who has seen it, and takes it away', async () => {
+    const token = await pairPhone('Leader')
+    const events = await fetch(`${base}/api/events?token=${token}`)
+    server.say('  Softer\n')
+    expect(server.status().message).toMatchObject({ text: 'Softer', from: '', seen: [] })
+    const id = server.status().message!.id
+    expect((await post('/api/seen', { id }, token)).status).toBe(204)
+    await post('/api/seen', { id }, token)
+    expect(server.status().message!.seen).toEqual(['Leader'])
+    expect((await post('/api/message', { text: 'x'.repeat(200) }, token)).status).toBe(204)
+    expect(server.status().message).toMatchObject({ from: 'Leader', text: 'x'.repeat(60) })
+    expect((await post('/api/seen', { id }, token)).status).toBe(204) // an old one no longer counts
+    expect(server.status().message!.seen).toEqual([])
+    server.say('')
+    expect(await readEvents(events, 'message', 4)).toEqual([null, { id, text: 'Softer', from: '', left: expect.any(Number) }, { id: id + 1, text: 'x'.repeat(60), from: 'Leader', left: expect.any(Number) }, null])
+    expect((await post('/api/message', { text: 'Hi' })).status).toBe(401)
+  })
+
+  it('offers the network a tablet can most likely reach first', () => {
+    const v4 = (address: string, mac = '') => [{ address, family: 'IPv4' as const, internal: false, netmask: '', mac, cidr: null }]
+    expect(lanAddresses({ 'Ethernet 3': v4('192.168.56.1', '0a:00:27:00:00:0c'), 'vEthernet (WSL)': v4('172.26.64.9'), Hotspot: v4('192.168.137.1'), 'Wi-Fi': v4('10.0.0.54') })).toEqual(['10.0.0.54', '192.168.137.1', '172.26.64.9', '192.168.56.1'])
   })
 
   it('closes pairing after too many wrong codes, and when the code expires', async () => {
@@ -224,7 +263,7 @@ describe('paired phones in the database', () => {
 
   it('keeps phones across a restart and changes their role', async () => {
     const repo = new DeviceRepository(db)
-    repo.add({ id: 'a', name: 'Leader', role: 'control', tokenHash: hashToken('secret') })
+    repo.add({ id: 'a', name: 'Leader', plays: false, role: 'control', tokenHash: hashToken('secret') })
     repo.setRole('a', 'view')
     expect(() => repo.setRole('a', 'admin' as RemoteRole)).toThrow()
     db.close()

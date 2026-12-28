@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useLibrary } from '../setlist/LibraryContext'
+import { LeaderCalls } from './LeaderCalls'
 import { EventButton, FeelButton, SectionStrip, StageButton, SubHeading } from './stageControls'
 import { MAX_INTENSITY, beatsPerBar, nextUp, queuedChanges, type LiveAction, type LiveState } from './stageLogic'
 import './performance.css'
@@ -72,7 +73,7 @@ export function PerformanceView({ state, dispatch, title, show, drawer, onCloseD
         )}
       </div>
       <section className="perf-desk" aria-label="Performance controls">
-        {flow}
+        <LeaderCalls state={state} dispatch={dispatch} />
         <div className="perf-main">
           <StageButton icon="play" label={counting ? 'Counting in' : stopped ? 'Play' : 'Playing'} shortcut="Space" size="xl"
             state={stopped ? 'idle' : 'go'} disabled={state.locked} onClick={() => dispatch({ type: 'play' })} />
@@ -82,6 +83,7 @@ export function PerformanceView({ state, dispatch, title, show, drawer, onCloseD
             disabled={state.locked} onClick={() => dispatch({ type: 'build' })} />
           <EventButton event="ending" icon="flag" shortcut="E" state={state} dispatch={dispatch} />
         </div>
+        {flow}
         <div className="perf-more">
           <StageButton icon="metronome" label="Count In" shortcut="C" state={counting ? 'go' : 'idle'}
             disabled={state.locked} onClick={() => dispatch({ type: 'count-in' })} />

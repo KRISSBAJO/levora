@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Icon } from '../components/Icon'
 
 export const inputClass = 'h-10 w-full rounded-xl border border-line bg-raised px-3 font-semibold'
@@ -12,6 +12,21 @@ export function Field({ label, children, className = '' }: { label: string; chil
       <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{label}</span>
       {children}
     </label>
+  )
+}
+
+/** The top of an opened service or song: its picture, its name, and the one big button. */
+export function Hero({ art, back, onBack, name, label, saving, children, onName }: {
+  art: CSSProperties; back: string; onBack(): void; name: string; label: string; saving: boolean; children: ReactNode; onName(name: string): void
+}) {
+  return (
+    <div className="sl-hero">
+      <i style={art} aria-hidden="true" />
+      <button type="button" className="sl-back" aria-label={back} title={back} onClick={onBack}><Icon name="chevron" size={24} /></button>
+      <span className="sl-saved" aria-live="polite">{saving ? 'Saving…' : <><Icon name="check" size={15} />Saved</>}</span>
+      <input aria-label={label} title="Tap to rename" value={name} onChange={(e) => onName(e.target.value)} />
+      <div>{children}</div>
+    </div>
   )
 }
 
@@ -46,7 +61,7 @@ export function ReorderList<T>({
   const [dragging, setDragging] = useState<number | null>(null)
   const [over, setOver] = useState<number | null>(null)
   return (
-    <ol aria-label={label} className="flex flex-col gap-2">
+    <ol aria-label={label} className="reorder flex flex-col gap-2">
       {items.map((item, i) => (
         <li
           key={keyOf(item)}
@@ -78,12 +93,12 @@ export function ReorderList<T>({
             }}
             title="Drag to move"
             aria-hidden="true"
-            className="flex h-9 w-5 cursor-grab items-center justify-center text-muted active:cursor-grabbing"
+            className="grip flex h-9 w-5 cursor-grab items-center justify-center text-muted active:cursor-grabbing"
           >
             ⋮⋮
           </span>
           <div className="min-w-0 flex-1">{children(item, i)}</div>
-          <div className="flex flex-col">
+          <div className="mover flex flex-col">
             <button
               type="button"
               aria-label={`Move ${itemLabel(item, i)} up`}

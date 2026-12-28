@@ -1,8 +1,9 @@
+import type { Moment } from './moment'
 import { DEFAULT_UPDATES, type UpdateSettings, type UpdateStatus } from './updates'
 import { DEFAULT_BACKUP, type BackupEntry, type BackupStatus, type BackupSettings, type BackupSummary } from './backup'
 import { DEFAULT_AI, type AiSettings } from './ai/settings'
 import { DEFAULT_BAND, type BandSettings } from './band/settings'
-import { DEFAULT_REMOTE, type RemoteRole, type RemoteSettings, type RemoteState, type RemoteStatus } from './remote'
+import { DEFAULT_REMOTE, type PlayMessage, type PlayState, type RemoteRole, type RemoteSettings, type RemoteState, type RemoteStatus } from './remote'
 import type { HardwareAction } from './hardware'
 import { DEFAULT_ROUTING, defaultMixer, type MixerPreset, type MixerSettings, type RoutingSettings } from './mixer'
 import { DEFAULT_HARDWARE, type HardwareSettings } from './hardware'
@@ -182,6 +183,10 @@ export interface LevoraBridge {
    * if the setting is on, quitting asks first.
    */
   setPerforming(on: boolean): Promise<void>
+  /** The band's place when Levora last died mid-song, if it did. */
+  getMoment(): Promise<Moment | null>
+  /** Keeps the band's place on disk; null once the music has stopped. */
+  saveMoment(moment: Moment | null): Promise<void>
   /* Phone remote (desktop app only; the browser preview reports supported: false). */
   getRemoteStatus(): Promise<RemoteStatus>
   openRemotePairing(): Promise<RemoteStatus>
@@ -189,8 +194,14 @@ export interface LevoraBridge {
   setRemoteRole(id: string, role: RemoteRole): Promise<void>
   forgetRemoteDevice(id: string): Promise<void>
   /** The stage as phones should see it. Sent often; cheap. */
+  /** Puts a few words on every screen; '' takes them away. */
+  sendTeamMessage(text: string): Promise<void>
   publishRemoteState(state: RemoteState): void
   onRemoteStatus(listener: (status: RemoteStatus) => void): () => void
+  /** What phones that play should show. */
+  publishPlay(state: PlayState): void
+  /** Touches from a phone playing the drums or keys. */
+  onRemotePlay(listener: (message: PlayMessage) => void): () => void
   onRemoteCommand(listener: (cmd: { action: HardwareAction; device: string }) => void): () => void
   getInfo(): Promise<AppInfo>
   getSettings(): Promise<AppSettings>
@@ -264,14 +275,19 @@ export const IPC = {
   setFullScreen: 'levora:window:set-full-screen',
   fullScreenChanged: 'levora:window:full-screen-changed',
   setPerforming: 'levora:performance:set-performing',
+  getMoment: 'levora:performance:get-moment',
+  saveMoment: 'levora:performance:save-moment',
   remoteStatus: 'levora:remote:status',
   remoteOpenPairing: 'levora:remote:open-pairing',
   remoteClosePairing: 'levora:remote:close-pairing',
   remoteSetRole: 'levora:remote:set-role',
   remoteForget: 'levora:remote:forget',
+  remoteMessage: 'levora:remote:message',
   remotePublish: 'levora:remote:publish',
   remoteStatusChanged: 'levora:remote:status-changed',
   remoteCommand: 'levora:remote:command',
+  remotePlay: 'levora:remote:play',
+  remotePublishPlay: 'levora:remote:publish-play',
   backupStatus: 'levora:backup:status',
   backupNow: 'levora:backup:now',
   backupToFolder: 'levora:backup:to-folder',

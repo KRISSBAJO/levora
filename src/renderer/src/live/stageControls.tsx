@@ -38,7 +38,7 @@ export function SectionStrip({ state, dispatch }: { state: LiveState; dispatch(a
             )}
             <span className="relative flex items-center justify-between gap-2">
               <span className="truncate">{s.name}</span>
-                {state.nextSection === i ? <span className="text-xs text-accent">Next</span> :
+                {state.called === i ? <span className="text-xs text-accent">After this</span> : state.nextSection === i ? <span className="text-xs text-accent">Next</span> :
                   <span className="text-[11px] tabular-nums opacity-70">{s.bars}</span>}
             </span>
           </button>
@@ -59,10 +59,10 @@ export function SongMap({ state, dispatch }: { state: LiveState; dispatch(a: Liv
         const next = state.nextSection === i
         const done = current ? Math.min(1, (state.barInSection - 1 + state.beat / beatsPerBar(state.timeSignature)) / s.bars) : 0
         return (
-          <button key={i} type="button" disabled={state.locked} aria-current={current ? 'step' : undefined} data-next={next} data-past={i < state.sectionIndex}
+          <button key={i} type="button" disabled={state.locked} aria-current={current ? 'step' : undefined} data-next={next || state.called === i} data-past={i < state.sectionIndex}
             aria-label={next ? s.name + ' queued, press to cancel' : undefined} title={next ? 'Tap again to cancel' : `Go to ${s.name}`}
             onClick={() => dispatch({ type: 'jump-section', index: i })} style={{ flexGrow: s.bars, '--rise': rise, '--done': done } as CSSProperties}>
-            <i aria-hidden="true" /><strong>{s.name}</strong><small>{next ? 'Next' : s.bars}</small>
+            <i aria-hidden="true" /><strong>{s.name}</strong><small>{next ? 'Next' : state.called === i ? 'After this' : s.bars}</small>
           </button>
         )
       })}

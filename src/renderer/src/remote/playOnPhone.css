@@ -1,0 +1,14 @@
+/* Scan a code and the phone or iPad is the instrument. */
+.pop-scrim{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:20px;overflow:auto;background:#0a0706b8;backdrop-filter:blur(14px)}
+.pop{position:relative;isolation:isolate;overflow:hidden;width:min(460px,100%);display:flex;flex-direction:column;align-items:center;gap:16px;padding:38px 30px 28px;border-radius:32px;border:1px solid #fff8f01f;text-align:center;color:#fffaf4;background:#120c09;box-shadow:0 40px 120px #000c;outline:none}
+.pop::before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#120c09 40%,#120c09a0),url(../assets/stage.webp) 50% 20%/cover}
+.pop button{cursor:pointer}.pop :focus-visible{outline:3px solid #ffb45e;outline-offset:3px}
+.pop h2{font-size:32px;font-weight:750;line-height:1.08;letter-spacing:-.04em;text-wrap:balance}
+.pop .team-qr{width:min(260px,100%);border-radius:18px}
+.pop p{font-size:16px;color:#fffaf4d6}.pop p b{color:#fff;white-space:nowrap}.pop [role=alert]{color:#ffb4b4;font-weight:650}
+.pop small{font-size:13.5px;color:#fffaf4a8}
+.pop .pop-note{display:flex;align-items:center;gap:9px;padding:14px 20px;border-radius:99px;border:1px solid #ffc47866;background:#0009;color:#ffc478;font-size:15px;font-weight:700}
+.pop-close{position:absolute;right:14px;top:14px;display:grid;place-items:center;width:44px;height:44px;border-radius:99px;color:#fffaf4c0}.pop-close:hover{background:#fff8f01a;color:#fff}
+.pop-go{min-height:54px;padding:0 26px;border-radius:99px;background:linear-gradient(105deg,#ffc478,#ffab55);color:#241307;font-size:17px;font-weight:800}
+.pop ul{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}.pop ul:empty{display:none}
+.pop li{display:flex;align-items:center;gap:9px;min-height:40px;padding:0 16px;border-radius:99px;background:#46d39a26;font-size:15px;font-weight:700}.pop li i{width:9px;height:9px;border-radius:9px;background:#46d39a}

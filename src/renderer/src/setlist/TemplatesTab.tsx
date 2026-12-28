@@ -1,8 +1,10 @@
 import { useState } from 'react'
+import { Icon } from '../components/Icon'
+import { cover } from './covers'
 import { isBuiltInTemplate, type ServiceTemplate, type TemplateSlot } from '@shared/setlist'
 import type { Feel } from '@shared/groove'
 import { useLibrary } from './LibraryContext'
-import { Empty, ReorderList, buttonClass, moveItem, primaryClass, smallInput, useAutosave } from './ui'
+import { Empty, ReorderList, buttonClass, moveItem, smallInput, useAutosave } from './ui'
 
 /** Service templates: the order of a kind of service, without the songs. */
 export function TemplatesTab({ onUse }: { onUse(templateId: string): void }) {
@@ -16,47 +18,27 @@ export function TemplatesTab({ onUse }: { onUse(templateId: string): void }) {
   }
 
   return (
-    <div className="grid min-h-0 gap-4 lg:grid-cols-[18rem_1fr]">
-      <ul aria-label="Templates" className="flex flex-col gap-1">
+    <div className="sl-stack">
+      <ul aria-label="Templates" className="sl-cards" data-small>
         {lib.templates.map((t) => (
           <li key={t.id}>
-            <button
-              type="button"
-              aria-current={t.id === selected ? 'true' : undefined}
-              onClick={() => setSelected(t.id)}
-              className={`w-full rounded-xl px-3 py-2 text-left ${t.id === selected ? 'bg-accent-soft text-accent' : 'hover:bg-raised'}`}
-            >
-              <div className="truncate font-semibold">{t.name}</div>
-              <div className="text-xs text-muted">
-                {t.slots.length} slots{isBuiltInTemplate(t.id) ? ' · built-in' : ''}
-              </div>
+            <button type="button" style={cover(t.id)} aria-current={t.id === selected ? 'true' : undefined} onClick={() => setSelected(t.id)}>
+              <span><strong>{t.name}</strong><small>{t.slots.length} slots</small></span>
             </button>
           </li>
         ))}
       </ul>
       {template ? (
         isBuiltInTemplate(template.id) ? (
-          <section aria-label={`Template: ${template.name}`} className="flex flex-col gap-4 rounded-3xl border border-line bg-surface p-5">
-            <div className="flex flex-wrap items-center gap-3">
-              <h2 className="flex-1 text-2xl font-semibold">{template.name}</h2>
-              <button type="button" className={buttonClass} onClick={() => void duplicate(template)}>
-                Duplicate to edit
-              </button>
-              <button type="button" className={primaryClass} onClick={() => onUse(template.id)}>
-                New service from this
-              </button>
+          <section aria-label={`Template: ${template.name}`} className="sl-stack">
+            <div className="sl-bar">
+              <h2>{template.name}</h2>
+              <button type="button" className="sl-go" onClick={() => onUse(template.id)}><Icon name="plus" size={20} />New service from this</button>
+              <button type="button" className="sl-quiet" onClick={() => void duplicate(template)}>Duplicate to edit</button>
             </div>
-            <p className="text-muted">{template.description}</p>
-            <ol className="flex flex-col gap-1.5">
+            <ol className="sl-slots">
               {template.slots.map((s, i) => (
-                <li key={i} className="flex items-center gap-3 rounded-xl border border-line px-3 py-2">
-                  <span className="w-6 text-center text-muted tabular-nums">{i + 1}</span>
-                  <span className="flex-1 font-semibold">{s.label}</span>
-                  <span className="text-sm text-muted">
-                    {s.kind === 'spontaneous' ? 'Spontaneous · ' : ''}
-                    {s.feel === 'praise' ? 'Praise' : 'Worship'}
-                  </span>
-                </li>
+                <li key={i} data-feel={s.feel}><b>{s.kind === 'spontaneous' ? <Icon name="hands" size={20} /> : i + 1}</b><strong>{s.label}</strong><small>{s.feel === 'praise' ? 'Praise' : 'Worship'}</small></li>
               ))}
             </ol>
           </section>
@@ -77,7 +59,7 @@ function TemplateEditor({ template, onUse, onDeleted }: { template: ServiceTempl
   const setSlot = (i: number, patch: Partial<TemplateSlot>): void =>
     change((d) => ({ ...d, slots: d.slots.map((s, j) => (j === i ? { ...s, ...patch } : s)) }))
   return (
-    <section aria-label={`Template: ${draft.name}`} className="flex flex-col gap-4 rounded-3xl border border-line bg-surface p-5">
+    <section aria-label={`Template: ${draft.name}`} className="sl-stack">
       <div className="flex flex-wrap items-center gap-3">
         <input
           aria-label="Template name"
@@ -85,7 +67,7 @@ function TemplateEditor({ template, onUse, onDeleted }: { template: ServiceTempl
           onChange={(e) => change((d) => ({ ...d, name: e.target.value }))}
           className="h-12 min-w-0 flex-1 rounded-xl border border-transparent bg-transparent px-2 text-2xl font-semibold hover:border-line focus:border-accent"
         />
-        <button type="button" className={primaryClass} onClick={() => onUse(draft.id)}>
+        <button type="button" className="sl-go" onClick={() => onUse(draft.id)}>
           New service from this
         </button>
       </div>

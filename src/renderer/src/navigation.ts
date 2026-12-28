@@ -14,6 +14,7 @@ export type RouteId =
   | 'setlists'
   | 'mixer'
   | 'musicians'
+  | 'team-screens'
   | 'ai-assistant'
   | 'marketplace'
   | 'my-library'
@@ -136,6 +137,7 @@ export const NAV_ITEMS: NavItem[] = [
     purpose: 'Manage the virtual band.',
     planned: []
   },
+  { id: 'team-screens', label: 'Team Screens', icon: 'tablet', group: 'band', phase: 9, purpose: 'Chords, countdown and messages on the band’s own tablets.', planned: [] },
   {
     id: 'ai-assistant',
     label: 'AI Assistant',

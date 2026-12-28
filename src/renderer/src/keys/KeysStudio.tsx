@@ -13,6 +13,8 @@ import { BandIcon } from '../band/BandIcon'
 import { Icon } from '../components/Icon'
 import { useHardware } from '../hardware/HardwareContext'
 import type { RouteId } from '../navigation'
+import { PlayOnPhone } from '../remote/PlayOnPhone'
+import { keysFromPhones, tellPhones } from '../remote/playing'
 import { useSettings } from '../settings/SettingsContext'
 import { Knob, Wheel } from './controls'
 import { ART, LayerDesk, soundName } from './LayerDesk'
@@ -337,6 +339,29 @@ function Room({ perf, onNavigate }: { perf: NonNullable<ReturnType<typeof usePer
   const count = plugged.length
   useEffect(() => { live.upAll('midi') }, [count, live])
 
+  /* ---------- a phone or iPad ---------- */
+
+  useEffect(() => {
+    // The pedal is down while anyone holds it.
+    const pedals = new Set<string>()
+    return keysFromPhones((e, from) => {
+      if (e.kind === 'on') live.down(`phone-${from}`, e.midi, e.velocity)
+      else if (e.kind === 'off') live.up(`phone-${from}`, e.midi)
+      else if (e.kind === 'scene') {
+        if (SCENES[e.at]) sceneRef.current(SCENES[e.at].id)
+      } else if (e.kind === 'pedal' && e.down) {
+        pedals.add(from)
+        live.pedal = true
+      } else {
+        if (e.kind === 'gone') live.upAll(`phone-${from}`)
+        if (pedals.delete(from) && !pedals.size) live.pedal = false
+      }
+    })
+  }, [live])
+  const sceneAt = SCENES.findIndex((x) => x.id === bank.scene)
+  const title = scene.name ?? SCENES[sceneAt].name
+  useEffect(() => tellPhones({ keys: { name: title, scenes: SCENES.map((x) => x.name), at: sceneAt } }), [title, sceneAt])
+
   /* ---------- the page ---------- */
 
   const split = scene.layers.some((l) => l && l.zone !== 'all') ? kept.split : null
@@ -363,6 +388,7 @@ function Room({ perf, onNavigate }: { perf: NonNullable<ReturnType<typeof usePer
         {midi.status === 'off' ? <button type="button" className="mus-toggle" onClick={connect}><BandIcon name="plug" size={18} />Connect a keyboard</button>
           : <span className="ks-midi" role="status" data-on={count > 0}><BandIcon name="plug" size={18} />{
             count ? plugged.map((d) => d.name).join(', ') : midi.status === 'starting' ? 'Looking…' : midi.status === 'ready' ? 'Plug in your keyboard' : 'Keyboards are not available here'}</span>}
+        <PlayOnPhone what="keys" />
         <button type="button" className="mus-toggle ks-mixer" title="Mixer" onClick={() => onNavigate('mixer')}><Icon name="sliders" size={17} />Mixer</button>
       </header>
 

@@ -1,3 +1,4 @@
+import {familyOf} from '../live/calls'
 export function cues(text:string){
   const result:{lines:string[];bar?:number;beat?:number}[]=[]
   for(const raw of text.split('\n')){
@@ -37,6 +38,27 @@ export function alignRecording(parts:{seconds:number;text:string}[],labels:strin
 
 const normalize=(s:string)=>s.trim().toLowerCase().replace(/[-_ ]+/g,' ').replace(/^(verse|chorus|bridge)(\d)/,'$1 $2')
 const family=(s:string)=>normalize(s).replace(/^final /,'').replace(/ \d+$/,'')
+
+/**
+ * The words each section shows. A chorus, bridge or refrain written once is
+ * sung the same every time, so its later turns borrow it; verses differ, so
+ * an empty one stays empty. A tag repeats the last line before it.
+ */
+export function fillWords(words:string[],labels:string[]){
+  const has=(i:number)=>!!words[i]?.trim()
+  return labels.map((label,i)=>{
+    if(has(i))return words[i]
+    const kind=familyOf(label)
+    if(kind==='tag'){
+      for(let j=i-1;j>=0;j--)if(has(j))return lyricSlides(words[j]).at(-1)??''
+      return ''
+    }
+    if(!/^(pre )?(chorus|refrain|hook)$|^bridge$/.test(kind))return words[i]??''
+    // The nearest turn before this one, then the first after it.
+    for(let j=i-1;j>=0;j--)if(has(j)&&familyOf(labels[j])===kind)return words[j]
+    return words.find((_,j)=>j>i&&has(j)&&familyOf(labels[j]??'')===kind)??''
+  })
+}
 
 export function parseSong(raw:string,labels:string[]){
   const blocks:{name:string;lines:string[]}[]=[]
