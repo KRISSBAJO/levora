@@ -9,6 +9,10 @@ import { SampleBank } from './sampleBank'
 import { playBassNote, type BassNoteSpec } from './bassVoice'
 import { playKeysNote, type KeysNoteSpec, type KeysVoiceHandle } from './keysVoice'
 import { playOrganNote, RotarySpeaker, type OrganNoteSpec } from './organVoice'
+import { HandRig, type HandBeat, type HandSettings, type LayerSetup } from './handRig'
+import { loadConcert, type ConcertBank } from './concertGrand'
+import { playLiveNote, ring, type LiveVoice } from './liveVoice'
+import type { HandSound, Held } from '@shared/band/handKeys'
 import { playPercHit, prepareTalkingDrum, type PercHitSpec } from './percVoice'
 import { MixerGraph, type MixerLevels } from './mixerGraph'
 import { channelOf, defaultMixer, DEFAULT_ROUTING, type MixerSettings, type OutputPlan, type RoutingSettings } from '@shared/mixer'
@@ -60,6 +64,16 @@ export interface OutputDevice {
   label: string
 }
 
+/** A note the band's keys are about to play, for showing on a keyboard. */
+export interface KeyNote {
+  midi: number
+  /** Milliseconds until it is heard, and how long it lasts. */
+  delay: number
+  length: number
+  /** The tune rather than the chords. */
+  melody: boolean
+}
+
 interface Voice {
   src: { stop(when?: number): void }
   gain: GainNode
@@ -68,6 +82,9 @@ interface Voice {
 }
 
 type SinkContext = AudioContext & { setSinkId?(id: string): Promise<void>; sinkId?: string }
+
+/** A full, warm registration that suits both hands. */
+const HAND_DRAWBARS = [8, 6, 8, 6, 0, 3, 0, 0, 2]
 
 /**
  * Levora's audio output.
@@ -280,6 +297,7 @@ export class AudioEngine {
     this.graph = graph
     this.sessionMix.clear()
     this.rotary = null
+    this.hand = null
     this.lastClock = { audio: -1, wall: performance.now() }
 
     if (!this.bank.has(synthKey('kick'))) {
@@ -298,6 +316,7 @@ export class AudioEngine {
   /** Throws away the audio context and builds a new one. */
   private rebuild(recovering: boolean): void {
     this.stopStemPreview?.()
+    this.keysStopped()
     const old = this.ctx
     this.voices.clear()
     this.heldKeys.clear()
@@ -384,6 +403,149 @@ export class AudioEngine {
   onDrumHit(listener: (sound: DrumSound | null, delay: number, velocity: number) => void): () => void {
     this.visuals.add(listener)
     return () => this.visuals.delete(listener)
+  }
+
+  private keyWatchers = new Set<(note: KeyNote | null) => void>()
+  /** Reports each keyboard note the band plays; null when everything stops. */
+  onKeyNote(listener: (note: KeyNote | null) => void): () => void {
+    this.keyWatchers.add(listener)
+    return () => this.keyWatchers.delete(listener)
+  }
+  private showKey(midi: number, time: number, duration: number, melody = false): void {
+    if (!this.ctx || !this.keyWatchers.size) return
+    const delay = Math.max(0, (time - this.ctx.currentTime + (this.ctx.outputLatency || 0)) * 1000)
+    for (const l of this.keyWatchers) l({ midi, delay, length: duration * 1000, melody })
+  }
+  private keysStopped(): void {
+    for (const l of this.keyWatchers) l(null)
+  }
+
+  /* ---------- keys played by hand ---------- */
+
+  private hand: HandRig | null = null
+  /** As last set, so a new audio device starts the same. */
+  private handSet: HandSettings = { level: 1, knob: 0.7, bend: 0, mod: 0, pedal: 1, echo: 0.375, scene: '', layers: [] }
+
+  private handRig(ctx: AudioContext, graph: MixerGraph): HandRig {
+    return (this.hand ??= new HandRig(ctx, graph.strips.keys.input, graph.strips.organ.input, this.handSet))
+  }
+  /** Ends the reverb and echoes with the notes. The next key builds them again. */
+  private endHand(fade?: number): void {
+    this.hand?.close(fade)
+    this.hand = null
+  }
+  private tuneHand(patch: Partial<HandSettings>): void {
+    Object.assign(this.handSet, patch)
+    this.hand?.apply(this.handSet)
+  }
+
+  /** Loudness of what is played by hand, 0–1.5, apart from the band. */
+  setHandLevel(level: number): void {
+    this.tuneHand({ level })
+  }
+  /** Each layer's loudness, effects and movement. When the scene changes, notes still held keep the sound they had. */
+  setHandLayers(layers: LayerSetup[], scene: string): void {
+    this.tuneHand({ layers, scene })
+  }
+  /** The big knob: 0 soft and warm, 1 full and bright. */
+  setHandKnob(knob: number): void {
+    this.tuneHand({ knob })
+  }
+  /** Semitones, up or down. */
+  setHandBend(bend: number): void {
+    this.tuneHand({ bend })
+  }
+  /** Vibrato, 0–1. The organ's speaker spins up instead. */
+  setHandMod(mod: number): void {
+    this.tuneHand({ mod })
+  }
+  /** Seconds between echoes. */
+  setHandEcho(echo: number): void {
+    this.tuneHand({ echo: Math.max(0.08, Math.min(1.5, echo)) })
+  }
+  moveHand(beat: HandBeat): void {
+    this.hand?.move(beat)
+  }
+  restHand(): void {
+    this.hand?.rest()
+  }
+  /** An expression pedal, 0–1. */
+  setHandPedal(pedal: number): void {
+    this.tuneHand({ pedal })
+  }
+
+  private concert: ConcertBank = []
+  private concertReady: Promise<boolean> | null = null
+  /** Fetches the concert grand, once. False when it could not be read; asking again tries again. */
+  prepareConcert(): Promise<boolean> {
+    return (this.concertReady ??= loadConcert().then(
+      (bank) => {
+        this.concert = bank
+        return true
+      },
+      () => {
+        this.concertReady = null
+        return false
+      }
+    ))
+  }
+
+  /** Has the audio device and the recordings ready, so the first key answers at once. */
+  async prepareHand(): Promise<void> {
+    await this.ensureRunning(false)
+    // The reverb and echo too, so the first key does not have to wait for them.
+    if (this.ctx && this.graph) this.handRig(this.ctx, this.graph)
+    for (const name of ['piano', 'epiano']) {
+      for (const take of this.studio[name] ?? []) {
+        if (!this.ctx) return
+        ring(this.ctx, take.buffer)
+        await new Promise((r) => setTimeout(r, 0)) // a little at a time: a song may be playing
+      }
+    }
+  }
+
+  /**
+   * Plays a key now and keeps it sounding until `release`, through the Keys
+   * or Organ channel. The operator's Panic and Stop silence it like the rest.
+   */
+  playHand(sound: HandSound, midi: number, velocity: number, delay = 0, layer = 0, scene?: string): Held {
+    let voice: LiveVoice | null = null
+    let up = false
+    const go = (): void => {
+      const ctx = this.ctx
+      const graph = this.graph
+      if (up || !ctx || !graph || ctx.state === 'closed') return
+      const rig = this.handRig(ctx, graph)
+      const into = rig.open(layer, sound === 'organ', scene)
+      const v = (voice = playLiveNote(ctx, into.input, sound, midi, velocity, ctx.currentTime + delay, this.studio, this.signature, HAND_DRAWBARS, this.concert))
+      const untune = rig.tune(v.tuning, sound === 'organ')
+      const entry: Voice = { src: v.src, gain: v.gain, group: 'hand-keys', end: v.end }
+      v.onEnded(() => {
+        untune()
+        into.done()
+        this.voices.delete(entry)
+      })
+      this.voices.add(entry)
+    }
+    if (this.ctx?.state === 'running') go()
+    else void this.ensureRunning(false).then(go)
+    return {
+      release: (delay) => {
+        up = true
+        voice?.release(delay)
+      },
+      cancel: () => {
+        up = true
+        if (!voice || !this.ctx) return
+        try {
+          voice.gain.gain.cancelScheduledValues(0)
+          voice.gain.gain.setValueAtTime(0, this.ctx.currentTime)
+          voice.src.stop(this.ctx.currentTime + 0.01)
+        } catch {
+          /* already ended */
+        }
+      }
+    }
   }
 
   trigger(sound: DrumSound, time: number, opts: { velocity: number; bus: 'drums' | 'click' }): void {
@@ -526,10 +688,18 @@ export class AudioEngine {
   /** Stops every sound, including ones scheduled for the future. */
   stopAll(fadeSeconds = 0.012, at = 0): void {
     for (const draw of this.visuals) draw(null, 0, 0)
+    // A cut at a set time is the band breaking off for a cue. Someone playing by hand plays on.
+    const cue = at > 0
+    if (!cue) this.keysStopped()
     const ctx = this.ctx
     if (!ctx) return
     const now = Math.max(at,ctx.currentTime)
+    const byHand: Voice[] = []
     for (const v of this.voices) {
+      if (cue && v.group === 'hand-keys') {
+        byHand.push(v)
+        continue
+      }
       try {
         if(at>ctx.currentTime&&v.gain.gain.cancelAndHoldAtTime)v.gain.gain.cancelAndHoldAtTime(now)
         else {
@@ -543,6 +713,8 @@ export class AudioEngine {
       }
     }
     this.voices.clear()
+    for (const v of byHand) this.voices.add(v)
+    if (!cue) this.endHand(fadeSeconds)
     this.heldKeys.clear()
     this.setStatus({})
   }
@@ -580,6 +752,7 @@ export class AudioEngine {
   playKeys(note: KeysNoteSpec, time: number): void {
     const graph = this.graph
     if (!graph) return
+    this.showKey(note.midi, time, note.duration, note.hymnLead)
     const keyboard=this.sessionMix.input(note.hymnLead?'melody':'keys',graph.strips.keys.input)
     if((note.voice==='piano'||note.voice==='epiano')&&this.sampled(keyboard,'keys',note.voice,note.midi,note.velocity,time,note.duration))return
     const sustained = note.voice === 'pad' || note.voice === 'strings'
@@ -598,6 +771,7 @@ export class AudioEngine {
     const graph = this.graph
     const ctx = this.ctx
     if (!graph || !ctx) return
+    this.showKey(note.midi, time, note.duration)
     if (!this.rotary) {
       this.rotary = new RotarySpeaker(ctx, this.sessionMix.input('organ',graph.strips.organ.input))
       this.rotary.set(this.rotarySpeed, ctx.currentTime)
@@ -703,6 +877,7 @@ export class AudioEngine {
   /** Emergency: silence on the very next audio block, no fade. */
   panic(): void {
     this.stopStemPreview?.()
+    this.keysStopped()
     const ctx = this.ctx
     const gate = this.graph?.gate.gain
     if (!ctx || !gate) return
@@ -720,6 +895,7 @@ export class AudioEngine {
     }
     this.voices.clear()
     this.heldKeys.clear()
+    this.endHand()
     // Bring the master back once everything has gone, ready for the next Play.
     gate.setValueAtTime(0, now + 0.05)
     gate.linearRampToValueAtTime(1, now + 0.08)

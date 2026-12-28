@@ -21,6 +21,7 @@ import { LiveStage } from './live/LiveStage'
 import { useEmergencyStop } from './live/useEmergencyStop'
 import { useStageTransport } from './audio/PerformanceContext'
 import { DrumStudio } from './drum/DrumStudio'
+import { KeysStudio } from './keys/KeysStudio'
 import { GrooveLibrary } from './groove/GrooveLibrary'
 import { PatternEditor } from './groove/PatternEditor'
 import { MyLibrary } from './pages/MyLibrary'
@@ -126,6 +127,8 @@ export function App() {
             <BandPage />
           ) : route === 'drum-studio' ? (
             <DrumStudio />
+          ) : route === 'keys-studio' ? (
+            <KeysStudio onNavigate={navigate} />
           ) : route === 'my-library' ? (
             <MyLibrary onNavigate={navigate} />
           ) : route === 'settings' ? (

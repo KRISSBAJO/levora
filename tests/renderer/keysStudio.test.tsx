@@ -1,0 +1,232 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { App } from '../../src/renderer/src/App'
+import { createBrowserBridge } from '../../src/renderer/src/bridge'
+import { SettingsProvider } from '../../src/renderer/src/settings/SettingsContext'
+import { PerformanceProvider } from '../../src/renderer/src/audio/PerformanceContext'
+import type { PerformanceController } from '../../src/renderer/src/audio/performance'
+import { AudioEngine } from '../../src/renderer/src/audio/engine'
+
+type FakeInput = { id: string; name: string; state: string; onmidimessage: ((e: { data: Uint8Array }) => void) | null }
+let input: FakeInput
+/** Notes sounding now, as "sound:midi". */
+let sounding: string[]
+let struck: string[]
+
+beforeEach(() => {
+  window.localStorage.clear()
+  window.sessionStorage.clear()
+  window.location.hash = '#/keys-studio'
+  input = { id: 'k', name: 'Stage Keyboard', state: 'connected', onmidimessage: null }
+  Object.defineProperty(navigator, 'requestMIDIAccess', { configurable: true, value: vi.fn(async () => ({ inputs: new Map([[input.id, input]]), onstatechange: null })) })
+  sounding = []
+  struck = []
+  vi.spyOn(AudioEngine.prototype, 'playHand').mockImplementation((sound, midi) => {
+    const id = `${sound}:${midi}`
+    sounding.push(id)
+    struck.push(id)
+    return { release: () => { const i = sounding.indexOf(id); if (i >= 0) sounding.splice(i, 1) } }
+  })
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+  delete (navigator as unknown as Record<string, unknown>).requestMIDIAccess
+})
+
+/** One plain piano, so a test hears one sound for each key. */
+const plain = { sound: 'piano', under: 'none' }
+async function open(saved: object = plain) {
+  window.localStorage.setItem('levora.keysStudio', JSON.stringify(saved))
+  render(
+    <SettingsProvider bridge={createBrowserBridge(window.localStorage)}>
+      <PerformanceProvider><App /></PerformanceProvider>
+    </SettingsProvider>
+  )
+  return screen.findByRole('group', { name: 'Piano keys' })
+}
+const send = (...bytes: number[]) => act(() => input.onmidimessage?.({ data: new Uint8Array(bytes) }))
+
+describe('Keys Studio', () => {
+  it('plays a key while it is pressed and lights it', async () => {
+    const piano = await open()
+    const c = within(piano).getByRole('button', { name: 'C4' })
+    fireEvent.pointerDown(c, { button: 0, pointerId: 1 })
+    expect(sounding).toEqual(['piano:60'])
+    expect(c.dataset.on).toBe('me')
+    fireEvent.pointerUp(window, { pointerId: 1 })
+    expect(sounding).toEqual([])
+    expect(c.dataset.on).toBe('')
+  })
+
+  it('plays from the computer keyboard, and lets go when the window loses focus', async () => {
+    await open()
+    fireEvent.keyDown(window, { key: 'a', code: 'KeyA' })
+    fireEvent.keyDown(window, { key: 'a', code: 'KeyA', repeat: true })
+    fireEvent.keyDown(window, { key: 'd', code: 'KeyD' })
+    expect(sounding).toEqual(['piano:60', 'piano:64'])
+    fireEvent.blur(window)
+    expect(sounding).toEqual([])
+    fireEvent.keyDown(window, { key: 'b', code: 'KeyB', ctrlKey: true })
+    expect(struck).toHaveLength(2)
+  })
+
+  it('plays a whole chord from one button and names it', async () => {
+    await open()
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Key' }), 'G')
+    const pad = within(screen.getByRole('group', { name: 'Chords' })).getByRole('button', { name: 'Em chord' })
+    fireEvent.pointerDown(pad, { button: 0, pointerId: 1 })
+    expect(new Set(sounding.map((s) => Number(s.split(':')[1]) % 12))).toEqual(new Set([4, 7, 11]))
+    expect(screen.getByRole('heading', { level: 2, name: 'Em' })).toBeInTheDocument()
+    fireEvent.pointerUp(pad, { pointerId: 1 })
+    expect(sounding).toEqual([])
+  })
+
+  it('Hold keeps a chord until the next one', async () => {
+    await open()
+    await userEvent.click(screen.getByRole('button', { name: 'Hold' }))
+    const tap = (key: string): void => { fireEvent.keyDown(window, { key, code: `Digit${key}` }); fireEvent.keyUp(window, { key, code: `Digit${key}` }) }
+    tap('1')
+    const one = [...sounding]
+    expect(one.length).toBeGreaterThan(3)
+    tap('4')
+    expect(sounding).not.toEqual(one)
+    tap('4')
+    expect(sounding).toEqual([])
+  })
+
+  it('adds a layer from its picture, splits it to one hand, and remembers', async () => {
+    await open()
+    await userEvent.click(screen.getByRole('button', { name: 'Add layer 2' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Strings' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Layers' }))
+    // Choosing a sound plays it, briefly.
+    await waitFor(() => expect(struck).toContain('strings:67'))
+    await waitFor(() => expect(sounding).toEqual([]), { timeout: 2000 })
+    fireEvent.keyDown(window, { key: 'a', code: 'KeyA' })
+    expect(sounding).toEqual(['piano:60', 'strings:60'])
+    fireEvent.keyUp(window, { key: 'a', code: 'KeyA' })
+    // All keys → left hand: middle C belongs to the right.
+    await userEvent.click(screen.getByRole('button', { name: /^Strings plays: All keys/ }))
+    fireEvent.keyDown(window, { key: 'a', code: 'KeyA' })
+    expect(sounding).toEqual(['piano:60'])
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('levora.keysStudio')!).scenes.verse.layers[1]).toMatchObject({ sound: 'strings', zone: 'low' }))
+  })
+
+  it('changes scene from a key or a button while notes ring on, and puts a scene back', async () => {
+    await open()
+    fireEvent.keyDown(window, { key: 'a', code: 'KeyA' })
+    fireEvent.keyDown(window, { key: 'n', code: 'KeyN' })
+    expect(screen.getByRole('radio', { name: 'Big Finish' })).toBeChecked()
+    expect(sounding).toEqual(['piano:60'])
+    fireEvent.keyDown(window, { key: 's', code: 'KeyS' })
+    expect(sounding).toEqual(['piano:60', 'concert:62', 'choir:62', 'brass:62'])
+    await userEvent.click(screen.getByRole('button', { name: /Concert grand\. Change$/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    expect(screen.queryByRole('slider', { name: 'Concert grand level' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Put Big Finish back as it came' }))
+    expect(screen.getByRole('slider', { name: 'Concert grand level' })).toBeInTheDocument()
+  })
+
+  it('the knob and wheels answer the screen and a keyboard', async () => {
+    const bend = vi.spyOn(AudioEngine.prototype, 'setHandBend')
+    const mod = vi.spyOn(AudioEngine.prototype, 'setHandMod')
+    const knob = vi.spyOn(AudioEngine.prototype, 'setHandKnob')
+    await open()
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Fullness' }), { key: 'End' })
+    expect(knob).toHaveBeenLastCalledWith(1)
+    await userEvent.click(screen.getByRole('button', { name: 'Connect a keyboard' }))
+    await waitFor(() => expect(input.onmidimessage).toBeTruthy())
+    send(0xe0, 127, 127)
+    expect(bend).toHaveBeenLastCalledWith(2)
+    send(0xe0, 0, 64)
+    expect(bend).toHaveBeenLastCalledWith(0)
+    send(0xb0, 1, 127)
+    expect(mod).toHaveBeenLastCalledWith(1)
+    send(0xb0, 74, 0)
+    expect(knob).toHaveBeenLastCalledWith(0)
+    send(0xc0, 2)
+    expect(screen.getByRole('radio', { name: 'Chorus' })).toBeChecked()
+  })
+
+  it('a connected keyboard plays the keys with its pedal, not the drums', async () => {
+    const drums = vi.spyOn(AudioEngine.prototype, 'trigger')
+    await open()
+    await userEvent.click(screen.getByRole('button', { name: 'Connect a keyboard' }))
+    expect(await screen.findByText('Stage Keyboard')).toBeInTheDocument()
+    await waitFor(() => expect(input.onmidimessage).toBeTruthy())
+    send(0x90, 36, 100)
+    expect(sounding).toEqual(['piano:36'])
+    send(0xb0, 64, 127)
+    send(0x80, 36, 0)
+    expect(sounding).toEqual(['piano:36'])
+    send(0xb0, 64, 0)
+    expect(sounding).toEqual([])
+    expect(drums).not.toHaveBeenCalled()
+  })
+
+  it('loads a ready sound, undoes it, and saves one of your own', async () => {
+    await open()
+    await userEvent.click(screen.getByRole('button', { name: /^Sounds\. Now Verse/ }))
+    const shelf = screen.getByRole('region', { name: 'Sounds' })
+    await userEvent.click(within(shelf).getByRole('radio', { name: 'Big' }))
+    await userEvent.click(within(shelf).getByRole('button', { name: 'Cathedral' }))
+    expect(screen.getByRole('slider', { name: 'Pipe organ level' })).toBeInTheDocument()
+    await waitFor(() => expect(struck).toContain('pipes:67'))
+    await userEvent.click(within(shelf).getByRole('button', { name: 'Undo' }))
+    expect(screen.getByRole('slider', { name: 'Grand piano level' })).toBeInTheDocument()
+    await userEvent.click(within(shelf).getByRole('button', { name: 'Save' }))
+    await userEvent.type(within(shelf).getByRole('textbox', { name: 'Name for this sound' }), 'Sunday nan{Enter}')
+    expect(within(shelf).getByRole('button', { name: 'Sunday nan' })).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('levora.keysStudio')!).mine[0].name).toBe('Sunday nan'))
+    await userEvent.click(within(shelf).getByRole('button', { name: 'Remove Sunday nan' }))
+    await userEvent.click(within(shelf).getByRole('button', { name: 'Yes, remove Sunday nan' }))
+    expect(within(shelf).queryByRole('button', { name: 'Sunday nan' })).toBeNull()
+  })
+
+  it('shapes a layer with effects, movement and a rhythm', async () => {
+    const layers = vi.spyOn(AudioEngine.prototype, 'setHandLayers')
+    await open()
+    await userEvent.click(screen.getByRole('button', { name: /Grand piano\. Change$/ }))
+    await userEvent.click(screen.getByRole('tab', { name: 'Effects' }))
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Space' }), { key: 'End' })
+    await userEvent.click(screen.getByRole('radio', { name: 'Sway' }))
+    expect(layers.mock.lastCall![0][0]).toMatchObject({ space: 1, move: 'sway' })
+    await userEvent.click(screen.getByRole('tab', { name: 'Rhythm' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Ripple' }))
+    struck = []
+    fireEvent.keyDown(window, { key: 'a', code: 'KeyA' })
+    // Played by the pattern, over and over, not once by the key.
+    await waitFor(() => expect(struck.filter((x) => x === 'piano:60').length).toBeGreaterThan(2), { timeout: 3000 })
+    fireEvent.keyUp(window, { key: 'a', code: 'KeyA' })
+  })
+
+  it('gives a song scenes of its own', async () => {
+    await open()
+    expect(screen.queryByRole('switch', { name: /^Scenes just for/ })).toBeNull()
+    const { controller } = (window as unknown as { __levora: { controller: PerformanceController } }).__levora
+    const put = (title: string) => act(() => controller.dispatch({ type: 'load-song', song: { title, bpm: 100, timeSignature: '4/4', feel: 'worship', intensity: 3, autoEnding: false, sections: [{ name: 'Verse', bars: 4 }] } } as never))
+    put('Song A')
+    await userEvent.click(await screen.findByRole('switch', { name: 'Scenes just for Song A' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Chorus' }))
+    put('Song B')
+    expect(screen.getByRole('radio', { name: 'Verse' })).toBeChecked()
+    put('Song A')
+    expect(screen.getByRole('radio', { name: 'Chorus' })).toBeChecked()
+  })
+
+  it('Panic silences what is played by hand', async () => {
+    await open()
+    fireEvent.keyDown(window, { key: 'a', code: 'KeyA' })
+    const { engine } = (window as unknown as { __levora: { engine: AudioEngine } }).__levora
+    act(() => engine.panic())
+    expect(sounding).toEqual([])
+  })
+
+  it('lets everything go when you leave the page', async () => {
+    await open()
+    fireEvent.keyDown(window, { key: 'a', code: 'KeyA' })
+    act(() => { window.location.hash = '#/home'; window.dispatchEvent(new HashChangeEvent('hashchange')) })
+    await waitFor(() => expect(sounding).toEqual([]))
+  })
+})

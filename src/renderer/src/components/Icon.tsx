@@ -2,6 +2,7 @@
 const PATHS = {
   home: 'M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z',
   stage: 'M3 20h18M5 20V9l7-5 7 5v11M9.5 20v-5.5h5V20M12 9.5v.01',
+  keys: 'M3 5h18v14H3zM9 13v6M15 13v6M7.500 5v8h3V5M13.500 5v8h3V5',
   drum: 'M4 8c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zm0 0v8c0 1.7 3.6 3 8 3s8-1.3 8-3V8M8 10.6v8M16 10.6v8',
   library: 'M5 4h3v16H5zM10.5 4h3v16h-3zM16 5.2l2.9-.8 3.1 15.2-2.9.8z',
   grid: 'M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z',

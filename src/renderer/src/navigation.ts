@@ -6,6 +6,7 @@ export type RouteId =
   | 'studio'
   | 'live-stage'
   | 'drum-studio'
+  | 'keys-studio'
   | 'beat-band'
   | 'ai-studio'
   | 'groove-library'
@@ -68,6 +69,7 @@ export const NAV_ITEMS: NavItem[] = [
       'Custom kits with import and export'
     ]
   },
+  { id: 'keys-studio', label: 'Keys Studio', icon: 'keys', group: 'create', phase: 11, purpose: 'Play piano, organ and strings by hand, or with one finger.', planned: [] },
   {
     id: 'groove-library',
     label: 'Groove Library',

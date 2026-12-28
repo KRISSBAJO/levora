@@ -25,6 +25,8 @@ export interface OrganVoiceHandle {
   stop(when: number): void
   onEnded(cb: () => void): void
   extend(until: number): void
+  /** Pitch, in cents, for the wheels. */
+  tuning?: AudioParam[]
 }
 
 /**
@@ -110,6 +112,7 @@ export function playOrganNote(ctx: BaseAudioContext, dest: AudioNode, n: OrganNo
   }
   const handle: OrganVoiceHandle = {
     gain,
+    tuning: pipe ? [osc.detune, pipe.detune] : [osc.detune],
     end,
     releaseAt,
     stop(when) {
@@ -200,6 +203,13 @@ export class RotarySpeaker {
     }
     rotor('highpass', this.hornLfo, 0.3, 0.7, 0.0007)
     rotor('lowpass', this.drumLfo, 0.2, 0.3, 0.0002)
+  }
+
+  /** Takes the speaker away for good. Its motors would turn on unheard otherwise. */
+  close(): void {
+    this.hornLfo.stop()
+    this.drumLfo.stop()
+    this.input.disconnect()
   }
 
   /** Changes the speed at `time`; 'off' stops the swirl (a stationary speaker). */

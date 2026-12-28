@@ -13,6 +13,7 @@ Levora is a virtual worship drummer and band. This guide is also in the app: pre
 - [Songs and services](#songs-and-services)
 - [Grooves and patterns](#grooves-and-patterns)
 - [Studio](#studio)
+- [Playing the keys](#playing-the-keys)
 - [Drum kits and sounds](#drum-kits-and-sounds)
 - [AI Studio](#ai-studio)
 - [Beat & Band](#beat-band)
@@ -212,6 +213,52 @@ _Rehearse with the drummer and the band, with the whole song in view._
 The arrows beside the bars build the music up or bring it down. Fill and Ending come in at the next good moment. A song or service brings its own grooves and chords; choose Play freely to pick your own.
 
 Tap a drum to hear it, or drag the kit to turn it. The drum button at the top of the picture hides the kit, and the gear changes its sounds. The four lines of lights show the cymbals, snare, kick and other drums in the bar you are hearing.
+
+## Playing the keys
+
+_Play piano, organ and strings by hand, or lead with one finger._
+
+### Keys Studio
+
+Touch the keys, or type A to L on your computer (Z and X move lower and higher, Space is the sustain pedal). Pressing nearer the front of a key plays it louder.
+
+### Layers, scenes and the big knob
+
+1. Tap a scene: Prayer, Verse, Chorus or Big Finish (keys C, V, B and N). Notes you are holding ring on, so the change is smooth.
+2. Each scene has up to four layers. Slide a fader to make one louder, or tap its picture to choose from 18 sounds. Concert grand is the most lifelike piano: play softly and it is a soft recording, not a loud one turned down.
+3. The button under a fader gives that sound to all the keys, your left hand or your right hand. Blue and pink lines above the keys show which is which.
+4. Turn up Fullness to go from soft and warm to full and bright. Layers marked with a wave come in as you turn it.
+5. Pitch bends the notes and springs back. Mod adds vibrato, or spins the organ speaker faster.
+
+What you change is kept in that scene. The round arrow beside the scenes puts the current one back as it came.
+
+### Ready-made sounds
+
+1. Tap the picture above the layers to see 30 sounds made for prayer, worship, praise, African and big moments. Tap one to load it into the open scene and hear it.
+2. Undo brings back what was there before. Save keeps the sound you have now under Mine.
+3. With a song on the stage, turn on This song to give that song four scenes of its own. They open with the song, and your usual scenes stay as they were.
+
+### Effects and rhythm
+
+1. Tap a layer picture, then Effects. Space is the room, Echo repeats in time with the song, Width spreads the sound and Warmth rounds it.
+2. Under the dials, choose a movement: Breathe, Pump, Chop, Open or Sway. It moves with the beat.
+3. Tap Rhythm and hold a chord: Levora plays it for you as a ripple, a roll, a highlife line and more. The pictures show what each one plays.
+4. With the band playing, rhythms lock to its beat. On your own, they start with your first key at the tempo on the stage.
+
+### One-finger chords
+
+1. Choose the key. When a song is on the stage, Levora starts in its key.
+2. Hold one of the large buttons, or keys 1 to 8, for a full two-handed chord. The button for the chord the song is on is ringed in green.
+3. Turn on Hold and a chord keeps sounding until you tap the next one.
+4. Follow plays along by itself: keep it down and your chords change with the song.
+
+### Watch and learn
+
+Press Play and the keys light up in green as the band plays them. Your own notes are gold, so you can see when your hands match.
+
+### A real keyboard
+
+Plug in a MIDI keyboard and tap "Connect a keyboard". While Keys Studio is open it plays the keys, with its wheels, sustain pedal and expression pedal, and its first four program buttons change the scene; on other screens it goes back to playing the drums. Controls you mapped still work, and Panic silences your playing too.
 
 ## Drum kits and sounds
 

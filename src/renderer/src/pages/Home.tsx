@@ -32,6 +32,7 @@ export function Home({ onNavigate }: { onNavigate(id: RouteId): void }) {
     { id: 'groove-library', icon: 'library', label: 'Choose grooves', text: 'Explore the groove library' },
     { id: 'musicians', icon: 'users', label: 'Add the band', text: 'Bass, keys, organ, percussion' },
     { id: 'drum-studio', icon: 'drum', label: 'Shape the kit', text: 'Tune drums, load samples' },
+    { id: 'keys-studio', icon: 'keys', label: 'Play the keys', text: 'Piano, organ, one-finger chords' },
     { id: 'mixer', icon: 'sliders', label: 'Mix and outputs', text: 'Levels, click and pedals' },
     { id: 'help', icon: 'help', label: 'Learn Levora', text: 'Guides and tutorials, offline' }
   ]

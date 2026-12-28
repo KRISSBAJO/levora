@@ -4,7 +4,7 @@ import {playScore,trackGain} from './songScore'
 import {themes} from './carolThemes'
 import {accents,type Accent} from './sessionMix'
 import type { TimeSignature } from '@shared/types'
-import { beatMs, initialLiveState, liveReducer, type LiveAction, type LiveState } from '../live/stageLogic'
+import { beatMs, beatsPerBar, initialLiveState, liveReducer, type LiveAction, type LiveState } from '../live/stageLogic'
 import { BandPlayer } from './bandPlayer'
 import type { BassNoteSpec } from './bassVoice'
 import type { KeysNoteSpec } from './keysVoice'
@@ -16,6 +16,8 @@ import { GroovePlayer, upcoming, type GrooveSource } from './grooveEngine'
 import { BeatScheduler } from './scheduler'
 import type { DrumSound } from './synthKit'
 import { createTickSource, type TickSource } from './timer'
+import type { HandBeat } from './handRig'
+import { isCompound } from '@shared/groove'
 
 /** What the controller needs from the audio engine; a fake in tests. */
 export interface PerformanceOutput {
@@ -144,6 +146,16 @@ export class PerformanceController {
     for (const l of this.listeners) l()
   }
 
+  private clocks = new Set<(beat: HandBeat | null) => void>()
+  /** Each beat a little before it is heard, for anything that plays along; null when the music stops. */
+  onClock(listener: (beat: HandBeat | null) => void): () => void {
+    this.clocks.add(listener)
+    return () => this.clocks.delete(listener)
+  }
+  private tellClock(beat: HandBeat | null): void {
+    for (const l of this.clocks) l(beat)
+  }
+
   setMetronome(on: boolean): void {
     this.metronome = on
   }
@@ -251,6 +263,7 @@ export class PerformanceController {
     this.scheduler.stop()
     for (const t of this.pending) clearTimeout(t)
     this.pending.clear()
+    this.tellClock(null)
     if (panic) this.output.panic()
     else this.output.stopAll()
     this.output.idle()
@@ -274,7 +287,17 @@ export class PerformanceController {
       this.showAt(time, state)
       this.output.idle()
       this.stats.startedAt = null
+      this.tellClock(null)
       return null
+    }
+
+    if (!late && this.clocks.size) {
+      const perBar = beatsPerBar(state.timeSignature)
+      this.tellClock({
+        time, length: beatMs(state) / 1000, perBar, compound: isCompound(state.timeSignature),
+        // A count-in counts its beats straight through.
+        bar: state.bar, beat: ((state.beat - 1) % perBar) + 1
+      })
     }
 
     // Worked out even for a late beat, so the drummer keeps its place in the bar.

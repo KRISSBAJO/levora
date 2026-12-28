@@ -23,7 +23,7 @@ describe('MIDI messages', () => {
     expect(parseMidi([0xb0, 64, 127])).toEqual({ type: 'cc', channel: 1, number: 64, value: 127 })
     expect(parseMidi([0xc3, 5])).toEqual({ type: 'program', channel: 4, number: 5, value: 0 })
     expect(parseMidi([0xf8])).toBeNull() // clock
-    expect(parseMidi([0xe0, 0, 64])).toBeNull() // pitch bend
+    expect(parseMidi([0xa0, 0, 64])).toBeNull() // key pressure
   })
 
   it('a pedal fires once per press, not while held or on release', () => {

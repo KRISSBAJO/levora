@@ -1,0 +1,212 @@
+/**
+ * Playing the keys by hand: one-finger chords for a key, where their notes
+ * fall on the keyboard, and the name of whatever is being held.
+ * Pure, so it can be tested without audio.
+ */
+import { keyName } from './coordination'
+import { noteName, parseChord, type Chord } from './harmony'
+import { voicing } from './keys'
+
+export type HandSound =
+  | 'piano' | 'concert' | 'epiano' | 'organ' | 'pad' | 'strings' | 'dream' | 'bells' | 'choir' | 'softChoir' | 'shimmer'
+  | 'glass' | 'pipes' | 'brass' | 'lead' | 'kora' | 'kalimba' | 'sub'
+export const HAND_SOUNDS: { id: HandSound; name: string }[] = [
+  { id: 'piano', name: 'Grand piano' },
+  { id: 'concert', name: 'Concert grand' },
+  { id: 'epiano', name: 'Electric piano' },
+  { id: 'organ', name: 'Organ' },
+  { id: 'pad', name: 'Warm pad' },
+  { id: 'strings', name: 'Strings' },
+  { id: 'choir', name: 'Choir' },
+  { id: 'softChoir', name: 'Soft choir' },
+  { id: 'shimmer', name: 'Shimmer' },
+  { id: 'glass', name: 'Glass' },
+  { id: 'dream', name: 'Dream keys' },
+  { id: 'bells', name: 'Bells' },
+  { id: 'pipes', name: 'Pipe organ' },
+  { id: 'brass', name: 'Synth brass' },
+  { id: 'lead', name: 'Soft lead' },
+  { id: 'kora', name: 'Kora' },
+  { id: 'kalimba', name: 'Kalimba' },
+  { id: 'sub', name: 'Low bass' }
+]
+/** Sounds that stay as long as the key is down. */
+const DIES: HandSound[] = ['piano', 'concert', 'epiano', 'dream', 'bells', 'kora', 'kalimba']
+export const holds = (s: HandSound): boolean => !DIES.includes(s)
+
+export interface ChordPad {
+  /** The number church musicians call it by. */
+  number: string
+  chord: Chord
+}
+
+const FLAT_KEYS = new Set([5, 10, 3, 8, 1])
+
+/** The chords most songs in a major key are made of, spelled for that key. */
+export function chordPads(tonic: number): ChordPad[] {
+  const flats = FLAT_KEYS.has(tonic)
+  const n = (up: number, flat = flats): string => noteName(tonic + up, flat)
+  const rows: [string, string][] = [
+    ['1', n(0)],
+    ['2', n(2) + 'm'],
+    ['3', n(4) + 'm'],
+    ['4', n(5)],
+    ['5', n(7)],
+    ['6', n(9) + 'm'],
+    ['5/7', `${n(7)}/${n(11)}`],
+    ['♭7', n(10, true)]
+  ]
+  return rows.map(([number, symbol]) => ({ number, chord: parseChord(symbol)! }))
+}
+
+/** The major key that shares a key's chords, 0 = C (E minor → G). */
+export const majorHome = (k: { tonic: number; minor: boolean }): number => (k.minor ? (k.tonic + 3) % 12 : k.tonic)
+export const KEYS = Array.from({ length: 12 }, (_, i) => ({ tonic: i, name: keyName(i, false) }))
+
+/** Whether two chords are the same to a player: root, bass and major or minor. */
+export const sameChord = (a: Chord, b: Chord): boolean =>
+  a.root === b.root && a.bass === b.bass && a.intervals.includes(3) === b.intervals.includes(3)
+
+/**
+ * Both hands for a chord: the bass note low (doubled on a piano), and a right
+ * hand that moves as little as possible from the one before.
+ */
+export function hands(chord: Chord, before: number[], sound: HandSound): { notes: number[]; right: number[] } {
+  const right = voicing(chord, before)
+  const low = 36 + chord.bass
+  const left = holds(sound) ? [low < 41 ? low + 12 : low] : [low, low + 12]
+  return { notes: [...new Set([...left, ...right])].sort((a, b) => a - b), right }
+}
+
+const SHAPES: [string, number[]][] = [
+  ['', [0, 4, 7]],
+  ['m', [0, 3, 7]],
+  ['7', [0, 4, 7, 10]],
+  ['m7', [0, 3, 7, 10]],
+  ['maj7', [0, 4, 7, 11]],
+  ['sus4', [0, 5, 7]],
+  ['sus2', [0, 2, 7]],
+  ['2', [0, 2, 4, 7]],
+  ['m2', [0, 2, 3, 7]],
+  ['6', [0, 4, 7, 9]],
+  ['dim', [0, 3, 6]],
+  ['m7b5', [0, 3, 6, 10]],
+  ['aug', [0, 4, 8]],
+  ['7sus4', [0, 5, 7, 10]],
+  ['5', [0, 7]],
+  // Often played without the fifth.
+  ['7', [0, 4, 10]],
+  ['m7', [0, 3, 10]],
+  ['maj7', [0, 4, 11]]
+]
+
+/** What a player would call these notes ("G", "C/E", "Am7"), or '' if it has no plain name. */
+export function nameChord(midis: number[], flats = false): string {
+  const pcs = [...new Set(midis.map((m) => m % 12))]
+  if (pcs.length < 2) return ''
+  const bass = Math.min(...midis) % 12
+  // Named from the lowest note if it can be; otherwise as a chord over another bass.
+  for (const root of [bass, ...pcs.filter((p) => p !== bass)]) {
+    const shape = pcs.map((p) => (p - root + 12) % 12).sort((a, b) => a - b).join()
+    const hit = SHAPES.find(([suffix, iv]) => iv.join() === shape && (root === bass || suffix !== '5'))
+    if (hit) return noteName(root, flats) + hit[0] + (root === bass ? '' : `/${noteName(bass, flats)}`)
+  }
+  return ''
+}
+
+export const flatKey = (tonic: number): boolean => FLAT_KEYS.has(tonic)
+
+/** The computer keyboard laid over the piano, in semitones above a C. */
+export const TYPING: Record<string, number> = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12, o: 13, l: 14, p: 15, ';': 16 }
+
+/* ---------- held notes ---------- */
+
+export interface Held {
+  /** Lets go, now or in `delay` seconds. */
+  release(delay?: number): void
+  /** Ends a note that has not been heard yet without a sound. */
+  cancel?(): void
+}
+type Source = 'touch' | 'type' | 'midi' | 'chord'
+
+/** Which keys are down, from every source at once, and the sustain pedal. */
+export class LiveKeys {
+  private notes = new Map<string, { midi: number; held: Held; down: boolean }>()
+  private pedalDown = false
+  private listeners = new Set<() => void>()
+  /** Most notes at once; the oldest let go first. Fewer when each note is several sounds. */
+  most = 40
+
+  constructor(private start: (midi: number, velocity: number, delay: number, hand?: 'low' | 'high') => Held) {}
+
+  /** Told when a key goes down or up, or the pedal moves. */
+  onChange(l: () => void): () => void {
+    this.listeners.add(l)
+    return () => this.listeners.delete(l)
+  }
+  private tell(): void {
+    for (const l of this.listeners) l()
+  }
+
+  down(source: Source, midi: number, velocity: number, delay = 0, hand?: 'low' | 'high'): void {
+    if (midi < 21 || midi > 108) return
+    const id = `${source}:${midi}`
+    // The same key again: the hammer strikes the string that is ringing.
+    for (const [k, n] of this.notes) {
+      if (n.midi === midi && (k === id || !n.down)) {
+        n.held.release()
+        this.notes.delete(k)
+      }
+    }
+    while (this.notes.size >= this.most) {
+      const [k, n] = [...this.notes].find(([, n]) => !n.down) ?? [...this.notes][0]
+      n.held.release()
+      this.notes.delete(k)
+    }
+    this.notes.set(id, { midi, held: this.start(midi, velocity, delay, hand), down: true })
+    this.tell()
+  }
+
+  up(source: Source, midi: number, delay?: number): void {
+    const id = `${source}:${midi}`
+    const n = this.notes.get(id)
+    if (!n?.down) return
+    if (this.pedalDown) n.down = false
+    else {
+      n.held.release(delay)
+      this.notes.delete(id)
+    }
+    this.tell()
+  }
+
+  upAll(source: Source, delay?: number): void {
+    for (const [k, n] of [...this.notes]) if (n.down && k.startsWith(source + ':')) this.up(source, n.midi, delay)
+  }
+
+  get pedal(): boolean {
+    return this.pedalDown
+  }
+  set pedal(on: boolean) {
+    if (on === this.pedalDown) return
+    this.pedalDown = on
+    if (!on) {
+      for (const [k, n] of this.notes) {
+        if (n.down) continue
+        n.held.release()
+        this.notes.delete(k)
+      }
+    }
+    this.tell()
+  }
+
+  /** Keys that are down now, low to high. */
+  get playing(): number[] {
+    return [...new Set([...this.notes.values()].filter((n) => n.down).map((n) => n.midi))].sort((a, b) => a - b)
+  }
+
+  allOff(): void {
+    for (const n of this.notes.values()) n.held.release()
+    this.notes.clear()
+    this.tell()
+  }
+}

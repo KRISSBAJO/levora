@@ -31,6 +31,8 @@ export interface KeysVoiceHandle {
   onEnded(cb: () => void): void
   /** Holds a pad or string note longer instead of playing it again. */
   extend(until: number): void
+  /** Pitch, in cents, for the wheels. */
+  tuning?: AudioParam[]
 }
 
 const pianoWaves = new WeakMap<BaseAudioContext, PeriodicWave>()
@@ -173,6 +175,7 @@ export function playKeysNote(ctx: BaseAudioContext, dest: AudioNode, n: KeysNote
   }
   const handle: KeysVoiceHandle = {
     gain,
+    tuning: sources.map((s) => s.detune),
     end,
     releaseAt,
     stop(when) {

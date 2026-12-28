@@ -104,6 +104,8 @@ export type MidiEvent =
   | { type: 'noteoff'; channel: number; number: number; value: number }
   | { type: 'cc'; channel: number; number: number; value: number }
   | { type: 'program'; channel: number; number: number; value: number }
+  /** The pitch wheel: −1 to 1, 0 at rest. */
+  | { type: 'bend'; channel: number; number: 0; value: number }
 
 /** Reads one MIDI message. Clock, sysex and the rest are ignored. */
 export function parseMidi(data: ArrayLike<number>): MidiEvent | null {
@@ -121,6 +123,8 @@ export function parseMidi(data: ArrayLike<number>): MidiEvent | null {
       return { type: 'cc', channel, number, value }
     case 0xc0:
       return { type: 'program', channel, number, value: 0 }
+    case 0xe0:
+      return { type: 'bend', channel, number: 0, value: Math.max(-1, ((value << 7) + number - 8192) / 8191) }
     default:
       return null
   }
