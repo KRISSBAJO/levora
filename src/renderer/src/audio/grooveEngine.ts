@@ -81,7 +81,8 @@ export function choosePart(g: Groove, state: LiveState, playIntro: boolean): Par
   if (state.activeEvent === 'fillLong' && !g.parts.fillLong?.tracks.length) return 'fill'
   if (state.activeEvent && g.parts[state.activeEvent]) return state.activeEvent
   const intro = g.parts.intro
-  if (playIntro && state.sectionIndex === 0 && intro && intro.tracks.length > 0 && state.bar <= intro.bars) return 'intro'
+  // A song that follows straight on is already under way: no drummer's intro.
+  if (playIntro && !state.songNo && state.sectionIndex === 0 && intro && intro.tracks.length > 0 && state.bar <= intro.bars) return 'intro'
   if (state.intensity >= 4 && g.parts.mainB && g.parts.mainB.tracks.length > 0) return 'mainB'
   return 'mainA'
 }

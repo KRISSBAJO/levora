@@ -91,7 +91,7 @@ _Every control for running worship, from Play to Panic._
 
 - Play starts at once. Count In plays one or two bars of click first (choose 1 bar or 2 bars).
 - "Start with intro" plays the groove's intro before the main pattern.
-- Stop finishes at the end of the bar, so it never cuts mid-beat.
+- Stop ends the music at once, with a very short fade. For a musical finish, press Ending.
 - Panic stops instantly and clears everything queued.
 
 ### Feel and intensity
@@ -106,6 +106,16 @@ Worship is the gentle feel and Praise the energetic one. Each time signature has
 - Ending: the groove's ending, then stop.
 
 Up Next shows what happens at the next bar, so you can act early.
+
+### From one song to the next
+
+The strip under the song map shows this song, the next one, and what happens in between. Choose it for this song, or press Every song. It is saved with the service, and you can plan it in Setlists too.
+
+- Stop: the song ends and the stage waits.
+- Pad: the song ends into a soft held chord, for talking or prayer. The next song is ready; press Play or Count In and the pad fades out under it.
+- Straight on: the next song starts on the very next beat. When the two speeds are close, a fill slides the tempo and leads into the new key. When they are far apart, the song ends, the pad holds, and one bar is counted in at the new speed.
+- The Pad button holds or releases the chord at any time, even with nothing playing.
+- Ending moves on early in the same way. Stop and Panic end the pad as well.
 
 ### The band
 
@@ -123,7 +133,7 @@ With a service loaded, the top shows the song and the section bar its arrangemen
 | Key or words | What it does |
 |---|---|
 | `Space` | Play |
-| `S` | Stop (at the end of the bar) |
+| `S` | Stop now, with a very short fade |
 | `Esc` | Panic: silence everything now |
 | `C` | Count in |
 | `T` | Tap tempo |
@@ -133,6 +143,7 @@ With a service loaded, the top shows the song and the section bar its arrangemen
 | `R` | Repeat the section |
 | `B` | Break |
 | `E` | Ending |
+| `H` | Hold or release the pad |
 | `K` | Click (metronome) on or off |
 | `L` | Lock or unlock the stage |
 | `M or F11` | Stage mode: the Performance view, full screen |
@@ -177,7 +188,7 @@ Each song keeps its tempo, time signature, key, starting feel and intensity, how
 
 ### Services
 
-A service is the running order for a day: songs, spontaneous worship and notes. Start from a template (Templates tab) or from empty; the slots still to fill are counted at the top. Load on stage sends it to the Live Stage. Services can be exported and imported as .levoraset files to share them.
+A service is the running order for a day: songs, spontaneous worship and notes. Start from a template (Templates tab) or from empty; the slots still to fill are counted at the top. Under each item, choose how it leads into the next: stop, hold a pad, or go straight on. Load on stage sends it to the Live Stage. Services can be exported and imported as .levoraset files to share them.
 
 ### Rehearsal and history
 

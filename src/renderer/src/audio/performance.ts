@@ -4,7 +4,7 @@ import {playScore,trackGain} from './songScore'
 import {themes} from './carolThemes'
 import {accents,type Accent} from './sessionMix'
 import type { TimeSignature } from '@shared/types'
-import { beatMs, beatsPerBar, initialLiveState, liveReducer, type LiveAction, type LiveState } from '../live/stageLogic'
+import { beatMs, beatsPerBar, initialLiveState, liveReducer, padKey, type LiveAction, type LiveState } from '../live/stageLogic'
 import { BandPlayer } from './bandPlayer'
 import type { BassNoteSpec } from './bassVoice'
 import type { KeysNoteSpec } from './keysVoice'
@@ -16,6 +16,9 @@ import { GroovePlayer, upcoming, type GrooveSource } from './grooveEngine'
 import { BeatScheduler } from './scheduler'
 import type { DrumSound } from './synthKit'
 import { createTickSource, type TickSource } from './timer'
+import { detectKey } from '@shared/band/coordination'
+import { moveKey, sameKey, type SongKey } from '@shared/band/flow'
+import { parseChordLine } from '@shared/band/harmony'
 import type { HandBeat } from './handRig'
 import { isCompound } from '@shared/groove'
 
@@ -42,6 +45,8 @@ export interface PerformanceOutput {
   playPerc?(hit: PercHitSpec, time: number): void
   /** Levora's own instruments. */
   playSignature?(note: SignatureNoteSpec, time: number): void
+  /** Holds a soft chord with no beat from `at`, or lets it go. */
+  holdPad?(key: SongKey | null, at: number, fade: number): void
   /** Fades out one musician's sounds at once. */
   silence?(group: string): void
 }
@@ -54,6 +59,8 @@ export interface PerformanceStats {
 
 /** State the operator changes that should show immediately, not on the next beat. */
 const INSTANT_KEYS = [
+  'pad',
+  'onward',
   'director',
   'nextSection',
   'nextFeel',
@@ -124,6 +131,7 @@ export class PerformanceController {
     // The device was rebuilt and its clock restarted: keep the music going from here.
     this.offReset = output.onReset((now) => {
       if (this.scheduler.isRunning) this.scheduler.rebase(now + START_DELAY)
+      if (this.state.pad) this.output.holdPad?.(this.sounding(this.state.pad), now, 1)
     })
   }
 
@@ -154,6 +162,40 @@ export class PerformanceController {
   }
   private tellClock(beat: HandBeat | null): void {
     for (const l of this.clocks) l(beat)
+  }
+
+  /** Told when a song follows on by itself: first as it is worked out, then as it is heard. */
+  private followers = new Set<(when: 'ready' | 'heard') => void>()
+  onFollow(listener: (when: 'ready' | 'heard') => void): () => void {
+    this.followers.add(listener)
+    return () => this.followers.delete(listener)
+  }
+  private tellFollowers(when: 'ready' | 'heard'): void {
+    for (const l of this.followers) l(when)
+  }
+
+  /** A written key as the band sounds it, after the operator's transposition. */
+  sounding(key: SongKey): SongKey {
+    return moveKey(key, this.band.settings.transpose)
+  }
+
+  /** The key a pad would hold now. Free play has none of its own, but the band's chords do. */
+  padKey(state: LiveState): SongKey {
+    const heard = state.songKey ? null : detectKey(parseChordLine(this.band.settings.vamp).flat())
+    return heard ? moveKey({ tonic: heard.tonic, minor: heard.minor }, state.director?.shift ?? 0) : padKey(state)
+  }
+  private homed(before: LiveState, state: LiveState): LiveState {
+    return state.pad && !before.pad && !state.songKey ? { ...state, pad: this.padKey(state) } : state
+  }
+
+  /** Makes the pad follow the state. `before` is the state it last followed. */
+  private syncPad(before: LiveState, at: number): void {
+    const { pad, transport } = this.state
+    if (sameKey(before.pad, pad)) return
+    if (!pad) return this.output.holdPad?.(null, at, transport === 'playing' ? 4 : 2.5)
+    // Coming in under a last chord; into a new key soon enough to count in; or, with time to talk, later and slowly.
+    const [wait, fade] = !before.pad ? [0, 1.6] : transport === 'count-in' ? [0, 1.2] : before.transport === 'playing' ? [6, 5] : [0, 3]
+    this.output.holdPad?.(this.sounding(pad), at + wait, fade)
   }
 
   setMetronome(on: boolean): void {
@@ -200,7 +242,7 @@ export class PerformanceController {
 
   dispatch = (action: LiveAction): void => {
     const before = this.state
-    this.state = liveReducer(this.state, action)
+    this.state = this.homed(before, liveReducer(before, action))
     if (this.state === before) return
     if(action.type==='direct'&&action.command.when==='now'&&!this.state.director?.pending){
       this.band.liveShift=this.state.director?.shift??0
@@ -219,6 +261,7 @@ export class PerformanceController {
           this.lastStop = null
           this.start()
         }
+        this.syncPad(before, this.output.now())
         this.publish(this.state)
         return
       case 'stop':
@@ -231,6 +274,16 @@ export class PerformanceController {
         this.halt(true)
         this.publish(this.state)
         return
+      case 'pad':
+      case 'load-song':
+        if (this.state.pad) {
+          const from = before
+          void this.output.ensureRunning().then(() => { if (this.state.pad) this.syncPad(from, this.output.now()) })
+        } else if (before.pad) {
+          this.syncPad(before, this.output.now())
+          if (this.state.transport === 'stopped') this.output.idle()
+        }
+        // falls through
       default: {
         const instant: Partial<LiveState> = {}
         for (const k of INSTANT_KEYS) (instant as Record<string, unknown>)[k] = this.state[k]
@@ -273,19 +326,28 @@ export class PerformanceController {
   /* ---------- the beat ---------- */
 
   private onBeat(time: number, late: boolean): number | null {
+    const before = this.state
     if (this.firstBeat) {
       this.firstBeat = false
     } else {
-      this.state = liveReducer(this.state, { type: 'tick' })
+      this.state = this.homed(before, liveReducer(before, { type: 'tick' }))
     }
     const state = this.state
+    const followed = state.songNo !== before.songNo
+    if (followed) {
+      // Another song: the band starts afresh. A drummer already filling into it keeps their place.
+      this.band.reset()
+      if (state.transport !== 'playing') this.groove.reset()
+      this.tellFollowers('ready')
+    }
+    this.syncPad(before, time)
     this.band.liveShift=state.director?.shift??0
     this.output.featureLead?.(['sax','flute','bells'].includes(state.director?.active?.cue??''),time)
 
     if (state.transport === 'stopped') {
       // The ending has finished. Let the last crash ring; just stop scheduling.
-      this.showAt(time, state)
-      this.output.idle()
+      this.showAt(time, state, followed)
+      if (!state.pad) this.output.idle()
       this.stats.startedAt = null
       this.tellClock(null)
       return null
@@ -326,16 +388,21 @@ export class PerformanceController {
       playDirector(this.output,this.band,state,time,length,drumGain)
     }
     this.prevBeatState = shown
-    this.showAt(time, shown)
+    this.showAt(time, shown, followed)
     return beatMs(state) / 1000
   }
 
   /** Shows `state` when the beat at `time` reaches the speakers. */
-  private showAt(time: number, state: LiveState): void {
+  private showAt(time: number, state: LiveState, followed = false): void {
     const pattern = state.transport === 'playing' ? this.groove.current : null
     const delayMs = (time + this.output.outputLatency - this.output.now()) * 1000
     const apply = (): void => {
       this.audible = pattern
+      if (followed) {
+        // The song before has ended, for anyone keeping a record, even if the music has not.
+        if (state.transport !== 'stopped') this.publish({ ...this.display, transport: 'stopped' })
+        this.tellFollowers('heard')
+      }
       // Keep anything the operator changed after this beat was scheduled.
       const instant: Partial<LiveState> = {}
       for (const k of INSTANT_KEYS) (instant as Record<string, unknown>)[k] = this.state[k]

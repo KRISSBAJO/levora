@@ -35,7 +35,7 @@ class MemoryStore implements DeviceStore {
 const STATE: RemoteState = {
   transport: 'playing', bpm: 72, timeSignature: '4/4', bar: 3, beat: 2, beatsPerBar: 4, section: 'Verse', sectionBar: 3, sectionBars: 8,
   feel: 'worship', intensity: 2, repeat: false, locked: false, metronome: false, next: 'Chorus in 6 bars', song: 'Way Maker',
-  songIndex: 2, songCount: 5, nextSong: 'Imela', service: 'Sunday'
+  pad: false, songIndex: 2, songCount: 5, nextSong: 'Imela', service: 'Sunday'
 }
 
 let server: RemoteServer

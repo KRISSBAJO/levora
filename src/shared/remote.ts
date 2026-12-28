@@ -63,6 +63,8 @@ export interface RemoteState {
   repeat: boolean
   locked: boolean
   metronome: boolean
+  /** The held chord is sounding. */
+  pad: boolean
   /** What happens next, in words ("Fill next bar"). */
   next: string
   song: string

@@ -17,6 +17,7 @@ export const HARDWARE_ACTIONS = [
   { id: 'repeat', label: 'Repeat' },
   { id: 'build', label: 'Build' },
   { id: 'bring-down', label: 'Bring down' },
+  { id: 'pad', label: 'Pad on/off' },
   { id: 'tap', label: 'Tap tempo' },
   { id: 'next-song', label: 'Next song' },
   { id: 'previous-song', label: 'Previous song' },

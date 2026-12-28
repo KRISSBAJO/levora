@@ -11,6 +11,8 @@ import { playKeysNote, type KeysNoteSpec, type KeysVoiceHandle } from './keysVoi
 import { playOrganNote, RotarySpeaker, type OrganNoteSpec } from './organVoice'
 import { HandRig, type HandBeat, type HandSettings, type LayerSetup } from './handRig'
 import { loadConcert, type ConcertBank } from './concertGrand'
+import { HoldPad } from './holdPad'
+import type { SongKey } from '@shared/band/flow'
 import { playLiveNote, ring, type LiveVoice } from './liveVoice'
 import type { HandSound, Held } from '@shared/band/handKeys'
 import { playPercHit, prepareTalkingDrum, type PercHitSpec } from './percVoice'
@@ -297,6 +299,7 @@ export class AudioEngine {
     this.graph = graph
     this.sessionMix.clear()
     this.rotary = null
+    this.pad = null
     this.hand = null
     this.lastClock = { audio: -1, wall: performance.now() }
 
@@ -472,6 +475,14 @@ export class AudioEngine {
   /** An expression pedal, 0–1. */
   setHandPedal(pedal: number): void {
     this.tuneHand({ pedal })
+  }
+
+  private pad: HoldPad | null = null
+  /** The soft chord held between songs, on the Keys channel; null lets it go. Stop and Panic end it like everything else. */
+  holdPad(key: SongKey | null, at: number, fade: number): void {
+    if (!this.ctx || !this.graph || this.ctx.state === 'closed') return
+    if (key) (this.pad ??= new HoldPad(this.ctx, this.graph.strips.keys.input)).hold(key, at, fade)
+    else this.pad?.release(at, fade)
   }
 
   private concert: ConcertBank = []
@@ -714,7 +725,11 @@ export class AudioEngine {
     }
     this.voices.clear()
     for (const v of byHand) this.voices.add(v)
-    if (!cue) this.endHand(fadeSeconds)
+    if (!cue) {
+      this.endHand(fadeSeconds)
+      this.pad?.close(0.25)
+      this.pad = null
+    }
     this.heldKeys.clear()
     this.setStatus({})
   }
@@ -896,6 +911,8 @@ export class AudioEngine {
     this.voices.clear()
     this.heldKeys.clear()
     this.endHand()
+    this.pad?.close()
+    this.pad = null
     // Bring the master back once everything has gone, ready for the next Play.
     gate.setValueAtTime(0, now + 0.05)
     gate.linearRampToValueAtTime(1, now + 0.08)

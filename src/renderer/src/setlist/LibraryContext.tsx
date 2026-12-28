@@ -4,6 +4,7 @@ import type { Groove } from '@shared/groove'
 import { songItem, type LibraryItem, type LibraryKind, type PerformanceRecord, type ServiceTemplate, type Setlist, type Song } from '@shared/setlist'
 import { bridge } from '../bridge'
 import { useSettings } from '../settings/SettingsContext'
+import type { After } from '@shared/band/flow'
 import type { PerformanceController } from '../audio/performance'
 import { setlistSlots, type SongGrooves, type StageSlot } from '../live/songStage'
 
@@ -29,11 +30,30 @@ export interface LibraryValue {
   stageIndex: number
   /** Loads a service (or none, for free play) at a slot. */
   setStage(setlistId: string, index?: number): void
+  /** What happens when the song on stage ends. */
+  after: After
+  /** Changes it for this song, or for every song in the service. */
+  setAfter(after: After, all?: boolean): void
+  /** The next slot with a song in it, or null. */
+  nextSlot: StageSlot | null
   rehearsal: Rehearsal
   setRehearsal(r: Rehearsal): void
 }
 
 const Ctx = createContext<LibraryValue | null>(null)
+
+interface Wanted {
+  key: string
+  song: StageSlot['song']
+  grooves: SongGrooves | null
+}
+/** A slot as the stage will play it, at the practice tempo when rehearsing. */
+function forStage(slot: StageSlot | null, rehearsal: Rehearsal): Wanted {
+  if (!slot?.song) return { key: 'free', song: null, grooves: null }
+  const scale = rehearsal.on ? rehearsal.tempoPercent / 100 : 1
+  const song = { ...slot.song, bpm: Math.round(slot.song.bpm * scale) }
+  return { key: JSON.stringify([slot.songId, slot.grooves, song]), song, grooves: slot.grooves }
+}
 
 /** Minimum played to count as a performance in the history. */
 const MIN_SECONDS = 5
@@ -126,14 +146,12 @@ export function LibraryProvider({
   )
 
   // What the stage should hold now; applied whenever it is stopped.
-  const wanted = useMemo(() => {
-    if (!slot?.song) return { key: 'free', song: null, grooves: null }
-    const scale = rehearsal.on ? rehearsal.tempoPercent / 100 : 1
-    const song = { ...slot.song, bpm: Math.round(slot.song.bpm * scale) }
-    return { key: JSON.stringify([slot.songId,slot.grooves,song]), song, grooves: slot.grooves }
-  }, [slot, rehearsal])
+  const wanted = useMemo(() => forStage(slot, rehearsal), [slot, rehearsal])
   const wantedRef = useRef(wanted)
-  wantedRef.current = wanted
+  // While a song that followed on by itself is becoming the current one, the old one must not be put back.
+  const moving = useRef<{ index: number; wanted: Wanted } | null>(null)
+  if (moving.current?.index === stageIndex) moving.current = null
+  wantedRef.current = moving.current?.wanted ?? wanted
   const appliedKey = useRef<string | null>(null)
 
   const apply = useCallback(() => {
@@ -149,11 +167,45 @@ export function LibraryProvider({
     if (loaded) apply()
   }, [wanted, loaded, apply])
 
+  /* ---------- from one song to the next ---------- */
+
+  // A single song, or free play, has no saved service to keep this in.
+  const [loose, setLoose] = useState<After>('stop')
+  const saved = !!stageSetlist && !single
+  const after = saved ? (slot?.after ?? 'stop') : loose
+  const setAfter = useCallback((to: After, all = false) => {
+    if (!stageSetlist || single) return setLoose(to)
+    void save('setlist', { ...stageSetlist, items: stageSetlist.items.map((x, i) => (all || i === stageIndex ? { ...x, after: to } : x)) })
+  }, [stageSetlist, single, stageIndex, save])
+  const nextIndex = stageSlots.findIndex((s, i) => i > stageIndex && !!s.song)
+  const nextSlot = stageSlots[nextIndex] ?? null
+  const following = useMemo(() => forStage(nextSlot, rehearsal), [nextSlot, rehearsal])
+  useEffect(() => {
+    controller?.dispatch({ type: 'onward', onward: { after, song: following.song } })
+  }, [controller, after, following, stageIndex])
+  const followRef = useRef({ nextIndex, nextSlot, following, id: '', setStage })
+  followRef.current = { nextIndex, nextSlot, following, id: stageSetlist?.id ?? '', setStage }
+  useEffect(() => controller?.onFollow((when) => {
+    const f = followRef.current
+    if (!f.nextSlot) return
+    if (when === 'ready') {
+      // Its grooves are needed for the very next bar.
+      songGroovesRef.current = f.following.grooves
+      appliedKey.current = f.following.key
+    } else {
+      moving.current = { index: f.nextIndex, wanted: f.following }
+      wantedRef.current = f.following
+      meta.current = { ...meta.current, songId: f.nextSlot.songId, title: f.nextSlot.song?.title ?? '' }
+      f.setStage(f.id, f.nextIndex)
+    }
+  }), [controller, songGroovesRef])
+
   // History, and anything changed while a song was playing, once the stage stops.
   const meta = useRef({ songId: '', title: '', setlistId: '', setlistName: '', rehearsal: false })
+  const shown = moving.current ? stageSlots[moving.current.index] : slot
   meta.current = {
-    songId: slot?.songId ?? '',
-    title: slot?.song?.title ?? 'Free play',
+    songId: shown?.songId ?? '',
+    title: shown?.song?.title ?? 'Free play',
     setlistId: stageSetlist?.id ?? '',
     setlistName: stageSetlist?.name ?? '',
     rehearsal: rehearsal.on
@@ -208,6 +260,9 @@ export function LibraryProvider({
     stageSlots,
     stageIndex,
     setStage,
+    after,
+    setAfter,
+    nextSlot,
     rehearsal,
     setRehearsal
   }

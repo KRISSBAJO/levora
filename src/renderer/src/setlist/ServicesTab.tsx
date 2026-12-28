@@ -1,3 +1,5 @@
+import type { After } from '@shared/band/flow'
+import { AFTER_WORDS } from '../live/SongFlow'
 import { useState } from 'react'
 import {
   SETLIST_FILE_EXTENSION,
@@ -298,8 +300,16 @@ function ServiceEditor({
                       ? 'Spontaneous worship · loops until you move on'
                       : [it.label, song ? formatDuration(itemSeconds(it, songs)) : 'No song yet'].filter(Boolean).join(' · ')}
                   </span>
+                  {i < draft.items.length - 1 && (
+                    <select aria-label={`After item ${n}`} title={AFTER_WORDS[it.after ?? 'stop'].hint} value={it.after ?? 'stop'}
+                      onChange={(e) => setItem(i, { after: e.target.value as After })} className={`${smallInput} ml-auto shrink-0`}>
+                      <option value="stop">Then stop</option>
+                      <option value="pad">Then hold a pad</option>
+                      <option value="straight">Then straight on</option>
+                    </select>
+                  )}
                   {song && (
-                    <button type="button" className="ml-auto shrink-0 rounded-lg px-2 py-0.5 hover:bg-raised hover:text-text" onClick={() => onSongs(song.id)}>
+                    <button type="button" className={`${i < draft.items.length - 1 ? '' : 'ml-auto'} shrink-0 rounded-lg px-2 py-0.5 hover:bg-raised hover:text-text`} onClick={() => onSongs(song.id)}>
                       Arrangement
                     </button>
                   )}
@@ -307,7 +317,7 @@ function ServiceEditor({
                     type="button"
                     aria-label={`Remove item ${n}`}
                     onClick={() => change((d) => ({ ...d, items: d.items.filter((_, j) => j !== i) }))}
-                    className={`${song ? '' : 'ml-auto'} shrink-0 rounded-lg px-2 py-0.5 hover:bg-raised hover:text-danger`}
+                    className={`${song || i < draft.items.length - 1 ? '' : 'ml-auto'} shrink-0 rounded-lg px-2 py-0.5 hover:bg-raised hover:text-danger`}
                   >
                     Remove
                   </button>

@@ -20,6 +20,7 @@ import { useEngineStatus, useLiveState, usePerformance } from '../audio/Performa
 import type { EngineStatus } from '../audio/engine'
 import type { PerformanceController } from '../audio/performance'
 import { EventButton, FeelButton, Kbd, SongMap, StageButton, SubHeading, pressHandlers } from './stageControls'
+import { SongFlow } from './SongFlow'
 import { PerformanceView } from './PerformanceView'
 import { ShowPicker, StageShow, readShow, saveShow } from './StageShow'
 import {
@@ -165,7 +166,7 @@ function LiveStageView({
       </div>
       <div className="stage-work">
       <div className="stage-inner">
-      {stageMode ? <PerformanceView state={state} dispatch={dispatch} title={state.songTitle || groove || 'Free play'}
+      {stageMode ? <PerformanceView state={state} dispatch={dispatch} flow={<SongFlow state={state} controller={controller}/>} title={state.songTitle || groove || 'Free play'}
         show={show !== 'Off' && active && engine && <StageShow engine={engine} state={state} choice={show}/>}
         drawer={tools && <>
           <ShowPicker choice={show} onChoose={c => { saveShow(c); setShow(c) }}/>
@@ -192,7 +193,7 @@ function LiveStageView({
           <VariationDial state={state} engine={engine} start={controller.upcoming()?.part}/>
           <div className="live-cue">
             <SubHeading>Up next</SubHeading>
-            <strong aria-live="polite">{stopped ? 'Ready to start' : describeNext(state)}</strong>
+            <strong aria-live="polite">{stopped && !state.pad ? 'Ready to start' : describeNext(state)}</strong>
             <UpcomingGroove state={state} controller={controller}/>
             <div className="cue-clock"><span>Bar <b>{state.bar}</b></span><span>Intensity <b>{state.intensity}/5</b></span></div>
           </div>
@@ -200,6 +201,7 @@ function LiveStageView({
 
         </section>
         <SongMap state={state} dispatch={dispatch}/>
+        <SongFlow state={state} controller={controller}/>
         {setup}
         </div>
         <section className="live-desk" aria-label="Play controls"><div className="ld-grid">
@@ -679,6 +681,7 @@ function useStageKeys(
         b: { type: 'event', event: 'break' },
         e: { type: 'event', event: 'ending' },
         r: { type: 'repeat' },
+        h: { type: 'pad' },
         ArrowUp: { type: 'build' },
         ArrowDown: { type: 'bring-down' }
       }

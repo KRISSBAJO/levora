@@ -8,6 +8,7 @@
  * optional feel and intensity, and a saved transition into what follows.
  */
 import { BUILT_IN_PREFIX, type Feel } from './groove'
+import { isAfter, type After } from './band/flow'
 import { MAX_TEMPO, MIN_TEMPO, TIME_SIGNATURES, type TimeSignature } from './types'
 
 export type Transition = 'none' | 'fill' | 'fillLong' | 'break'
@@ -70,6 +71,8 @@ export interface SetlistItem {
   /** Spontaneous worship settings (also the placeholder's suggestion). */
   feel: Feel
   timeSignature: TimeSignature
+  /** How it leads into the next item. Left out: it stops. */
+  after?: After
 }
 
 export interface Setlist {
@@ -236,7 +239,8 @@ function sanitizeItem(input: unknown): SetlistItem {
     label: str(s.label, 80),
     bpm: s.bpm === null || s.bpm === undefined ? null : Math.round(clamp(s.bpm, MIN_TEMPO, MAX_TEMPO, 72)),
     feel: feelOf(s.feel),
-    timeSignature: sigOf(s.timeSignature)
+    timeSignature: sigOf(s.timeSignature),
+    ...(isAfter(s.after) && s.after !== 'stop' ? { after: s.after } : {})
   }
 }
 

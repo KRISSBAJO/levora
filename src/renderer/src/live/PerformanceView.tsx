@@ -13,6 +13,8 @@ interface Props {
   /** The setup tools, or false while the drawer is shut. */
   drawer: ReactNode
   onCloseDrawer(): void
+  /** The strip between this song and the next. */
+  flow: ReactNode
 }
 
 /**
@@ -20,7 +22,7 @@ interface Props {
  * Where we are, how long until it changes, and the buttons that play the service.
  * The buttons never scroll and never move; the drawer opens above them and beside the countdown.
  */
-export function PerformanceView({ state, dispatch, title, show, drawer, onCloseDrawer }: Props) {
+export function PerformanceView({ state, dispatch, title, show, drawer, onCloseDrawer, flow }: Props) {
   const section = state.sections[state.sectionIndex]
   const perBar = beatsPerBar(state.timeSignature)
   const stopped = state.transport === 'stopped'
@@ -39,7 +41,7 @@ export function PerformanceView({ state, dispatch, title, show, drawer, onCloseD
         {!drawer && <ServiceOrder state={state} />}
         <div className="perf-view">{show}<div className="perf-grid">
           <section className="perf-now" aria-label="Current section">
-            <SubHeading>{counting ? 'Count in' : stopped ? 'Ready' : 'Now'}{state.locked && ' · Locked'}</SubHeading>
+            <SubHeading>{counting ? 'Count in' : stopped ? (state.pad ? 'Holding the pad' : 'Ready') : 'Now'}{state.locked && ' · Locked'}</SubHeading>
             <strong className="perf-section" data-long={section.name.length > 8} title={section.name}>{section.name}</strong>
             <p className="perf-song">{title}</p>
             <div className="perf-progress" aria-hidden="true"><i style={{ width: `${Math.min(100, done * 100)}%` }} /></div>
@@ -70,6 +72,7 @@ export function PerformanceView({ state, dispatch, title, show, drawer, onCloseD
         )}
       </div>
       <section className="perf-desk" aria-label="Performance controls">
+        {flow}
         <div className="perf-main">
           <StageButton icon="play" label={counting ? 'Counting in' : stopped ? 'Play' : 'Playing'} shortcut="Space" size="xl"
             state={stopped ? 'idle' : 'go'} disabled={state.locked} onClick={() => dispatch({ type: 'play' })} />

@@ -65,7 +65,8 @@ export function PerformanceProvider({ children }: { children: ReactNode }) {
     // The app is told when a performance runs: screen kept awake, quit asks first.
     let performing = false
     controller.subscribe(() => {
-      const on = controller.getState().transport !== 'stopped'
+      const { transport, pad } = controller.getState()
+      const on = transport !== 'stopped' || !!pad
       if (on) preview.stop()
       if (on !== performing) {
         performing = on

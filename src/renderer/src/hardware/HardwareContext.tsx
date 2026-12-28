@@ -110,6 +110,8 @@ export function HardwareProvider({ children }: { children: ReactNode }) {
         return c.dispatch({ type: 'build' })
       case 'bring-down':
         return c.dispatch({ type: 'bring-down' })
+      case 'pad':
+        return c.dispatch({ type: 'pad' })
       case 'tap':
         return c.dispatch({ type: 'tap', at: performance.now() })
       case 'next-song':

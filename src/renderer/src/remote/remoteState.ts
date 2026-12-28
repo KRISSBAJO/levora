@@ -26,6 +26,7 @@ export function toRemoteState(s: LiveState, service: ServiceInfo | null, metrono
     repeat: s.repeat,
     locked: s.locked,
     metronome,
+    pad: !!s.pad,
     next: describeNext(s),
     song: s.songTitle,
     songIndex: service?.count ? service.index + 1 : 0,

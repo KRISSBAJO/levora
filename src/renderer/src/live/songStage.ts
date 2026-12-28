@@ -1,5 +1,6 @@
 import type { Feel } from '@shared/groove'
 import type { Setlist, SetlistItem, Song } from '@shared/setlist'
+import type { After } from '@shared/band/flow'
 import type { Section, StageSong } from './stageLogic'
 
 /** Grooves a song asks for, by feel ('' = the stage's choice for the time signature). */
@@ -13,6 +14,8 @@ export interface StageSlot {
   songId: string
   /** Shown in the setlist strip. */
   label: string
+  /** What happens when it ends. */
+  after: After
 }
 
 /**
@@ -44,6 +47,7 @@ export function songSections(song: Song): Section[] {
 export function songToStage(song: Song, bpm: number | null = null): StageSong {
   return {
     title: song.title,
+    key: song.key,
     bpm: bpm ?? song.bpm,
     timeSignature: song.timeSignature,
     feel: song.feel,
@@ -75,11 +79,12 @@ export function setlistSlots(setlist: Setlist, songs: Song[]): StageSlot[] {
         song: spontaneousStage(item.label, item.feel, item.bpm ?? 66, item.timeSignature),
         grooves: { worship: '', praise: '' },
         songId: '',
-        label: item.label || 'Spontaneous worship'
+        label: item.label || 'Spontaneous worship',
+        after: item.after ?? 'stop'
       }
     }
     const song = byId.get(item.songId)
-    if (!song) return { song: null, grooves: { worship: '', praise: '' }, songId: '', label: item.label || 'Empty slot' }
-    return { song: songToStage(song, item.bpm), grooves: song.grooves, songId: song.id, label: song.title }
+    if (!song) return { song: null, grooves: { worship: '', praise: '' }, songId: '', label: item.label || 'Empty slot', after: item.after ?? 'stop' }
+    return { song: songToStage(song, item.bpm), grooves: song.grooves, songId: song.id, label: song.title, after: item.after ?? 'stop' }
   })
 }

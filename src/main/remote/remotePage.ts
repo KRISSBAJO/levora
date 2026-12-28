@@ -116,7 +116,8 @@ const HTML = `
         <button id="prev" data-action="previous-song">◀ Song</button>
         <button id="nextSong" data-action="next-song">Song ▶</button>
       </div>
-      <div class="grid g2">
+      <div class="grid g3">
+        <button id="pad" data-action="pad">Pad</button>
         <button data-action="tap">Tap tempo</button>
         <button id="click" data-action="metronome">Click</button>
       </div>
@@ -226,6 +227,7 @@ const JS = `
     $('worship').classList.toggle('on', s.feel === 'worship')
     $('praise').classList.toggle('on', s.feel === 'praise')
     $('repeat').classList.toggle('on', s.repeat)
+    $('pad').classList.toggle('on', s.pad)
     $('click').textContent = s.metronome ? 'Click on' : 'Click off'
     $('click').classList.toggle('on', s.metronome)
     $('prev').disabled = playing || s.songIndex <= 1

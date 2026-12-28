@@ -4,7 +4,7 @@
  * chords a live player plays, and the key heard on the input.
  */
 import { useEffect, useRef, useSyncExternalStore } from 'react'
-import { detectKey, semitonesBetween, transposedKey, type KeyEstimate, type Musician } from '@shared/band/coordination'
+import { detectKey, keyName, semitonesBetween, transposedKey, type KeyEstimate, type Musician } from '@shared/band/coordination'
 import { badChords, parseChordLine, transposeLine } from '@shared/band/harmony'
 import type { BandSettings } from '@shared/band/settings'
 import { Icon } from '../components/Icon'
@@ -23,8 +23,11 @@ export const MUSICIANS: { id: Musician; name: string }[] = [
 ]
 
 /** The key of the chords on the stage now: the song's sections, or the free-play chords. */
-export function chartKey(state: Pick<LiveState, 'sections'>, band: BandSettings): KeyEstimate | null {
-  const lines = state.sections.some((s) => s.chords) ? state.sections.map((s) => s.chords ?? '') : [band.vamp]
+export function chartKey(state: Pick<LiveState, 'sections'> & Partial<Pick<LiveState, 'songKey'>>, band: BandSettings): KeyEstimate | null {
+  const own = state.sections.some((s) => s.chords)
+  // The key written on the song wins over the one its chords suggest.
+  if (own && state.songKey) return { ...state.songKey, name: keyName(state.songKey.tonic, state.songKey.minor), confidence: 1 }
+  const lines = own ? state.sections.map((s) => s.chords ?? '') : [band.vamp]
   return detectKey(lines.flatMap((l) => parseChordLine(l).flat()))
 }
 

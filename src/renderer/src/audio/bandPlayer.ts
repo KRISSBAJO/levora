@@ -15,7 +15,7 @@ import { parseChordLine, transposeLine, type Chord } from '@shared/band/harmony'
 import { signatureBar, type SignatureNote } from '@shared/band/signature'
 import { DEFAULT_BAND, type BandSettings } from '@shared/band/settings'
 import { beatsInBar, isCompound, type Groove, type PartId } from '@shared/groove'
-import type { LiveState } from '../live/stageLogic'
+import { joiningChord, type LiveState } from '../live/stageLogic'
 import { nextBarState } from './grooveEngine'
 
 /** A note for this beat: `at` is in beats from the start of the beat. */
@@ -110,8 +110,10 @@ export class BandPlayer {
   }
 
   /** The chord line for a section: its own, or the free-play vamp when no section has chords; transposed. */
-  chordsFor(state: Pick<LiveState, 'sections' | 'sectionIndex'>, sectionIndex = state.sectionIndex): Chord[][] {
-    const own = state.sections[sectionIndex]?.chords
+  chordsFor(state: Pick<LiveState, 'sections' | 'sectionIndex'> & Partial<Pick<LiveState, 'joining' | 'onward'>>, sectionIndex?: number): Chord[][] {
+    const joining = sectionIndex === undefined ? joiningChord(state) : ''
+    if (joining) return this.parse(joining)
+    const own = state.sections[sectionIndex ?? state.sectionIndex]?.chords
     if (own) return this.parse(own)
     return state.sections.some((s) => s.chords) ? [] : this.parse(this.settings.vamp)
   }
