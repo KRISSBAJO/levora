@@ -3,6 +3,19 @@
 /* Short screens (tablets in landscape, 768 px laptops): the stage tightens so everything, Panic included, stays in view. */
 @custom-variant short (@media (max-height: 860px));
 
+@font-face {
+  font-family: Manrope;
+  src: url('./assets/manrope.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: Instrument;
+  src: url('./assets/instrument.woff2') format('woff2');
+  font-style: italic;
+  font-display: swap;
+}
+
 /* Levora's palette: a night sanctuary lit in royal violet. Every colour is a
    variable, so the light theme is a swap of values, not a second set of classes.
    --warn is for cautions (missing samples, things to check): the accent is

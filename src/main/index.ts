@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, powerSaveBlocker, shell } from 'electron'
+import { app, BrowserWindow, screen, dialog, ipcMain, nativeTheme, powerSaveBlocker, shell } from 'electron'
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
@@ -22,6 +22,7 @@ import { RemoteServer } from './remote/remoteServer'
 import { DeviceRepository } from './remote/deviceRepository'
 import type { RemoteRole, RemoteState } from '@shared/remote'
 
+let displayWindow: BrowserWindow | null = null
 let mainWindow: BrowserWindow | null = null
 let database: LevoraDatabase | null = null
 let settingsRepo: SettingsRepository | null = null
@@ -86,6 +87,7 @@ function createWindow(settings: AppSettings): void {
     }
   })
 
+  mainWindow.once('closed',()=>displayWindow?.destroy())
   mainWindow.once('ready-to-show', () => mainWindow?.show())
 
   // Stage mode can be left with F11 or the OS controls: keep the renderer in step.
@@ -278,6 +280,43 @@ function registerIpc(): void {
   })
   ipcMain.handle(IPC.reportError, (_e, report: ErrorReport) => logError({ ...report, source: 'renderer' }))
   ipcMain.handle(IPC.openDataFolder, () => shell.openPath(app.getPath('userData')))
+  ipcMain.handle(IPC.displayList,event=>{
+    if(!mainWindow||event.sender!==mainWindow.webContents)return []
+    const desk=screen.getDisplayMatching(mainWindow.getBounds()).id
+    return screen.getAllDisplays().map((d,i)=>({id:d.id,operator:d.id===desk,
+      name:(d.label||'Display '+(i+1))+' ('+d.size.width+' x '+d.size.height+')'+(d.id===desk?' - operator':'')}))
+  })
+  ipcMain.handle(IPC.songDisplay, async (event,token:unknown,target?:number)=>{
+    if(mainWindow&&event.sender===mainWindow.webContents&&token==='close'){displayWindow?.destroy();return false}
+    if(!mainWindow||event.sender!==mainWindow.webContents||typeof token!=='string'||!/^[a-f0-9-]{36}$/.test(token))throw Error('Invalid display request')
+    const current=screen.getDisplayMatching(mainWindow.getBounds())
+    const other=screen.getAllDisplays().find(d=>d.id!==current.id&&(target===undefined||target===d.id))
+    if(target!==undefined&&!other&&target!==current.id)throw Error('Display disconnected. Select another monitor.')
+    if(displayWindow&&!displayWindow.isDestroyed())displayWindow.destroy()
+    const win=new BrowserWindow({
+      ...(other?other.bounds:{width:960,height:540}),show:false,backgroundColor:'#000000',
+      title:'Levora - Projection',autoHideMenuBar:true,
+      webPreferences:{sandbox:true,nodeIntegration:false,contextIsolation:true,backgroundThrottling:false}
+    })
+    displayWindow=win
+    win.on('closed',()=>{if(displayWindow===win)displayWindow=null})
+    win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
+    win.webContents.on('will-navigate',event=>event.preventDefault())
+    const hash='/display/'+token
+    try{
+      if(!app.isPackaged&&process.env['ELECTRON_RENDERER_URL'])await win.loadURL(process.env['ELECTRON_RENDERER_URL']+'#'+hash)
+      else await win.loadFile(join(__dirname,'../renderer/index.html'),{hash})
+      if(other){
+          win.setBounds(other.bounds)
+          win.setFullScreen(true)
+          const removed=(_:Electron.Event,d:Electron.Display)=>{if(d.id===other.id&&!win.isDestroyed())win.destroy()}
+          screen.on('display-removed',removed)
+          win.once('closed',()=>screen.removeListener('display-removed',removed))
+        }
+      win.showInactive()
+      return Boolean(other)
+    }catch(error){if(!win.isDestroyed())win.destroy();throw error}
+  })
   ipcMain.handle(IPC.setFullScreen, (_e, on: unknown) => {
     mainWindow?.setFullScreen(on === true)
   })

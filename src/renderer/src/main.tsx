@@ -1,3 +1,4 @@
+import {SongScreen} from './display/SongScreen'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
@@ -19,11 +20,11 @@ window.addEventListener('unhandledrejection', (e) => {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary area="Levora">
-      <SettingsProvider bridge={bridge}>
+      {location.hash.startsWith('#/display/')?<SongScreen/>:<SettingsProvider bridge={bridge}>
         <PerformanceProvider>
           <App />
         </PerformanceProvider>
-      </SettingsProvider>
+      </SettingsProvider>}
     </ErrorBoundary>
   </StrictMode>
 )

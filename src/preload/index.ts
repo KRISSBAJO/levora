@@ -5,6 +5,8 @@ import type { RemoteStatus } from '@shared/remote'
 import type { UpdateStatus } from '@shared/updates'
 
 const bridge: LevoraBridge = {
+  displayList:()=>ipcRenderer.invoke(IPC.displayList),
+  songDisplay:(token,target)=>ipcRenderer.invoke(IPC.songDisplay,token,target),
   getInfo: () => ipcRenderer.invoke(IPC.getInfo),
   getSettings: () => ipcRenderer.invoke(IPC.getSettings),
   updateSettings: (patch) => ipcRenderer.invoke(IPC.updateSettings, patch),

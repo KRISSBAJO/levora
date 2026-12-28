@@ -1,0 +1,78 @@
+/* The gradients are what shows for a blink before the first frame, and all the time on a machine with no WebGL. */
+:where(.cinema){background:#07060c}
+.cinema{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.cinema canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .8s ease}
+.cinema canvas.on{opacity:1}
+.scene-Glory{background:radial-gradient(ellipse 70% 120% at 50% -18%,#ffd68a,#a5551a 32%,#2b1010 66%,#090408)}
+.scene-Heavens{background:radial-gradient(ellipse 90% 40% at 60% 45%,#54256b,#16184f 48%,#03051a)}
+.scene-Northern-Lights{background:linear-gradient(#0a0a2c,#2b1b70 24%,#0f8f62 50%,#04202c 72%,#010509)}
+.scene-Rose-Window{background:repeating-conic-gradient(from 0deg,#1b2ba8 0 14deg,#8b1026 15deg 29deg,#a86a10 30deg 44deg,#3b1373 45deg 59deg)}
+.scene-Living-Water{background:linear-gradient(#36b9bd,#087390 34%,#03315a 70%,#02102b)}
+.scene-Holy-Fire{background:radial-gradient(ellipse 90% 80% at 50% 112%,#ffd070,#e2560f 30%,#55100a 60%,#0a0304)}
+.scene-Cloudbreak{background:radial-gradient(ellipse 60% 60% at 64% 56%,#ffd99a,#d0723f 34%,#4a2f57 66%,#0c1a42)}
+.scene-Royal-Veil{background:repeating-linear-gradient(114deg,#1f0626 0,#6d0c3a 9%,#c4603f 11%,#3a0a4d 19%,#1f0626 26%)}
+
+.scene-Candlelight{background:radial-gradient(ellipse 90% 55% at 50% 88%,#b85c17,#3a1407 50%,#0a0402)}
+.scene-Rainfall{background:linear-gradient(#17323f,#08151f 60%,#1a2125)}
+.scene-Snowfall{background:linear-gradient(#0a1637,#2b456f 62%,#7d93b5 64%,#3d5377)}
+.scene-Liquid-Gold{background:linear-gradient(125deg,#1d0d03,#a8691c 30%,#3b1d06 50%,#d79a3c 68%,#1d0d03)}
+.scene-Prism{background:linear-gradient(120deg,#07070f 15%,#40205e 32%,#1d5b74 46%,#5e5522 58%,#0a0a16 78%)}
+.scene-Marble{background:linear-gradient(115deg,#0a0a0d 46%,#9d6e2c 47%,#111116 48%,#1a1a20)}
+.scene-Bethlehem{background:radial-gradient(circle at 65% 24%,#fff3c9,#4d5389 9%,#141a44 42%,#090c26)}
+.scene-Empty-Tomb{background:radial-gradient(circle at 62% 55%,#ffe0a0 14%,#b86c2c 23%,#26150d 34%,#0c0706)}
+.scene-Chapel-Light{background:linear-gradient(105deg,#0d0d14 25%,#38306b 34%,#6e2a24 48%,#7b5320 60%,#0e0d14 72%)}
+.scene-Golden-Fields{background:linear-gradient(#3b2c47,#c87635 45%,#f0a748 52%,#6d3d12 58%,#1d0e04)}
+.scene-Canvas{background:linear-gradient(130deg,#0b2d38,#11504f 38%,#8f4b1b 66%,#c98d3a)}
+
+.opening{position:absolute;inset:0;overflow:hidden;container-type:size;background:#000;color:#fff;transition:opacity 1.6s ease;animation:opening-in 2.4s ease backwards}
+/* Without this the entrance would hold the opacity and the fade would become a cut. */
+.opening.leaving{animation:none;opacity:0}
+.opening-words{transition:opacity .4s ease}
+.opening.leaving .opening-words{opacity:0}
+.opening-shade{position:absolute;inset:0;background:radial-gradient(ellipse 62% 52% at 50% 50%,#0009,transparent 78%)}
+.opening-words{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:4cqh 7cqw;text-shadow:0 .3cqh 2.4cqh #000a}
+.opening-words img{max-height:13cqh;max-width:30cqw;object-fit:contain;margin-bottom:3cqh;animation:opening-word 1.4s .3s ease both}
+.opening-church{font-family:Manrope,sans-serif;font-weight:600;font-size:clamp(5px,2.9cqh,60px);letter-spacing:.06em;margin:0 0 1.5cqh;animation:opening-word 1.4s .5s ease both}
+.opening h1{font-family:Instrument,Georgia,serif;font-style:italic;font-weight:400;line-height:1.02;letter-spacing:-.025em;margin:0;text-wrap:balance}
+.opening h1 span{display:inline-block;margin-inline:.11em;animation:opening-word 1.5s cubic-bezier(.2,.7,.2,1) both}
+.opening-clock{margin-top:5cqh;display:grid;justify-items:center;gap:2cqh;transition:opacity 1.5s;animation:opening-word 1.4s 1.7s ease both}
+.opening-clock[data-done]{animation:none;opacity:0}
+.opening-clock time{font-family:Manrope,sans-serif;font-weight:300;font-size:11cqh;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.opening-clock i{display:block;width:26cqw;height:max(1px,.35cqh);background:#fff3;border-radius:9px;overflow:hidden}
+.opening-clock b{display:block;height:100%;background:#fff;transform-origin:left;transition:transform .25s linear}
+@keyframes opening-in{from{opacity:0}}
+@keyframes opening-word{from{opacity:0;transform:translateY(.22em);filter:blur(.12em)}}
+@media(prefers-reduced-motion:reduce){.opening,.opening *{animation:none!important}}
+
+.stage-work,.band-work{position:relative}
+.gallery{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;background:var(--bg);color:var(--text);animation:opening-in .25s ease both;container-type:inline-size}
+.gallery>header,.gallery>footer{display:flex;align-items:center;gap:12px;padding:14px 22px;flex:none;flex-wrap:wrap}
+.gallery>header{justify-content:space-between}
+.gallery h2{font-size:22px;font-weight:700;letter-spacing:-.03em;line-height:1.2}
+.gallery header p{color:var(--muted);font-size:13px;margin-top:2px}
+.gallery>footer{border-top:1px solid var(--line);background:var(--surface);justify-content:flex-end}
+.gallery>footer label{display:flex;align-items:center;gap:8px;font-size:13px;margin-right:auto}
+.gallery input[type=checkbox]{accent-color:var(--accent);width:17px;height:17px}
+.gallery-body{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;padding:2px 22px 18px;align-items:start}
+.gallery-stage{display:grid;gap:12px;position:sticky;top:0}
+.gallery-screen{position:relative;aspect-ratio:16/9;width:clamp(260px,calc((100vh - 560px)*16/9),100%);margin-inline:auto;border-radius:12px;overflow:hidden;background:#000}
+.gallery-fields{display:grid;grid-template-columns:1.3fr 1fr;gap:10px}
+.gallery-fields label{display:grid;gap:5px;font-size:12px;font-weight:600;color:var(--muted)}
+.gallery-fields input,.gallery select{min-height:42px;padding:0 12px;border-radius:8px;border:1px solid var(--line-strong);background:var(--raised);color:var(--text);font-size:14px;min-width:0;width:100%}
+.gallery>footer select{width:auto;max-width:300px}
+.gallery-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.gallery-chips span{font-size:12px;font-weight:600;color:var(--muted);margin-right:4px}
+.gallery-chips button,.gallery>footer button,.gallery-close{min-height:36px;padding:0 13px;border-radius:8px;border:1px solid var(--line-strong);background:var(--surface);color:var(--text);font-size:13px;font-weight:600}
+.gallery-chips button[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.gallery button:hover{border-color:var(--accent)}
+.gallery>footer button,.gallery-close{min-height:44px}
+.gallery>footer .gallery-go{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);padding:0 26px;font-size:15px;font-weight:750}
+.gallery-sets{padding:3px 3px 8px}
+.gallery-wall{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:3px}
+.gallery-wall button{position:relative;isolation:isolate;aspect-ratio:16/9;border-radius:10px;overflow:hidden;color:#fff;text-align:left;border:0}
+.gallery-wall button span{position:absolute;inset:auto 0 0;padding:26px 11px 9px;font-size:11px;line-height:1.35;background:linear-gradient(transparent,#000c)}
+.gallery-wall strong{display:block;font-size:14px;font-weight:700}
+.gallery-wall button[aria-pressed=true]{outline:3px solid var(--accent);outline-offset:-3px}
+.gallery-wall button[aria-pressed=true] .cinema{inset:3px;border-radius:7px}
+.gallery button:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+@container(max-width:760px){.gallery-body{grid-template-columns:minmax(0,1fr)}.gallery-stage{position:static}.gallery-fields{grid-template-columns:1fr}}

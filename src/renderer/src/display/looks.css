@@ -1,0 +1,41 @@
+.slide-face{position:relative;isolation:isolate;box-sizing:border-box}
+.scene{position:absolute;inset:0;overflow:hidden;background:#000 center no-repeat;pointer-events:none;z-index:-1}
+.scene>*{position:absolute;inset:0;display:block}
+.scene>span{background:black}
+.scene-Sapphire{background:radial-gradient(ellipse at 10% 110%,#207abe,transparent 62%),linear-gradient(135deg,#10152c,#132562 65%,#040923)}
+.scene-Royal{background:radial-gradient(ellipse at 70% -20%,#b46df5,transparent 70%),linear-gradient(15deg,#100720,#401370)}
+.scene-Merlot{background:radial-gradient(ellipse at 0 0,#db614c,transparent 52%),linear-gradient(125deg,#751939,#190915)}
+.scene-Sanctuary{background:radial-gradient(ellipse at 50% 120%,#e9ae54,#59351e 42%,#110e13 83%)}
+.scene-Dawn{background:linear-gradient(#251d56,#985581 54%,#ffb466 83%,#532c3e)}
+.scene-Evergreen{background:radial-gradient(ellipse at 0 100%,#2aa487,transparent 64%),linear-gradient(155deg,#002125,#093b39)}
+.scene-Vellum{background:radial-gradient(#fffdf5,#e8d3ae)}
+.scene-Horizon{background:linear-gradient(#030e25,#245e83 62%,#d69d66 82%,#20314d)}
+.scene-Calvary{background:radial-gradient(ellipse at 77% 33%,#e4b575,#63434a 25%,#151324 68%)}
+.scene-Aurora{background:#060c28}
+.scene-Embers{background:radial-gradient(ellipse at 40% 120%,#e95e1c,#5e1920 33%,#140810 75%)}
+.scene-Starlight{background:radial-gradient(ellipse at 80% 90%,#4a4c94,#0f244b 40%,#030716)}
+.scene-Bokeh{background:linear-gradient(135deg,#4f1e34,#140a25 55%,#68361b)}
+.scene-Rays{background:linear-gradient(120deg,#131137,#196483)}
+.scene-Tide{background:linear-gradient(#080d27,#007687)}
+.scene-Silk{background:#160727}
+.slide-logo{position:absolute;top:2cqh;max-width:18cqw;object-fit:contain}
+.slide-credit{line-height:1.2;font-weight:600;text-wrap:balance}
+.look-tabs,.look-editor nav,.look-monitor .screen-actions{display:flex;gap:5px;flex-wrap:wrap}
+.look-tabs button,.look-editor nav button{flex:auto;text-transform:capitalize}
+.look-monitor{position:sticky;top:0;background:var(--surface);padding-block:8px;z-index:3;display:grid;gap:10px}
+.look-monitor .screen-pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.look-editor{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.look-editor label{display:flex;align-items:center;gap:8px;font-size:13px}
+.look-editor input,.look-editor select{min-width:0;max-width:100%;accent-color:var(--accent)}
+.look-editor input:not([type]),.voice-import input[type=password]{background:var(--raised);color:var(--text);padding:9px;border:1px solid var(--line-strong);border-radius:7px}
+.look-editor input:not([type=checkbox]):not([type=color]){flex:1}
+.look-editor output{min-width:4ch;text-align:right;color:var(--accent)}
+/* Big enough to judge a display before the room sees it. */
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:9px}
+.screen-dock .projection-panel .swatches button{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:16/9;height:auto;padding:0;border:0;border-radius:9px;display:flex;align-items:end;color:white}
+.swatches button>span{background:linear-gradient(transparent,#000c);width:100%;text-align:left;padding:24px 10px 8px;font-size:13px;font-weight:700;line-height:1.2}
+.look-sets{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.look-sets small{opacity:.65;font-weight:600;margin-left:3px}
+.swatches button[aria-pressed=true]{outline:3px solid var(--accent);outline-offset:1px}
+.swatches button:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+@media(max-height:640px){.look-monitor{position:static}}

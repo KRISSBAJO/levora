@@ -167,6 +167,11 @@ export interface LevoraBridge {
   /** Opens a file dialog and reads a text file; null if cancelled. */
   openTextFile(opts: { extension: string; filterName: string }): Promise<{ name: string; text: string } | null>
   /** Full screen for stage mode. */
+  // The lyric screen. Without transcribe or assembly the voice tools stay hidden.
+  transcribe?(audio:Float32Array):Promise<{seconds:number;text:string}[]>
+  assembly?(audio:Uint8Array,key:string,provider:'AssemblyAI'|'Deepgram'):Promise<{seconds:number;text:string}[]>
+  displayList?():Promise<{id:number;name:string;operator:boolean}[]>
+  songDisplay?(token:string,target?:number):Promise<boolean>
   setFullScreen(on: boolean): Promise<void>
   /** Called when full screen changes, including from the OS (F11, window controls). */
   onFullScreenChange(listener: (on: boolean) => void): () => void
@@ -247,6 +252,8 @@ export const IPC = {
   clearPerformances: 'levora:history:clear',
   saveTextFile: 'levora:file:save-text',
   openTextFile: 'levora:file:open-text',
+  displayList:'levora:display-list',
+  songDisplay: 'levora:song-display',
   setFullScreen: 'levora:window:set-full-screen',
   fullScreenChanged: 'levora:window:full-screen-changed',
   setPerforming: 'levora:performance:set-performing',
