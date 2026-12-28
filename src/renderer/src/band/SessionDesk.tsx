@@ -2,9 +2,9 @@ import {useEffect,useState} from 'react'
 import {channels,leads,type Mix} from '../audio/sessionMix'
 import {usePerformance,useStageTransport} from '../audio/PerformanceContext'
 import type {BandSettings} from '@shared/band/settings'
-import './desk.css'
 
-export function SessionDesk({band,locked=false,stage=false,strings=false}:{band:BandSettings;locked?:boolean;stage?:boolean;strings?:boolean}){
+/** The channels a band is using now, with the levels, mutes and solos kept for that desk. */
+export function useSessionDesk(band:BandSettings,stage=false,strings=false){
   const perf=usePerformance()
   const faders=perf?.engine.sessionMix
   const desk=stage?'stage':'studio'
@@ -34,18 +34,5 @@ export function SessionDesk({band,locked=false,stage=false,strings=false}:{band:
     const ids=selected.split(',')
     faders?.put(desk,Object.fromEntries(Object.entries(mix).filter(([id])=>ids.includes(id))))
   },[faders,desk,mix,selected])
-  return <details className="session-desk" open={!stage}>
-    <summary>Live mix · {visible.length} channels {visible.some(([id])=>mix[id]?.solo)?' · SOLO':''}</summary>
-    <div className="desk-grid">{visible.map(([id,name])=>{
-      const row=mix[id]??{gain:1,mute:false,solo:false}
-      const change=(delta:Partial<typeof row>)=>setMix(prev=>({...prev,[id]:{...row,...delta}}))
-      return <div key={id}><strong>{id==='talking'?'Talking drum':name}</strong>
-        <output>{Math.round(row.gain*100)}%</output>
-        <button type="button" disabled={locked} aria-label={'Mute '+name} aria-pressed={row.mute} onClick={()=>change({mute:!row.mute})}>M</button>
-        <button type="button" disabled={locked} aria-label={'Solo '+name} aria-pressed={row.solo} onClick={()=>change({solo:!row.solo})}>S</button>
-        <input type="range" disabled={locked} min="0" max="1.25" step=".01" value={row.gain} aria-label={name+' level'} onChange={e=>change({gain:Number(e.target.value)})}/>
-      </div>
-    })}</div>
-    <button className="tool" disabled={locked} onClick={()=>setMix({})}>Reset mix</button> · M mute · S solo · Session only
-  </details>
+  return {visible,mix,setMix}
 }

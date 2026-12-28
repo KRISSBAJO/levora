@@ -28,7 +28,7 @@ export function VideoReference({song}:{song:typeof praiseTitles[number]}){
     }catch{report('Unable to save on this device.')}
   }
   return <div>
-    <p>Reference only. Preview on YouTube. To extract music, choose your own audio file in Beat &amp; Band → Full-song analysis.</p>
+    <p>Reference only. Preview on YouTube. To work on the music, choose your own audio file in Beat &amp; Band → My recording.</p>
     <div className="arr-band">
       <input type="url" style={{flex:'1 1 220px',minWidth:0}} aria-label={'YouTube link for '+song.title}
         placeholder="Paste a YouTube video link" value={value} onChange={e=>{setValue(e.target.value);report('')}}/>
@@ -42,11 +42,10 @@ export function VideoReference({song}:{song:typeof praiseTitles[number]}){
 
 export function VideoLibrary(){
   const [song,setSong]=useState(praiseTitles[0])
-  return <details>
-    <summary>YouTube references · African songs</summary>
+  return <div>
     <select aria-label="Reference song" value={song.id} onChange={e=>setSong(praiseTitles[+e.target.value-1])}>
       {praiseTitles.map(s=><option key={s.id} value={s.id}>{s.title}</option>)}
     </select>
     <VideoReference key={song.id} song={song}/>
-  </details>
+  </div>
 }

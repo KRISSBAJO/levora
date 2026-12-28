@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { describeAction } from '@shared/ai/director'
 import type { AiMode, AiSettings, InputChannel } from '@shared/ai/settings'
 import { VOICE_CUES, type CueMatch } from '@shared/ai/voice'
@@ -6,18 +6,24 @@ import { recommendGrooves, makeVariation, VARIATION_LABEL, type VariationKind } 
 import { estimateTempo, onsetsFromSamples, type TempoEstimate } from '@shared/ai/tempo'
 import { INSTRUMENTS, type InstrumentId } from '@shared/kit'
 import { GENRE_LABEL, PART_LABEL, presentParts, type Groove, type PartId } from '@shared/groove'
-import { usePerformance, useGrooves, useLiveState } from '../audio/PerformanceContext'
+import { usePerformance, useGrooves, useLiveState, usePreviewPlaying } from '../audio/PerformanceContext'
+import { BandIcon, type BandIconName } from '../band/BandIcon'
+import { Choices, More } from '../band/parts'
 import { bridge } from '../bridge'
+import { Icon, type IconName } from '../components/Icon'
+import { styleArt } from '../groove/styleArt'
 import { useSettings } from '../settings/SettingsContext'
 import { useAi, useDirector, useListening } from './AiContext'
 import { listInputs, type InputDevice } from './listeningEngine'
+import '../band/musicians.css'
+import './ai.css'
 
 type Tab = 'drummer' | 'listening' | 'voice' | 'assist'
-const TABS: Array<{ id: Tab; label: string }> = [
-  { id: 'drummer', label: 'Drummer' },
-  { id: 'listening', label: 'Listening' },
-  { id: 'voice', label: 'Voice cues' },
-  { id: 'assist', label: 'Grooves & fills' }
+const TABS: Array<{ id: Tab; label: string; icon: BandIconName }> = [
+  { id: 'drummer', label: 'Drummer', icon: 'snare' },
+  { id: 'listening', label: 'Listening', icon: 'mic' },
+  { id: 'voice', label: 'Voice cues', icon: 'speech' },
+  { id: 'assist', label: 'Grooves & fills', icon: 'dice' }
 ]
 const KEY = 'levora.ai.tab'
 
@@ -32,27 +38,16 @@ export function AiPage() {
     setTabState(t)
   }
   return (
-    <div className="mx-auto flex max-w-6xl flex-col px-6 py-8 lg:px-10">
-      <h1 className="text-3xl font-semibold tracking-tight">AI Assistant</h1>
-      <p className="mt-2 max-w-3xl text-muted">
-        A drummer that listens to the band and the worship leader and helps, while you stay in control. It works offline, never stops the
-        music and never overrides Stop or Panic.
-      </p>
-      <div role="tablist" aria-label="AI Assistant" className="mt-6 flex flex-wrap gap-1.5">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
-            className={`min-h-10 rounded-xl px-4 text-sm font-semibold ${tab === t.id ? 'bg-accent text-accent-ink' : 'border border-line hover:bg-raised'}`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-      <div className="mt-6" role="tabpanel" aria-label={TABS.find((t) => t.id === tab)!.label}>
+    <div className="musicians ai-page">
+      <header>
+        <h1>AI Assistant</h1>
+        <div role="tablist" aria-label="AI Assistant" className="mus-tabs">
+          {TABS.map((t) => (
+            <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}><BandIcon name={t.icon} size={18} />{t.label}</button>
+          ))}
+        </div>
+      </header>
+      <div role="tabpanel" aria-label={TABS.find((t) => t.id === tab)!.label} className="ai-panel">
         {tab === 'drummer' ? <DrummerTab /> : tab === 'listening' ? <ListeningTab /> : tab === 'voice' ? <VoiceTab /> : <AssistTab />}
       </div>
     </div>
@@ -64,49 +59,17 @@ function useAiSettings(): [AiSettings | null, (patch: Partial<AiSettings>) => vo
   return [settings?.ai ?? null, (patch) => settings && void update({ ai: { ...settings.ai, ...patch } })]
 }
 
-function Card({ title, hint, children }: { title: string; hint?: ReactNode; children: ReactNode }) {
-  return (
-    <section aria-label={title} className="rounded-2xl border border-line bg-surface p-5">
-      <h2 className="font-semibold">{title}</h2>
-      {hint && <p className="mt-1 text-sm text-muted">{hint}</p>}
-      <div className="mt-4">{children}</div>
-    </section>
-  )
-}
-
-function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange(v: boolean): void }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={() => onChange(!checked)}
-      className={`h-7 w-12 shrink-0 rounded-full p-0.5 transition-colors ${checked ? 'bg-accent' : 'bg-raised'}`}
-    >
-      <span className={`block size-6 rounded-full bg-white transition-transform ${checked ? 'translate-x-5' : ''}`} />
-    </button>
-  )
-}
-
-function Row({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 py-3">
-      <div className="min-w-0">
-        <div className="font-medium">{title}</div>
-        {hint && <p className="max-w-xl text-sm text-muted">{hint}</p>}
-      </div>
-      {children}
-    </div>
-  )
+/** Listening and voice need the AI on: one tap, and it only suggests. */
+function TurnOn({ set }: { set(patch: Partial<AiSettings>): void }) {
+  return <button type="button" className="ai-turn-on" onClick={() => set({ mode: 'suggest' })}><BandIcon name="power" size={18} />Turn the AI on</button>
 }
 
 /* ---------- Drummer ---------- */
 
-const MODES: Array<{ id: AiMode; label: string; text: string }> = [
-  { id: 'off', label: 'Off', text: 'The drummer plays only what you press.' },
-  { id: 'suggest', label: 'Suggest', text: 'It proposes changes on the stage; you tap “Do it”.' },
-  { id: 'auto', label: 'Auto', text: 'It makes the changes it is sure of, and proposes the rest.' }
+const MODES: Array<{ id: AiMode; label: string; short: string; text: string; icon: BandIconName }> = [
+  { id: 'off', label: 'Off', short: 'You do it all', text: 'The drummer plays only what you press.', icon: 'power' },
+  { id: 'suggest', label: 'Suggest', short: 'It asks, you tap', text: 'It proposes changes on the stage; you tap “Do it”.', icon: 'tap' },
+  { id: 'auto', label: 'Auto', short: 'It plays along', text: 'It makes the changes it is sure of, and proposes the rest.', icon: 'auto' }
 ]
 
 function DrummerTab() {
@@ -114,109 +77,59 @@ function DrummerTab() {
   const d = useDirector()
   const ctx = useAi()
   if (!ai) return null
-  return (
-    <div className="grid gap-5 lg:grid-cols-[1.2fr_1fr]">
-      <div className="flex flex-col gap-5">
-        <Card title="How much the AI may do">
-          <div role="radiogroup" aria-label="AI mode" className="grid gap-2 sm:grid-cols-3">
-            {MODES.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                role="radio"
-                aria-checked={ai.mode === m.id}
-                onClick={() => set({ mode: m.id })}
-                className={`rounded-xl border p-3 text-left ${ai.mode === m.id ? 'border-accent bg-accent-soft' : 'border-line hover:bg-raised'}`}
-              >
-                <div className="font-semibold">{m.label}</div>
-                <div className="mt-1 text-xs text-muted">{m.text}</div>
-              </button>
-            ))}
-          </div>
-          <div className="mt-2 divide-y divide-line">
-            <Row title="Sure enough to act alone" hint="In Auto, changes below this confidence are only suggested.">
-              <label className="flex items-center gap-3">
-                <input
-                  type="range"
-                  aria-label="Confidence needed"
-                  min={0.5}
-                  max={0.99}
-                  step={0.01}
-                  value={ai.threshold}
-                  onChange={(e) => set({ threshold: Number(e.target.value) })}
-                  className="w-40"
-                />
-                <span className="w-12 text-right font-semibold tabular-nums">{Math.round(ai.threshold * 100)} %</span>
-              </label>
-            </Row>
-            <Row title="Follow the band's tempo" hint="Eases the drums towards the tempo it hears, at most 2 BPM a bar.">
-              <Switch label="Follow the band's tempo" checked={ai.followTempo} onChange={(v) => set({ followTempo: v })} />
-            </Row>
-            <Row title="Furthest from the song's tempo" hint="It never follows the band further than this.">
-              <select
-                aria-label="Furthest tempo change"
-                value={ai.maxTempoDrift}
-                onChange={(e) => set({ maxTempoDrift: Number(e.target.value) })}
-                className="h-10 rounded-xl border border-line bg-raised px-3 font-semibold"
-              >
-                {[3, 5, 8, 12, 15, 20].map((n) => (
-                  <option key={n} value={n}>
-                    ± {n} %
-                  </option>
-                ))}
-              </select>
-            </Row>
-            <Row
-              title="Musical humanization"
-              hint="Kick on the grid, backbeat laid back in worship, hi-hat hand accents, slow timing drift: played like a person, not at random. Works with the AI off."
-            >
-              <Switch label="Musical humanization" checked={ai.smartHumanize} onChange={(v) => set({ smartHumanize: v })} />
-            </Row>
-          </div>
-        </Card>
-        <Card title="You stay in control">
-          <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted">
-            <li>Anything you press wins: the AI keeps out of that kind of change for 10 seconds.</li>
-            <li>The AI never stops the music, never presses Panic and never unlocks the stage.</li>
-            <li>After Stop or Panic it stays quiet until you start playing again.</li>
-            <li>“AI off” on the stage switches it off at once.</li>
-          </ul>
-        </Card>
-      </div>
-      <Card title="What the AI did" hint={d.dormant ? 'Paused after Stop or Panic.' : undefined}>
-        {d.suggestions.length > 0 && (
-          <ul className="mb-3 flex flex-col gap-2">
-            {d.suggestions.map((s) => (
-              <li key={s.id} className="flex items-center gap-2 rounded-xl border border-accent/50 p-2 text-sm">
-                <span className="font-semibold">{s.label}</span>
-                <span className="min-w-0 flex-1 truncate text-muted">{s.reason}</span>
-                <button type="button" onClick={() => ctx?.accept(s.id)} className="rounded-lg bg-accent px-2.5 py-1 text-xs font-bold text-accent-ink">
-                  Do it
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {d.log.length === 0 ? (
-          <p className="text-sm text-muted">Nothing yet. Turn the AI on and play.</p>
-        ) : (
-          <ol aria-label="AI activity" className="flex max-h-[28rem] flex-col gap-1 overflow-y-auto text-sm">
-            {d.log.map((l, i) => (
-              <li key={i} className="flex gap-2">
-                <span className="w-20 shrink-0 text-xs text-muted tabular-nums">
-                  {new Date(l.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
-                </span>
-                <span className={l.kind === 'auto' ? 'text-accent' : l.kind === 'override' ? 'text-danger' : ''}>{l.text}</span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </Card>
+  return <>
+    <div role="radiogroup" aria-label="AI mode" className="ai-modes">
+      {MODES.map((m) => (
+        <button key={m.id} type="button" role="radio" aria-checked={ai.mode === m.id} data-mode={m.id} title={m.text} onClick={() => set({ mode: m.id })}>
+          <span className="ai-mode-icon"><BandIcon name={m.icon} size={26} /></span>
+          <strong>{m.label}</strong><small>{m.short}</small>
+        </button>
+      ))}
     </div>
-  )
+    <p className="ai-safe"><Icon name="lock" size={16} />You are always in charge. Stop, Panic and anything you press win.</p>
+    <section aria-label="How it plays" className="ai-row">
+      <button type="button" role="switch" className="mus-toggle" aria-label="Follow the band's tempo" aria-checked={ai.followTempo} title="Eases the drums towards the tempo it hears, at most 2 BPM a bar"
+        onClick={() => set({ followTempo: !ai.followTempo })}><Icon name="metronome" size={18} />Follow the tempo</button>
+      <button type="button" role="switch" className="mus-toggle" aria-label="Musical humanization" aria-checked={ai.smartHumanize} title="Plays like a person: a relaxed backbeat and natural hands. Works with the AI off."
+        onClick={() => set({ smartHumanize: !ai.smartHumanize })}><BandIcon name="finger" size={18} />Human touch</button>
+      <More label="Fine-tune">
+        <div className="ai-tune">
+          <label title="In Auto, anything it is less sure of is only suggested"><span>How sure before it acts</span>
+            <input type="range" aria-label="Confidence needed" min={0.5} max={0.99} step={0.01} value={ai.threshold} onChange={(e) => set({ threshold: Number(e.target.value) })} />
+            <strong>{Math.round(ai.threshold * 100)}%</strong></label>
+          <label title="It never follows the band further than this"><span>Tempo can move up to</span>
+            <select aria-label="Furthest tempo change" value={ai.maxTempoDrift} onChange={(e) => set({ maxTempoDrift: Number(e.target.value) })}>
+              {[...new Set([3, 5, 8, 12, 15, 20, ai.maxTempoDrift])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>± {n}%</option>)}
+            </select></label>
+        </div>
+      </More>
+    </section>
+    {(d.suggestions.length > 0 || d.log.length > 0) && (
+      <section aria-label="What the AI did" className="ai-did">
+        <h2>What the AI did{d.dormant && <small>Paused until you play</small>}</h2>
+        {d.suggestions.map((s) => (
+          <div key={s.id} className="ai-suggestion">
+            <strong>{s.label}</strong><small>{s.reason}</small>
+            <button type="button" onClick={() => ctx?.accept(s.id)}><Icon name="check" size={16} />Do it</button>
+          </div>
+        ))}
+        {d.log.length > 0 && <ol aria-label="AI activity">
+          {d.log.map((l, i) => (
+            <li key={i} data-kind={l.kind}><time>{new Date(l.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>{l.text}</li>
+          ))}
+        </ol>}
+      </section>
+    )}
+  </>
 }
 
 /* ---------- Listening ---------- */
+
+const CHANNELS: { id: InputChannel; name: string; description: string }[] = [
+  { id: 'mix', name: 'Both', description: 'Both channels, mixed' },
+  { id: 'left', name: 'Left', description: 'Left, or input 1 on an interface' },
+  { id: 'right', name: 'Right', description: 'Right, or input 2 on an interface' }
+]
 
 function ListeningTab() {
   const [ai, set] = useAiSettings()
@@ -226,114 +139,49 @@ function ListeningTab() {
     void listInputs().then(setInputs, () => setInputs([]))
   }, [status.state])
   if (!ai) return null
+  const waiting = ai.mode === 'off' && ai.listen && status.state !== 'listening'
+  const says = waiting ? 'The AI is off'
+    : status.state === 'listening' ? (snap?.active ? 'Listening' : 'Listening. Play something.')
+      : status.state === 'starting' ? 'Starting…'
+        : status.state === 'error' ? status.message
+          : 'Tap to listen to the band'
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
-      <Card
-        title="Input"
-        hint="A microphone in the room, or the keyboard's line output into an audio interface. Levora only analyses it; it is never played through the speakers."
-      >
-        <div className="divide-y divide-line">
-          <Row title="Listen to the band">
-            <Switch label="Listen to the band" checked={ai.listen} onChange={(v) => set({ listen: v })} />
-          </Row>
-          <Row title="Input">
-            <select
-              aria-label="Input device"
-              value={ai.inputDeviceId}
-              onChange={(e) => set({ inputDeviceId: e.target.value })}
-              className="h-10 max-w-64 rounded-xl border border-line bg-raised px-3"
-            >
-              <option value="">Default input</option>
-              {inputs
-                .filter((i) => i.id !== 'default' && i.id !== '')
-                .map((i) => (
-                  <option key={i.id} value={i.id}>
-                    {i.label}
-                  </option>
-                ))}
-            </select>
-          </Row>
-          <Row title="Channel" hint="On an interface, the keyboard is often on one side only.">
-            <select
-              aria-label="Input channel"
-              value={ai.inputChannel}
-              onChange={(e) => set({ inputChannel: e.target.value as InputChannel })}
-              className="h-10 rounded-xl border border-line bg-raised px-3"
-            >
-              <option value="mix">Both (mix)</option>
-              <option value="left">Left / input 1</option>
-              <option value="right">Right / input 2</option>
-            </select>
-          </Row>
+    <div className="ai-listen">
+      <button type="button" role="switch" aria-label="Listen to the band" aria-checked={ai.listen} className="ai-mic" data-live={status.state === 'listening'}
+        style={{ '--level': snap ? snap.energy : 0 } as CSSProperties} onClick={() => set({ listen: !ai.listen })}><BandIcon name="mic" size={64} /></button>
+      <p role="status" data-error={status.state === 'error'}>{says}</p>
+      {waiting && <TurnOn set={set} />}
+      {snap && (
+        <div className="ai-hears" aria-label="What it hears">
+          <div title={snap.tempo ? `${Math.round(snap.tempo.confidence * 100)}% sure` : 'Needs a few bars'}><Icon name="metronome" size={22} /><strong>{snap.tempo ? Math.round(snap.tempo.bpm) : '–'}</strong><small>Tempo</small></div>
+          <div title={snap.calibrated ? (snap.trend > 0 ? 'Rising' : snap.trend < 0 ? 'Falling' : 'Steady') : 'Still learning your soft and loud'}>
+            <span className="ai-bars" role="meter" aria-label="Energy" aria-valuenow={snap.energy} aria-valuemin={0} aria-valuemax={1}>{[1, 2, 3, 4, 5].map((n) => <i key={n} data-on={snap.energyLevel >= n} />)}</span>
+            <strong>{snap.energyLevel}{snap.calibrated && snap.trend !== 0 && <Icon name={snap.trend > 0 ? 'up' : 'down'} size={18} />}</strong><small>Energy</small></div>
+          <div title={`${snap.onsetsPerSecond.toFixed(1)} notes a second`}><Beat at={snap.lastOnset} /><strong>{Math.round(snap.levelDb)}</strong><small>Level, dB</small></div>
         </div>
-        <p role="status" className={`mt-3 text-sm ${status.state === 'error' ? 'text-danger' : 'text-muted'}`}>
-          {ai.mode === 'off' && ai.listen
-            ? 'Turn the AI on (Drummer tab) to start listening.'
-            : status.state === 'listening'
-              ? `Listening to ${status.label}.`
-              : status.state === 'starting'
-                ? 'Starting…'
-                : status.state === 'error'
-                  ? status.message
-                  : 'Not listening.'}
-        </p>
-      </Card>
-      <Card title="What it hears">
-        {snap ? (
-          <div className="grid grid-cols-2 gap-4">
-            <Stat
-              label="Tempo"
-              value={snap.tempo ? snap.tempo.bpm.toFixed(1) : '—'}
-              sub={snap.tempo ? `${Math.round(snap.tempo.confidence * 100)} % sure` : 'needs a few bars'}
-            />
-            <Stat
-              label="Energy"
-              value={`${snap.energyLevel}/5`}
-              sub={snap.calibrated ? (snap.trend > 0 ? 'rising' : snap.trend < 0 ? 'falling' : 'steady') : 'learning soft and loud'}
-            />
-            <Stat label="Level" value={`${Math.round(snap.levelDb)} dB`} sub={snap.active ? 'playing' : 'quiet'} />
-            <Stat label="Notes a second" value={snap.onsetsPerSecond.toFixed(1)} sub={<Beat at={snap.lastOnset} />} />
-            <div className="col-span-2">
-              <div
-                className="h-3 overflow-hidden rounded-full bg-raised"
-                aria-label="Energy"
-                role="meter"
-                aria-valuenow={snap.energy}
-                aria-valuemin={0}
-                aria-valuemax={1}
-              >
-                <div className="h-full bg-accent transition-[width]" style={{ width: `${snap.energy * 100}%` }} />
-              </div>
-            </div>
-          </div>
-        ) : (
-          <p className="text-sm text-muted">Nothing yet. Turn listening on.</p>
-        )}
-        <p className="mt-4 text-xs text-muted">
-          Tempo, energy and section changes are worked out on this computer. They were tested with generated audio, not yet with a live band in a church:
-          check them at a rehearsal before trusting Auto.
-        </p>
-      </Card>
+      )}
+      <More label="Choose the input">
+        <div className="ai-input">
+          <select aria-label="Input device" value={ai.inputDeviceId} onChange={(e) => set({ inputDeviceId: e.target.value })}>
+            <option value="">Default input</option>
+            {inputs.filter((i) => i.id !== 'default' && i.id !== '').map((i) => <option key={i.id} value={i.id}>{i.label}</option>)}
+          </select>
+          <Choices label="Input channel" items={CHANNELS} value={ai.inputChannel} onPick={(inputChannel) => set({ inputChannel })} />
+        </div>
+      </More>
+      <p className="ai-note">Stays on this computer and is never played back. Try it at a rehearsal before you trust Auto: it has not been tested with a live band yet.</p>
     </div>
   )
 }
 
 function Beat({ at }: { at: number | null }) {
   const fresh = at !== null && performance.now() / 1000 - at < 0.12
-  return <span className={`inline-block size-2.5 rounded-full ${fresh ? 'bg-accent' : 'bg-line'}`} aria-hidden="true" />
-}
-
-function Stat({ label, value, sub }: { label: string; value: string; sub?: ReactNode }) {
-  return (
-    <div>
-      <div className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">{label}</div>
-      <div className="text-2xl font-semibold tabular-nums">{value}</div>
-      <div className="text-xs text-muted">{sub}</div>
-    </div>
-  )
+  return <span className="ai-beat" data-on={fresh} aria-hidden="true" />
 }
 
 /* ---------- Voice ---------- */
+
+const CUE_ICON: Record<string, IconName> = { repeat: 'repeat', higher: 'up', down: 'down', clap: 'hands', worship: 'spark', hold: 'pause', finish: 'flag' }
 
 function VoiceTab() {
   const [ai, set] = useAiSettings()
@@ -342,79 +190,40 @@ function VoiceTab() {
   const [result, setResult] = useState<CueMatch | null | undefined>(undefined)
   if (!ai || !ctx) return null
   const s = ctx.speech
-  return (
-    <div className="grid gap-5 lg:grid-cols-[1.3fr_1fr]">
-      <Card title="Worship-leader cues" hint="Understood anywhere in a sentence (“come on church, take it higher!”). Stop and Panic are never voice cues.">
-        <table className="w-full text-sm">
-          <thead className="text-left text-xs uppercase tracking-wider text-muted">
-            <tr>
-              <th className="py-1.5 font-semibold">Leader says</th>
-              <th className="py-1.5 font-semibold">Drummer</th>
-              <th className="py-1.5 font-semibold">Also understood</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {VOICE_CUES.map((c) => (
-              <tr key={c.id}>
-                <td className="py-2 font-semibold">“{c.example}”</td>
-                <td className="py-2">{c.response}</td>
-                <td className="py-2 text-xs text-muted">{c.phrases.slice(1, 4).join(' · ')}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Card>
-      <div className="flex flex-col gap-5">
-        <Card title="Listen for cues">
-          <Row title="Spoken cues">
-            <Switch label="Spoken cues" checked={ai.voice} onChange={(v) => set({ voice: v })} />
-          </Row>
-          <p role="status" className={`text-sm ${s.state === 'error' ? 'text-danger' : 'text-muted'}`}>
-            {ai.voice && ai.mode === 'off'
-              ? 'Turn the AI on (Drummer tab) first.'
-              : s.state === 'listening'
-                ? 'Listening for cues. Note: this recognizer sends speech to an online service.'
-                : s.state === 'unavailable' || s.state === 'error'
-                  ? s.message
-                  : 'Off.'}
-          </p>
-        </Card>
-        <Card title="Try a cue" hint="Type what the leader might say. It goes through exactly the same path as speech.">
-          <form
-            className="flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault()
-              setResult(ctx.tryPhrase(text))
-            }}
-          >
-            <input
-              aria-label="Phrase"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="Church, take it higher!"
-              className="h-11 min-w-0 flex-1 rounded-xl border border-line bg-raised px-3"
-            />
-            <button type="submit" className="h-11 rounded-xl bg-accent px-4 font-semibold text-accent-ink">
-              Try
-            </button>
-          </form>
-          {result !== undefined && (
-            <p role="status" className="mt-3 text-sm">
-              {result
-                ? `Heard “${result.heard}” → ${describeAction(result.cue.action)} (${Math.round(result.confidence * 100)} % sure)${
-                    ai.mode === 'off'
-                      ? '. The AI is off, so nothing happened.'
-                      : ai.mode === 'auto' && result.confidence >= ai.threshold
-                        ? '.'
-                        : ': suggested on the stage.'
-                  }`
-                : 'No cue in that.'}
-            </p>
-          )}
-        </Card>
+  return <>
+    <div className="ai-voice">
+      <button type="button" role="switch" aria-label="Spoken cues" aria-checked={ai.voice} className="ai-mic small" data-live={s.state === 'listening'} onClick={() => set({ voice: !ai.voice })}><BandIcon name="mic" size={30} /></button>
+      <div>
+        <p role="status" data-error={s.state === 'error'}>
+          {ai.voice && ai.mode === 'off' ? 'The AI is off'
+            : s.state === 'listening' ? 'Listening. This sends speech to an online service.'
+              : s.state === 'unavailable' || s.state === 'error' ? s.message
+                : 'Say it, and the drummer does it'}
+        </p>
+        {ai.voice && ai.mode === 'off' && <TurnOn set={set} />}
       </div>
+      <form onSubmit={(e) => { e.preventDefault(); setResult(ctx.tryPhrase(text)) }}>
+        <input aria-label="Phrase" value={text} onChange={(e) => setText(e.target.value)} placeholder="Or type: Church, take it higher!" />
+        <button type="submit" aria-label="Try" title="Try it"><Icon name="play" size={18} /></button>
+      </form>
     </div>
-  )
+    <ul className="ai-cues" aria-label="Worship-leader cues">
+      {VOICE_CUES.map((c) => (
+        <li key={c.id}>
+          <button type="button" data-hit={result?.cue.id === c.id} title={'Also: ' + c.phrases.slice(1, 4).join(', ')} onClick={() => setResult(ctx.tryPhrase(c.example))}>
+            <Icon name={CUE_ICON[c.id] ?? 'spark'} size={28} /><strong>“{c.example}”</strong><small>{c.response}</small>
+          </button>
+        </li>
+      ))}
+    </ul>
+    {result !== undefined && (
+      <p role="status" className="ai-result">
+        {result
+          ? `Heard “${result.heard}” → ${describeAction(result.cue.action)}${ai.mode === 'off' ? '. The AI is off, so nothing happened.' : ai.mode === 'auto' && result.confidence >= ai.threshold ? '.' : ': suggested on the stage.'}`
+          : 'No cue in that.'}
+      </p>
+    )}
+  </>
 }
 
 /* ---------- Grooves & fills ---------- */
@@ -427,53 +236,63 @@ function AssistTab() {
   return <AssistInner perf={perf} />
 }
 
+/** One loop at a time: which button is playing, and a tap to stop it. Never over a performance. */
+function useLoop(perf: Perf) {
+  const previewing = usePreviewPlaying()
+  const [id, setId] = useState<string | null>(null)
+  useEffect(() => { if (!previewing) setId(null) }, [previewing])
+  useEffect(() => () => perf.preview.stop(), [perf])
+  const playing = previewing ? id : null
+  const toggle = (next: string, groove: Groove, part: PartId, bpm: number): void => {
+    const again = playing === next
+    perf.preview.stop()
+    if (again) return
+    setId(next)
+    void perf.preview.play({ groove, part, bpm, intensity: 3 })
+  }
+  return { playing, toggle }
+}
+
 function AssistInner({ perf }: { perf: Perf }) {
   const { grooves, refreshGrooves } = useGrooves()
   const { settings, update } = useSettings()
   const stage = useLiveState(perf.controller)
+  const loop = useLoop(perf)
+  const [open, setOpen] = useState<'idea' | 'tempo' | null>(null)
   const recs = useMemo(
     () => recommendGrooves(grooves, { bpm: stage.bpm, timeSignature: stage.timeSignature, feel: stage.feel }, 5),
     [grooves, stage.bpm, stage.timeSignature, stage.feel]
   )
   if (!settings) return null
+  const busy = stage.transport !== 'stopped'
   const slots = settings.grooveSlots
   const feelName = stage.feel === 'praise' ? 'Praise' : 'Worship'
   const choose = (g: Groove): void =>
     void update({ grooveSlots: { ...slots, [g.timeSignature]: { ...slots[g.timeSignature], [stage.feel]: g.id } } })
 
-  return (
-    <div className="grid gap-5 lg:grid-cols-2">
-      <Card title="Grooves for this moment" hint={`For ${stage.timeSignature} at ${stage.bpm} BPM, ${feelName.toLowerCase()} feel (from the stage).`}>
-        <ol aria-label="Recommended grooves" className="flex flex-col gap-2">
-          {recs.map((r) => {
-            const chosen = slots[stage.timeSignature]?.[stage.feel] === r.groove.id
-            return (
-              <li key={r.groove.id} className="flex items-center gap-3 rounded-xl border border-line p-3">
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-semibold">{r.groove.name}</div>
-                  <div className="truncate text-xs text-muted">
-                    {GENRE_LABEL[r.groove.genre]} · {r.reasons.join(' · ')}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  disabled={chosen}
-                  onClick={() => choose(r.groove)}
-                  className="shrink-0 rounded-lg border border-line px-3 py-1.5 text-sm font-semibold hover:bg-raised disabled:opacity-60"
-                >
-                  {chosen ? 'On stage' : `Use for ${feelName}`}
-                </button>
-              </li>
-            )
-          })}
-        </ol>
-      </Card>
-      <TempoFromRecording onUse={(bpm) => perf.controller.dispatch({ type: 'set-bpm', bpm })} />
-      <div className="lg:col-span-2">
-        <Variations grooves={grooves} perf={perf} bpm={stage.bpm} refresh={refreshGrooves} />
-      </div>
+  return <>
+    <h2 className="ai-title">Fits this moment<small>{feelName} · {stage.timeSignature} · {stage.bpm} BPM</small></h2>
+    <ol aria-label="Recommended grooves" className="ai-recs">
+      {recs.map((r) => {
+        const g = r.groove
+        const chosen = slots[stage.timeSignature]?.[stage.feel] === g.id
+        const on = loop.playing === g.id
+        return (
+          <li key={g.id} data-playing={on} title={r.reasons.join(' · ')}>
+            <button type="button" className="ai-rec-play" style={styleArt(g.genre)} disabled={busy} aria-pressed={on} aria-label={(on ? 'Stop ' : 'Hear ') + g.name} onClick={() => loop.toggle(g.id, g, 'mainA', stage.bpm)}><span><Icon name={on ? 'stop' : 'play'} size={22} /></span></button>
+            <strong>{g.name}</strong><small>{GENRE_LABEL[g.genre]} · {g.bpm}</small>
+            <button type="button" className="ai-rec-use" disabled={chosen} aria-label={chosen ? 'On stage' : `Use for ${feelName}`} title={chosen ? 'On stage' : `Use for ${feelName}`} onClick={() => choose(g)}><Icon name={chosen ? 'check' : 'plus'} size={18} /></button>
+          </li>
+        )
+      })}
+    </ol>
+    <div className="ai-tools">
+      <button type="button" aria-expanded={open === 'idea'} onClick={() => { perf.preview.stop(); setOpen(open === 'idea' ? null : 'idea') }}><BandIcon name="dice" size={30} /><strong>Make a new idea</strong></button>
+      <button type="button" aria-expanded={open === 'tempo'} onClick={() => { perf.preview.stop(); setOpen(open === 'tempo' ? null : 'tempo') }}><Icon name="metronome" size={30} /><strong>Find a song's tempo</strong></button>
     </div>
-  )
+    {open === 'idea' && <Variations grooves={grooves} perf={perf} bpm={stage.bpm} busy={busy} loop={loop} refresh={refreshGrooves} />}
+    {open === 'tempo' && <TempoFromRecording onUse={(bpm) => perf.controller.dispatch({ type: 'set-bpm', bpm })} />}
+  </>
 }
 
 function TempoFromRecording({ onUse }: { onUse(bpm: number): void }) {
@@ -505,59 +324,41 @@ function TempoFromRecording({ onUse }: { onUse(bpm: number): void }) {
   const est = result?.est
   const alternatives = est ? [est.bpm / 2, est.bpm * 2, (est.bpm * 2) / 3, est.bpm * 1.5].filter((b) => b >= 50 && b <= 200) : []
   return (
-    <Card title="Song tempo from a recording" hint="Choose a recording of the song. It is analysed on this computer and not kept.">
-      <label className="inline-flex min-h-10 cursor-pointer items-center rounded-xl border border-line px-4 text-sm font-semibold hover:bg-raised">
-        {busy ? 'Listening…' : 'Choose a recording'}
-        <input
-          type="file"
-          aria-label="Recording"
-          accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg"
-          className="sr-only"
-          disabled={busy}
+    <section aria-label="Song tempo from a recording" className="mus-panel ai-tempo">
+      <label className="ai-pick" title="It is read on this computer and not kept">
+        <Icon name={busy ? 'wave' : 'folder'} size={24} />{busy ? 'Listening…' : 'Choose a recording'}
+        <input type="file" aria-label="Recording" accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg" className="sr-only" disabled={busy}
           onChange={(e) => {
             const f = e.target.files?.[0]
             if (f) void analyse(f)
             e.target.value = ''
-          }}
-        />
+          }} />
       </label>
-      {error && (
-        <p role="alert" className="mt-3 text-sm text-danger">
-          {error}
-        </p>
-      )}
+      {error && <p role="alert" className="mus-warn">{error}</p>}
       {result && (
-        <div className="mt-4" role="status">
-          {est ? (
-            <>
-              <div className="flex flex-wrap items-baseline gap-3">
-                <span className="text-4xl font-semibold tabular-nums">{Math.round(est.bpm)}</span>
-                <span className="text-muted">BPM · {Math.round(est.confidence * 100)} % sure</span>
-                <button type="button" onClick={() => onUse(Math.round(est.bpm))} className="ml-auto rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-accent-ink">
-                  Use on stage
-                </button>
-              </div>
-              <p className="mt-2 text-sm text-muted">
-                Feels wrong? Songs are often counted at half or double:{' '}
-                {alternatives.map((b) => (
-                  <button key={b} type="button" onClick={() => onUse(Math.round(b))} className="mr-1 rounded-md border border-line px-2 py-0.5 text-text hover:bg-raised">
-                    {Math.round(b)}
-                  </button>
-                ))}
-              </p>
-            </>
-          ) : (
-            <p className="text-sm text-muted">No steady beat found in {result.name}.</p>
-          )}
+        <div role="status" className="ai-found">
+          {est ? <>
+            <strong>{Math.round(est.bpm)}</strong><span title={`${Math.round(est.confidence * 100)}% sure`}>BPM</span>
+            <button type="button" className="ai-turn-on" onClick={() => onUse(Math.round(est.bpm))}><Icon name="check" size={18} />Use on stage</button>
+            {alternatives.length > 0 && <span className="ai-or">or{alternatives.map((b) => <button key={b} type="button" onClick={() => onUse(Math.round(b))}>{Math.round(b)}</button>)}</span>}
+          </> : <span>No steady beat found in {result.name}.</span>}
         </div>
       )}
-    </Card>
+    </section>
   )
 }
 
-const VARIATION_KINDS: VariationKind[] = ['ghosts', 'kick', 'hats', 'fill']
+const IDEAS: { id: VariationKind; name: string; description: string }[] = [
+  { id: 'ghosts', name: 'Snare', description: VARIATION_LABEL.ghosts },
+  { id: 'kick', name: 'Kick', description: VARIATION_LABEL.kick },
+  { id: 'hats', name: 'Cymbals', description: VARIATION_LABEL.hats },
+  { id: 'fill', name: 'New fill', description: VARIATION_LABEL.fill }
+]
+const IDEA_ICON: Record<VariationKind, BandIconName> = { ghosts: 'snare', kick: 'kick', hats: 'cymbal', fill: 'steps' }
 
-function Variations({ grooves, perf, bpm, refresh }: { grooves: Groove[]; perf: Perf; bpm: number; refresh(): Promise<Groove[]> }) {
+function Variations({ grooves, perf, bpm, busy, loop, refresh }: {
+  grooves: Groove[]; perf: Perf; bpm: number; busy: boolean; loop: ReturnType<typeof useLoop>; refresh(): Promise<Groove[]>
+}) {
   const [grooveId, setGrooveId] = useState(() => perf.controller.upcoming()?.groove.id ?? '')
   const groove = grooves.find((g) => g.id === grooveId) ?? grooves[0]
   const [part, setPart] = useState<PartId>('mainA')
@@ -565,7 +366,7 @@ function Variations({ grooves, perf, bpm, refresh }: { grooves: Groove[]; perf: 
   const [amount, setAmount] = useState(0.5)
   const [seed, setSeed] = useState(1)
   const [saved, setSaved] = useState<string | null>(null)
-  const [playing, setPlaying] = useState(false)
+  const playing = loop.playing === 'variation'
   const target: PartId = kind === 'fill' ? (part === 'fillLong' ? 'fillLong' : 'fill') : part
   const varied = useMemo(
     () =>
@@ -573,9 +374,9 @@ function Variations({ grooves, perf, bpm, refresh }: { grooves: Groove[]; perf: 
     [groove, part, kind, amount, seed, target]
   )
   useEffect(() => {
+    setSaved(null)
     if (playing && varied) perf.preview.update({ groove: varied, part: target, bpm, intensity: 3 })
   }, [varied, playing, perf, target, bpm])
-  useEffect(() => () => perf.preview.stop(), [perf])
   if (!groove || !varied) return null
   const parts = presentParts(groove).filter((p) => p !== 'ending' && p !== 'break')
   const save = async (): Promise<void> => {
@@ -584,74 +385,26 @@ function Variations({ grooves, perf, bpm, refresh }: { grooves: Groove[]; perf: 
     setSaved(`Saved as “${g.name}” in the Groove Library.`)
   }
   return (
-    <Card
-      title="Pattern variations and fills"
-      hint="New ideas built from a groove: the kick on one, the backbeat and the time-keeping hand stay; the details change. Listen, try another, keep the ones you like."
-    >
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="text-muted">Groove</span>
-          <select aria-label="Groove" value={groove.id} onChange={(e) => setGrooveId(e.target.value)} className="h-10 max-w-72 rounded-xl border border-line bg-raised px-3">
-            {grooves.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name} ({g.timeSignature})
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="text-muted">Part</span>
-          <select aria-label="Part" value={part} onChange={(e) => setPart(e.target.value as PartId)} className="h-10 rounded-xl border border-line bg-raised px-3">
-            {parts.map((p) => (
-              <option key={p} value={p}>
-                {PART_LABEL[p]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="text-muted">Idea</span>
-          <select aria-label="Idea" value={kind} onChange={(e) => setKind(e.target.value as VariationKind)} className="h-10 rounded-xl border border-line bg-raised px-3">
-            {VARIATION_KINDS.map((k) => (
-              <option key={k} value={k}>
-                {VARIATION_LABEL[k]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="text-muted">How much</span>
-          <input aria-label="How much" type="range" min={0.1} max={1} step={0.1} value={amount} onChange={(e) => setAmount(Number(e.target.value))} className="h-10 w-32" />
-        </label>
-        <button type="button" onClick={() => setSeed((s) => s + 1)} className="h-10 rounded-xl border border-line px-4 text-sm font-semibold hover:bg-raised">
-          Another idea
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            if (playing) {
-              perf.preview.stop()
-              setPlaying(false)
-            } else {
-              void perf.preview.play({ groove: varied, part: target, bpm, intensity: 3 })
-              setPlaying(true)
-            }
-          }}
-          className="h-10 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink"
-        >
-          {playing ? 'Stop' : 'Listen'}
-        </button>
-        <button type="button" onClick={() => void save()} className="h-10 rounded-xl border border-line px-4 text-sm font-semibold hover:bg-raised">
-          Save as a new groove
-        </button>
+    <section aria-label="Pattern variations and fills" className="mus-panel">
+      <Choices label="Idea" items={IDEAS} icons={IDEA_ICON} value={kind} onPick={setKind} />
+      <div className="ai-idea">
+        <button type="button" className="ai-big-play" disabled={busy} aria-pressed={playing} aria-label={playing ? 'Stop' : 'Listen'} title={playing ? 'Stop' : 'Listen'} onClick={() => loop.toggle('variation', varied, target, bpm)}><Icon name={playing ? 'stop' : 'play'} size={26} /></button>
+        <button type="button" className="mus-toggle" onClick={() => setSeed((n) => n + 1)}><BandIcon name="dice" size={20} />Another idea</button>
+        <button type="button" className="mus-toggle" aria-label="Save as a new groove" onClick={() => void save()}><BandIcon name="save" size={20} />Save</button>
+        <span>{groove.name}</span>
       </div>
+      {saved && <p role="status" className="ai-saved"><Icon name="check" size={16} />{saved}</p>}
       <PatternView groove={varied} part={target} />
-      {saved && (
-        <p role="status" className="mt-3 text-sm text-accent">
-          {saved}
-        </p>
-      )}
-    </Card>
+      <More label="Change the groove">
+        <div className="ai-tune">
+          <label><span>Groove</span><select aria-label="Groove" value={groove.id} onChange={(e) => setGrooveId(e.target.value)}>
+            {grooves.map((g) => <option key={g.id} value={g.id}>{g.name} ({g.timeSignature})</option>)}</select></label>
+          <label><span>Part</span><select aria-label="Part" value={part} onChange={(e) => setPart(e.target.value as PartId)}>
+            {parts.map((p) => <option key={p} value={p}>{PART_LABEL[p]}</option>)}</select></label>
+          <label><span>How much</span><input aria-label="How much" type="range" min={0.1} max={1} step={0.1} value={amount} onChange={(e) => setAmount(Number(e.target.value))} /></label>
+        </div>
+      </More>
+    </section>
   )
 }
 
@@ -662,7 +415,7 @@ function PatternView({ groove, part }: { groove: Groove; part: PartId }) {
   const p = groove.parts[part]
   if (!p) return null
   return (
-    <div className="mt-4 overflow-x-auto rounded-xl border border-line bg-bg/40 p-3" aria-label={`${PART_LABEL[part]} pattern`}>
+    <div className="overflow-x-auto rounded-xl border border-line bg-bg/40 p-3" aria-label={`${PART_LABEL[part]} pattern`}>
       {p.tracks.map((t, n) => (
         <div key={`${t.instrument}-${n}`} className="flex items-center gap-2 py-0.5">
           <span className="w-36 shrink-0 truncate text-xs text-muted">

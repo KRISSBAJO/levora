@@ -1,0 +1,59 @@
+/* Drum Studio: the kit to play, a picture for every drum, and one drum at a time to shape. */
+.ds{display:flex;flex-direction:column;gap:13px;min-height:100%;padding:18px clamp(14px,2vw,28px);max-width:1680px;margin:auto;container-type:inline-size}
+.ds button:disabled{opacity:.5;cursor:not-allowed}
+.ds>header{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.ds h1{font-size:28px;font-weight:600;letter-spacing:-.02em;margin-right:auto}.ds>header .mus-toggle{align-self:auto}
+.ds-kit{display:flex;align-items:center;gap:9px;height:44px;padding:0 16px;border-radius:999px;background:var(--raised);color:var(--accent)}.ds-kit:focus-within{box-shadow:0 0 0 2px var(--accent)}
+.ds-kit select{background:none;color:var(--text);font-size:14px;font-weight:600;max-width:250px;text-overflow:ellipsis;outline:none}.ds-kit option{background:var(--surface);color:var(--text)}
+.ds-name{height:44px;width:250px;padding:0 18px;border-radius:999px;background:var(--raised);border:2px solid var(--accent);font-size:14px;font-weight:600;outline:none}
+.ds-menu{position:relative}.ds-menu>div{position:absolute;z-index:30;top:52px;right:0;width:236px;padding:8px;border-radius:18px;background:var(--surface);border:1px solid var(--line-strong);box-shadow:0 18px 50px #0007}
+.ds-menu>div>button{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 12px;border-radius:11px;font-size:14px;font-weight:600;text-align:left}.ds-menu>div>button svg{color:var(--accent)}.ds-menu>div>button:enabled:hover{background:var(--raised)}
+.ds-menu hr{border:0;border-top:1px solid var(--line);margin:6px 4px}.ds-menu .ds-danger,.ds-menu .ds-danger svg{color:var(--danger)}
+.ds-sure{padding:8px 10px;display:flex;flex-wrap:wrap;gap:8px;font-size:14px;font-weight:600}.ds-sure p{flex-basis:100%;overflow-wrap:anywhere}.ds-sure button{flex:1;min-height:42px;border-radius:999px;background:var(--raised)}.ds-sure .ds-delete{background:var(--danger);color:#fff}
+.ds-notice{display:flex;align-items:center;gap:11px;padding:9px 9px 9px 16px;border-radius:14px;background:var(--accent-soft);font-size:14px}.ds-notice>svg{flex:none;color:var(--accent)}.ds-notice span{flex:1;overflow-wrap:anywhere}.ds-notice button{width:34px;height:34px;border-radius:50%;font-size:19px}.ds-notice button:hover{background:var(--raised)}
+.ds-notice[data-error=true]{background:color-mix(in srgb,var(--danger) 14%,var(--surface))}.ds-notice[data-error=true]>svg{color:var(--danger)}
+
+.ds-main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) clamp(290px,27cqw,370px);gap:13px;min-height:390px}
+/* Always a dark room, like the Studio, so the kit and words read in both themes. */
+.ds-stage{position:relative;isolation:isolate;overflow:hidden;border-radius:20px;background:#100d0b;color:#fff}
+.ds-stage>i{position:absolute;inset:-30px;z-index:-1;filter:blur(20px) saturate(1.1);opacity:.4}
+.ds-stage::before{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 58% 55%,#ff9d4a2b,#0000 60%),linear-gradient(90deg,#000b,#0002 60%)}
+.ds-stage .instrument-view{position:absolute;inset:0 0 8px 12%}.ds-stage .kit-caption{bottom:10px}.ds-stage .kit-caption span{display:none}.ds-stage .kit-caption button{border:0}
+.ds-title{position:absolute;left:clamp(18px,2.6cqw,36px);top:clamp(18px,2.4cqw,32px);max-width:30%;display:grid;gap:9px;pointer-events:none}
+.ds-title small{font-size:12px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;color:#ffc67b}.ds-title h2{font-size:clamp(24px,3.3cqw,46px);font-weight:720;letter-spacing:-.04em;line-height:1.05;overflow-wrap:anywhere;text-shadow:0 2px 24px #0009}.ds-title p{font-size:14.5px;color:#ffffffc7}
+.ds-flat{position:absolute;inset:0;display:grid;place-items:center;font-weight:600}
+
+.drum-picture{display:block;width:100%;height:auto;overflow:visible}
+.ds-panel.mus-panel{animation:none;padding:14px;gap:12px;min-height:0;overflow:hidden}
+.ds-panel>header{display:flex;align-items:center;gap:14px}.ds-panel>header .drum-picture{width:84px;flex:none;padding:7px;border-radius:14px;background:var(--raised)}.ds-panel h2{font-size:22px;font-weight:650;letter-spacing:-.02em}.ds-panel>header p{font-size:13.5px;color:var(--muted)}
+.ds-hits{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.ds-hits button{display:flex;align-items:center;justify-content:center;gap:9px;min-height:48px;border-radius:14px;background:var(--raised);border:2px solid transparent;font-size:13.5px;font-weight:650}.ds-hits button:hover{border-color:var(--line-strong)}.ds-hits button:active{background:var(--accent);color:var(--accent-ink)}
+.ds-hits i{border-radius:50%;background:var(--accent);width:8px;height:8px}.ds-hits [data-size='1']{width:13px;height:13px}.ds-hits [data-size='2']{width:19px;height:19px}.ds-hits button:active i{background:currentColor}
+.ds-panel .mus-tabs{display:flex}.ds-panel .mus-tabs button{flex:1;justify-content:center}
+.ds-body{position:relative;flex:1 1 0;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;margin-right:-7px;padding-right:7px}.ds-body[data-over=true]{border-radius:14px;box-shadow:inset 0 0 0 2px var(--accent)}
+.ds-body:has(>.ds-slide){justify-content:space-evenly;gap:6px}
+.ds-slide{display:grid;gap:2px}.ds-slide>div{display:flex;align-items:center;gap:7px;min-height:24px;font-size:14px}.ds-slide>div span{margin-left:auto;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}.ds-slide button{width:26px;height:26px;display:grid;place-items:center;border-radius:50%;color:var(--accent)}.ds-slide button:hover{background:var(--raised)}
+.ds-slide small{width:34px;flex:none;font-size:12px;color:var(--muted)}.ds-slide small:last-child{text-align:right}
+.ds input[type=range]{appearance:none;width:100%;height:26px;background:none;cursor:pointer}
+.ds input[type=range]::-webkit-slider-runnable-track{height:7px;border-radius:9px;background:linear-gradient(90deg,var(--accent) var(--at),var(--line-strong) var(--at))}
+.ds input[type=range]::-webkit-slider-thumb{appearance:none;width:22px;height:22px;margin-top:-7.5px;border-radius:50%;background:#fff;border:3px solid var(--accent);box-shadow:0 2px 7px #0005}
+.ds input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-radius:9px}
+
+.ds-sounds{display:grid;gap:6px}.ds-sounds li{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 4px 0 13px;border-radius:12px;background:var(--raised);font-size:14px;font-weight:600}.ds-sounds li>svg{flex:none;color:var(--accent)}.ds-sounds span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ds-sounds small{color:var(--muted);font-size:12px}.ds-sounds li[draggable]{cursor:grab}
+.ds-sounds button{width:36px;height:36px;flex:none;display:grid;place-items:center;border-radius:50%;font-size:18px;color:var(--muted)}.ds-sounds button:enabled:hover{background:var(--line);color:var(--text)}
+.ds-add{flex:none;display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:13px;padding:12px 14px;border-radius:14px;border:2px dashed var(--line-strong);text-align:left}.ds-add svg{grid-row:1/3;color:var(--accent)}.ds-add strong{font-size:14.5px}.ds-add small{font-size:12.5px;color:var(--muted)}.ds-add:enabled:hover{border-color:var(--accent);background:var(--accent-soft)}
+.ds-body h3{display:flex;align-items:center;justify-content:space-between;margin:2px 0 0;font-size:13px;font-weight:600;color:var(--muted)}.ds-body h3 button{min-height:32px;padding:0 10px;border-radius:999px;color:var(--accent);font-weight:650}.ds-body h3 button:hover{background:var(--raised)}
+.ds-hint{font-size:13px;color:var(--muted);line-height:1.45}
+.ds-layers,.ds-layers ol{display:flex;flex-direction:column;gap:10px}.ds-layers ol{flex-direction:column-reverse}.ds-layers li{display:grid;gap:7px;padding:11px;border-radius:14px;background:var(--raised);border:2px solid transparent}.ds-layers li[data-over=true]{border-color:var(--accent)}
+.ds-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px}.ds-row small{margin-left:auto;color:var(--muted)}.ds-row small+button{width:30px;height:30px;font-size:18px;color:var(--muted)}
+.ds-range{position:relative;height:6px;border-radius:9px;background:var(--line-strong)}.ds-range i{position:absolute;inset-block:0;border-radius:9px;background:var(--accent)}
+.ds-chips{display:flex;flex-wrap:wrap;gap:6px;font-size:12.5px;font-weight:600}.ds-chips span,.ds-chips>button{display:flex;align-items:center;gap:5px;min-height:30px;padding:0 9px;border-radius:9px;background:var(--surface);overflow-wrap:anywhere}.ds-chips>button{color:var(--accent)}
+
+.ds-pads{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}
+.ds-pads button{position:relative;display:grid;justify-items:center;align-content:center;gap:4px;min-height:88px;padding:7px 4px;border-radius:15px;border:2px solid var(--line);background:var(--surface);font-size:12.5px;font-weight:650;white-space:nowrap;touch-action:manipulation;user-select:none;transition:transform .08s,border-color .15s}
+.ds-pads .drum-picture{width:66px}.ds-pads button:hover{border-color:var(--line-strong)}
+.ds-pads [aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}.ds-pads [data-hit=true]{transform:scale(.955);box-shadow:0 0 22px var(--glow)}.ds-pads [data-hit=true] .drum-picture{filter:brightness(1.35)}.ds-pads [data-over=true]{border:2px dashed var(--accent)}
+.ds-pads kbd{position:absolute;top:6px;right:9px;font:600 11px/1 inherit;color:var(--muted);opacity:.75}.ds-pads i{position:absolute;top:8px;left:9px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+@container(max-width:760px){.ds-main{display:contents}.ds-stage{flex:none;height:340px}.ds-pads{order:1;grid-template-columns:repeat(4,minmax(0,1fr))}.ds-panel{order:2}.ds-body{flex:none;overflow:visible}.ds-body:has(>.ds-slide){gap:16px}}
+@container(max-width:560px){.ds-title{max-width:70%}.ds-stage .instrument-view{inset:90px 0 0}}
+@media(max-height:900px){.ds{padding-block:12px;gap:10px}.ds-main{min-height:370px}.ds-pads{gap:7px}.ds-pads button{min-height:74px;padding-block:5px;gap:2px}.ds-pads .drum-picture{width:54px}}
+@media(max-height:800px){.ds-panel.mus-panel{gap:8px;padding:11px 14px}.ds-panel>header .drum-picture{width:54px;padding:4px}.ds-panel h2{font-size:18px}.ds-hits button{min-height:40px}.ds-panel .mus-tabs button{min-height:34px}.ds-slide{gap:0}.ds-slide>div{min-height:22px}.ds input[type=range]{height:23px}}
+@container(max-width:900px){.ds-title p{display:none}}

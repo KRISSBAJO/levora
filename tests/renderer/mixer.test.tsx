@@ -1,10 +1,11 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../../src/renderer/src/App'
 import { createBrowserBridge } from '../../src/renderer/src/bridge'
 import { SettingsProvider } from '../../src/renderer/src/settings/SettingsContext'
 import { PerformanceProvider } from '../../src/renderer/src/audio/PerformanceContext'
+import { bandDb } from '../../src/renderer/src/mixer/EqGraph'
 import { AudioEngine } from '../../src/renderer/src/audio/engine'
 import type { PerformanceController } from '../../src/renderer/src/audio/performance'
 
@@ -68,12 +69,48 @@ describe('Mixer', () => {
 
   it('loads a built-in preset and saves the mix as a new one', async () => {
     renderApp()
-    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Mixer preset' }), 'Large sanctuary')
-    expect(screen.getByRole('slider', { name: 'Room size' })).toHaveValue('3.2')
-    await userEvent.click(screen.getByRole('button', { name: 'Save mix…' }))
-    await userEvent.type(screen.getByRole('textbox', { name: 'Preset name' }), 'Main hall{Enter}')
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Room' }))
+    const size = screen.getByRole('slider', { name: 'Room size' })
+    const before = (size as HTMLInputElement).value
+    await userEvent.click(screen.getByRole('button', { name: 'Large sanctuary' }))
+    expect(size).toHaveValue('3.2')
+    expect(screen.getByRole('button', { name: 'Large sanctuary' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(screen.getByRole('button', { name: 'Put it back' }))
+    expect(size).toHaveValue(before)
+    await userEvent.click(screen.getByRole('button', { name: 'Large sanctuary' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save mix' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Mix name' }), 'Main hall{Enter}')
     await waitFor(async () => expect((await bridge.getSettings()).mixerPresets.map((p) => p.name)).toEqual(['Main hall']))
-    expect(screen.getByRole('option', { name: 'Main hall' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Main hall' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Delete Main hall' }))
+    await waitFor(async () => expect((await bridge.getSettings()).mixerPresets).toEqual([]))
+  })
+
+  it('moves a fader from where it is, never jumping to the touch', async () => {
+    renderApp()
+    const fader = await screen.findByRole('slider', { name: 'Kick level' })
+    const lane = fader.parentElement!
+    Object.defineProperty(lane, 'clientHeight', { value: 230 })
+    fireEvent.pointerDown(lane, { button: 0, clientY: 100 })
+    expect(fader).toHaveValue('0')
+    fireEvent.pointerMove(lane, { clientY: 140 })
+    fireEvent.pointerUp(lane)
+    expect(Number((fader as HTMLInputElement).value)).toBeLessThan(-1)
+    expect(Number((fader as HTMLInputElement).value)).toBeGreaterThan(-20)
+    fireEvent.pointerMove(lane, { clientY: 300 })
+    expect(Number((fader as HTMLInputElement).value)).toBeGreaterThan(-20)
+    // Room and master have panels of their own.
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Master' }))
+    await userEvent.click(screen.getByRole('radio', { name: '−6 dB' }))
+    await waitFor(async () => expect((await bridge.getSettings()).mixer.ceiling).toBe(-6))
+  })
+
+  it('draws the tone the filters really make', () => {
+    expect(bandDb('low', 6, 100, 20)).toBeCloseTo(6, 0)
+    expect(bandDb('low', 6, 100, 5000)).toBeCloseTo(0, 1)
+    expect(bandDb('mid', -8, 1000, 1000)).toBeCloseTo(-8, 5)
+    expect(bandDb('high', 5, 8000, 20000)).toBeCloseTo(5, 0)
+    expect(bandDb('high', 5, 8000, 200)).toBeCloseTo(0, 1)
   })
 })
 
@@ -81,15 +118,17 @@ describe('Outputs', () => {
   it('splits the house and the click and says where each goes', async () => {
     renderApp()
     await userEvent.click(await screen.findByRole('tab', { name: 'Outputs' }))
-    const summary = screen.getByRole('complementary', { name: 'Output summary' })
-    expect(within(summary).getByText(/Outputs 1–2:/)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('radio', { name: /Split: house left/ }))
-    await waitFor(() => expect(within(summary).getByText(/Output 2:/)).toBeInTheDocument())
-    expect(within(summary).getByText(/musicians, click and drums at 40 %/)).toBeInTheDocument()
+    const house = screen.getByRole('region', { name: 'House' })
+    const ears = screen.getByRole('region', { name: 'Musicians' })
+    expect(within(house).getByText(/Outputs 1–2: band/)).toBeInTheDocument()
+    expect(within(ears).getByText(/Not on this cable/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('radio', { name: /Split cable/ }))
+    expect(await within(ears).findByText('Output 2: click and band at 40 %')).toBeInTheDocument()
+    expect(within(house).getByText('Output 1: band in mono')).toBeInTheDocument()
     expect((await bridge.getSettings()).routing.mode).toBe('split')
 
     await userEvent.click(screen.getByRole('radio', { name: /Audio interface/ }))
-    expect(await within(summary).findByRole('alert')).toHaveTextContent(/4 or more/)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/4 or more/)
   })
 })
 
@@ -103,7 +142,7 @@ describe('Controllers', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Learn Praise' }))
     expect(screen.getByText(/Press a pedal, pad or key/)).toBeInTheDocument()
     send(0xb0, 64, 127)
-    expect(await screen.findByRole('status')).toHaveTextContent('Sustain pedal CC 64 · ch 1 does Praise.')
+    expect(await screen.findByText('Sustain pedal CC 64 · ch 1 does Praise.')).toBeInTheDocument()
     await waitFor(async () => expect((await bridge.getSettings()).hardware.mappings).toHaveLength(1))
 
     expect(controller().getSnapshot().feel).toBe('worship')
@@ -124,10 +163,15 @@ describe('Controllers', () => {
     expect(trigger.mock.calls[0][0]).toBe('snare')
     expect(trigger.mock.calls[0][2]).toEqual({ velocity: 1, bus: 'drums' })
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Note 38 drum' }), 'Cross-stick')
+    // Choosing a pad for the cross-stick moves that note to it.
+    await userEvent.click(screen.getByRole('button', { name: 'Cross-stick pad' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Choose its pad' }))
+    trigger.mockClear()
+    send(0x99, 38, 90)
+    expect(trigger).not.toHaveBeenCalled()
     await waitFor(async () => expect((await bridge.getSettings()).hardware.padMap['38']).toBe('rim'))
     send(0x99, 38, 64)
-    expect(trigger.mock.calls[1][0]).toBe('rim')
+    expect(trigger.mock.calls[0][0]).toBe('rim')
   })
 
   it('learns a key for USB page-turner pedals', async () => {

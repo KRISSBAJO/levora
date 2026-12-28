@@ -12,7 +12,10 @@ Levora is a virtual worship drummer and band. This guide is also in the app: pre
 - [Phone remote](#phone-remote)
 - [Songs and services](#songs-and-services)
 - [Grooves and patterns](#grooves-and-patterns)
+- [Studio](#studio)
 - [Drum kits and sounds](#drum-kits-and-sounds)
+- [AI Studio](#ai-studio)
+- [Beat & Band](#beat-band)
 - [Mixer, outputs and controllers](#mixer-outputs-and-controllers)
 - [The AI drummer](#the-ai-drummer)
 - [The virtual band](#the-virtual-band)
@@ -52,7 +55,7 @@ _Bring in bass, keys, organ and percussion with the drummer, and control them li
 1. **Give the band chords.** The band plays the song's chords. For free play, type a chord loop on the Musicians screen, for example G | D | Em | C.
 2. **Choose your musicians.** Switch on Bass, Keys, Organ and Percussion as you need them, and tap a picture to pick its style. The play button gives a short example.
 3. **Choose how the band builds.** Under the pictures, "Build up" starts with keys and organ, brings in bass at intensity 2 and percussion at 3. "All in" keeps everyone playing.
-4. **Control the band on stage.** The Band strip on the Live Stage takes any musician in or out with one tap, and moves the band up or down a semitone (−½ / +½) to match the leader's key.
+4. **Control the band on stage.** The Band tab on the Live Stage takes any musician in or out with one tap. Key − and + move the band a semitone at a time to match the leader.
 5. **Balance the band.** In the Mixer each musician has its own channel. Keep the band under the live singers: the choir and worship leader are the music, and Levora supports them.
 
 ## Welcome to Levora
@@ -103,9 +106,16 @@ Worship is the gentle feel and Praise the energetic one. Each time signature has
 
 Up Next shows what happens at the next bar, so you can act early.
 
+### The band
+
+- Band: tap a player to rest them or bring them in, and choose the sound of the keys and percussion. The chord now and the key are beside the tabs.
+- Moments, Solos and Groove: tap a picture to cue the band, such as Fire up, Voices only or a sax solo. Choose when it starts: now, next beat, next bar or section end. A dashed outline means it is waiting: tap again to cancel.
+- Signature: play one of Levora’s own sounds over the song.
+- Levels: turn a knob for level, tap a player to mute, or use the headphones to hear one alone.
+
 ### Songs and sections
 
-With a service loaded, the top shows the song and the section bar its arrangement. Tap a section to jump to it at the next bar. Between songs, the arrows (or [ and ]) move to the previous or next song.
+With a service loaded, the top shows the song and the section bar its arrangement. A taller section has more energy. Tap a section to jump to it at the next bar; tap it again to cancel. Between songs, the arrows (or [ and ]) move to the previous or next song.
 
 ### Keyboard shortcuts
 
@@ -178,15 +188,30 @@ _Choose grooves from the library and write your own in the Pattern Editor._
 
 ### Groove Library
 
-Sixty-four built-in grooves in twelve styles: contemporary worship, Nigerian praise, Yoruba, Igbo, African, Ghanaian, South African, American and Caribbean gospel, hymns, prophetic worship and celebration. Filter by style, time signature and feel, and preview at any intensity.
+Sixty-four built-in grooves in twelve styles: contemporary worship, Nigerian praise, Yoruba, Igbo, African, Ghanaian, South African, American and Caribbean gospel, hymns, prophetic worship and celebration. Tap a style to see its grooves, then narrow them by feel and time signature. The bars at the right choose how full they sound. They are programmed patterns written for Levora, not recordings.
 
-1. Find a groove and preview it.
-2. Press "Use for Worship" or "Use for Praise" to put it on the Live Stage for its time signature.
+1. Find a groove and press play to hear it. Tap its name for details and to edit it.
+2. Press Worship or Praise beside the stage icon to put it on the Live Stage for its time signature.
 3. The stage now plays it whenever that feel is chosen.
 
 ### Pattern Editor
 
 A step sequencer for your own grooves: each part (intro, Main A and B, fills, break, ending) with per-note velocity, swing and humanize, at soft, medium and high intensity. Built-in grooves stay safe: editing one makes a copy. MIDI files can be imported as a starting point.
+
+## Studio
+
+_Rehearse with the drummer and the band, with the whole song in view._
+
+### Rehearse
+
+1. Choose Free play, a song or a service at the top.
+2. In free play, tap Worship or Praise, then tap a groove. The star keeps a groove at the top of the list.
+3. Press the big Play button at the foot of the screen, or Count in for a bar of clicks first.
+4. Tap a part of the song to go there. Tap a player to add them or rest them.
+
+The arrows beside the bars build the music up or bring it down. Fill and Ending come in at the next good moment. A song or service brings its own grooves and chords; choose Play freely to pick your own.
+
+Tap a drum to hear it, or drag the kit to turn it. The drum button at the top of the picture hides the kit, and the gear changes its sounds. The four lines of lights show the cymbals, snare, kick and other drums in the bar you are hearing.
 
 ## Drum kits and sounds
 
@@ -194,17 +219,46 @@ _Play and tune the kit, load your own WAV samples, and share kits._
 
 ### Drum Studio
 
-Click, tap or use the keyboard to play each of the 16 pieces. For each piece set the tuning (±12 semitones), volume, pan and decay. The hi-hat chokes like a real one.
+Tap a drum on the kit, or one of the 16 pictures under it, to hear it and choose it. The letter on each picture plays it from the keyboard. Soft, Medium and Hard let you hear the drum at each strength. Under Shape, set its pitch, loudness, side (left or right) and ring. The arrow beside a setting puts it back. The kit you choose here is the one your band plays.
 
 ### Your own sounds
 
-1. Duplicate the built-in kit (the built-in kit itself cannot be changed).
-2. Drag WAV files onto a drum. Several files make velocity layers and round-robin variations, so repeated hits do not sound robotic.
-3. Make it the kit "Playing in the band" to use it on the Live Stage.
+1. Tap a drum, then Sounds, then "Use my own sound" and choose a WAV file. You can also drag files straight onto any drum. The built-in kit is never changed: Levora makes a copy for you.
+2. Add several sounds to one drum and they take turns, so repeated hits do not sound robotic. "Soft and hard hits" gives each strength its own sounds.
+3. Every sound you add is kept under "My sounds", ready for any other drum. "Back to the built-in sound" undoes it.
 
 > **Important:** Only use samples you are licensed to use. Levora's built-in sounds are synthesized, so they can be shared freely.
 
-Export a kit as a .levorakit file to give it to another church, with every sound inside. Import checks the file is complete and undamaged before adding it.
+The Kits button makes, copies, renames, shares and deletes kits. "Share this kit" saves a .levorakit file to give to another church, with every sound inside. "Open a kit file" checks the file is complete and undamaged before adding it.
+
+## AI Studio
+
+_Make an instrumental from a style and a band, on this computer._
+
+### Make a take
+
+1. Tap a style, then tap the players you want.
+2. Set the tempo, key and length, and press Make music. Levora starts the music maker by itself, then makes your take. It can take several minutes.
+3. Press play on the record to hear it. Save it before closing Levora, or choose Split and mix to work on the instruments.
+
+It needs the music maker installed, about 10 GB of free disk space and enough free memory; Levora says so if there is too little. It makes instrumentals and does not sing. Prefer to write? "Use your own words" shows the description, and you can change it or paste your own. The bar under it shows how much the music maker can read; if it is too long, "Trim to fit" shortens it, and "Bring my words back" undoes that. Stop the Live Stage first: nothing here plays during worship.
+
+## Beat & Band
+
+_Make a song for the band, from a style, a groove, a recording or a carol._
+
+### Make a song
+
+1. Choose where to start: Full band, Single groove, My recording or Christmas. Then tap a picture. Tap it again for a new version.
+2. Press the round play button at the bottom. Tap a part of the song map to practise it on repeat.
+3. Set the key, tempo and energy. Tap a player to add or rest them, turn the knob for level, and use the headphones to hear one alone.
+4. Save keeps the song. Put on stage saves it and makes it the song on the Live Stage, with this band.
+
+Chords, the drum pattern and the notes for each player are there when you want them: open them at the bottom of the page. You can paste a whole chord line, such as C | G | Am | F, into any chord box.
+
+### Start from a recording
+
+Split a song gives drums, bass, voices and everything else their own level. You can put a new band around it, save any part, or give its chords to the band. It works best with steady 4/4 songs up to 10 minutes and can take longer than the song. Your recording stays on this computer. Only use music you have the right to use.
 
 ## Mixer, outputs and controllers
 
@@ -212,19 +266,24 @@ _Balance every instrument, send a click to the musicians, and use pedals and pad
 
 ### Mixer
 
-Each drum group and each musician has a channel with level, pan, EQ, compression and reverb, and a master limiter protects the speakers. Save mixes as presets for different rooms.
+Each drum group and each musician has a strip with a fader, a pan knob, mute and solo (the headphones). Touching a fader never makes the level jump: it moves from where it is. Double-click a fader or knob to reset it.
+
+- Tap a name to open its tone. Pull the dots on the curve up or down; the middle dot also moves sideways. Room and Echo add space, and Even out tames loud hits.
+- Tap Room to change the size of the room and the echo.
+- Tap Master for the speaker guard: the loudest level Levora will ever send.
+- The ready-made mixes along the top suit different rooms. "Put it back" undoes the last one you loaded, and "Save mix" keeps your own.
 
 ### Outputs
 
-With an audio interface that has more than two outputs, send the House mix (to the congregation) and the Musicians' mix with the click (to in-ear monitors) to different outputs. Normally the click is never heard in the house.
+Choose how Levora is connected and the picture shows where every sound goes. One cable sends everything to the desk. Split cable puts the house on the left and the click on the right. Audio interface gives the house and the musicians their own outputs, and needs four or more.
 
-> **Tip:** If the chosen device is unplugged, Levora falls back to the system default and says so.
+> **Tip:** Press Test on the house and the musicians before the service, and turn Click off in the house so the congregation never hears it. If the chosen device is unplugged, Levora falls back to the system default and says so.
 
 ### Controllers
 
-1. Connect a MIDI foot pedal, pad or keyboard. It appears under MIDI devices.
-2. Next to an action (Play, Fill, Build…), choose to learn it, then press the pedal or key.
-3. Drum pads play the kit, using how hard you hit.
+1. Turn MIDI on and connect a foot pedal, pad or keyboard. Its name appears at the top.
+2. Tap a pedal on the pedalboard (Play, Fill, Build…), then press the real pedal or key. Its light comes on.
+3. Tap a drum pad to hear it, then "Choose its pad" and hit the pad you want for it.
 
 Computer keys can be assigned the same way. Esc always stays Panic.
 
@@ -238,13 +297,15 @@ _Recommendations, live listening and spoken cues, with you always in charge._
 - Suggest: ideas appear on the stage, and you tap "Do it".
 - Auto: it makes the change itself, within the limits you set (confidence needed, furthest tempo change).
 
-Whatever you press wins over the AI. It goes quiet after Stop or Panic and never overrides them. Everything it does is listed in the AI activity log.
+Whatever you press wins over the AI. It goes quiet after Stop or Panic and never overrides them. Everything it does is listed under What the AI did.
 
 ### Listening
 
 With an input chosen, Levora follows the live tempo and the energy of the room, and can follow the chords a live player plays. A line from the keyboard or desk works better than a microphone in the room.
 
 ### Spoken cues
+
+On the Voice cues tab, tap a cue or type a phrase to try it.
 
 | Key or words | What it does |
 |---|---|
@@ -275,7 +336,7 @@ Every musician is off until you choose it: tap the power button on its picture. 
 
 Fourteen arrangements with instruments made for Levora: kora, kalimba, balafon, log drum, clay pot, choir, church claps and stamping feet. Eight are African praise and six are worship. On the Musicians screen, open Signature sounds and tap a cover to hear it with a full band. The stage button opens it on the Live Stage, and + plays its instruments over every song. They are also in the song library under Signature.
 
-To use the instruments with another song, choose one from the Signature sound menu in the Live layers row (in Stage mode, open Tools). It follows the chords, meter and intensity, and can be changed while the band plays. Its level is in Live mix. Without chords, only the claps, stamps and drums play.
+To use the instruments with another song, tap its picture under Signature on the Live Stage (in Stage mode, open Tools). It follows the chords, meter and intensity, and can be changed while the band plays. Its level is under Levels. Without chords, only the claps, stamps and drums play.
 
 ### Playing together
 

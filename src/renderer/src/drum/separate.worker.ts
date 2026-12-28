@@ -14,15 +14,15 @@ self.onmessage=async({data})=>{
     const model=data.model??await resource('htdemucs.onnx')
     ort.env.wasm.numThreads=1
     ort.env.wasm.wasmBinary=wasm
-    send('Starting Demucs…')
+    send('Getting ready to split the song…')
     let completed=0
     const chunk=257985*3
     let total=0
     for(let i=0;i<left.length;i+=chunk)total+=Math.ceil((Math.min(left.length,i+chunk+rate)-Math.max(0,i-rate))/257985)
     const processor=new DemucsProcessor({ort,sessionOptions:{executionProviders:['wasm'],enableCpuMemArena:false,enableMemPattern:false},
-      onProgress:()=>send('Separating stems · '+Math.min(99,Math.round(++completed/total*100))+'%')})
+      onProgress:()=>send('Splitting the song · '+Math.min(99,Math.round(++completed/total*100))+'%')})
     const session=await processor.loadModel(model)
-    send('Separating drums, bass, accompaniment and vocals…')
+    send('Splitting the song. This can take a few minutes…')
     const tracks={} as Tracks
     const names=['drums','bass','other','vocals'] as const
     for(const name of names)tracks[name]=new Float32Array(left.length)

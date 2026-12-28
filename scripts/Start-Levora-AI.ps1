@@ -3,7 +3,8 @@ $ErrorActionPreference='Stop'
 $root=Join-Path (Split-Path $PSScriptRoot -Parent) ".levora-ai"
 $repo=Join-Path $root 'ACE-Step-1.5'
 $revision='2e59c9d00d62c86ddb3d3b779203a20663f001f7'
-$api='http://127.0.0.1:8001'
+$port='48731' # Levora's own, so other local services on 8001 are left alone
+$api="http://127.0.0.1:$port"
 $ProgressPreference='SilentlyContinue'
 function Assert-LevoraExit { if($LASTEXITCODE -ne 0){throw "Command failed with exit code $LASTEXITCODE"} }
 function Test-LevoraEngine {
@@ -22,7 +23,7 @@ $env:ACESTEP_USE_FLASH_ATTENTION='false'
 $env:ACESTEP_INIT_LLM='false'
 $env:ACESTEP_CONFIG_PATH='acestep-v15-turbo'
 $env:ACESTEP_API_HOST='127.0.0.1'
-$env:ACESTEP_API_PORT='8001'
+$env:ACESTEP_API_PORT=$port
 $env:ACESTEP_QUEUE_WORKERS='1'
 $env:ACESTEP_QUEUE_MAXSIZE='1'
 $env:ACESTEP_NO_INIT='true'

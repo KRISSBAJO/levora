@@ -13,6 +13,10 @@ import {styles} from './production'
 import {usePerformance} from '../audio/PerformanceContext'
 import {VocalDraft} from './VocalDraft'
 import {VideoLibrary} from '../display/VideoReference'
+import {BandIcon} from '../band/BandIcon'
+import {Choices,More} from '../band/parts'
+import {Icon} from '../components/Icon'
+import {styleArt} from '../groove/styleArt'
 
 function demo(){
   const audio=new Float32Array(8*rate)
@@ -82,14 +86,14 @@ export function SongAnalysis({active,live,stop,onApply}:Props){
           setTitle(file.name.replace(/\.[^.]+$/,''))
           setResult(estimate)
           setPreview(URL.createObjectURL(file))
-          finish('Mixed audio · '+estimate.bpm+' BPM · '+estimate.chords.filter(c=>c.uncertain).length+' uncertain bars. Review before using. No isolated vocals or stems.')
+          finish('Done. Check the marked chords before you use them.')
           return
         }
         right=buffer.getChannelData(buffer.numberOfChannels>1?1:0).slice()
       }else{left=demo();right=left.slice()}
       if(token.current!==id)return
       setTitle(file?file.name.replace(/\.[^.]+$/,'').slice(0,50):'Practice mix')
-      setStatus('Loading local separation model…')
+      setStatus('Getting ready to split the song…')
       const asset=location.protocol==='file:'?bridge.analysisAsset:undefined
       const wasm=(await asset?.('ort-wasm-simd-threaded.wasm'))?.buffer
       const model=(await asset?.('htdemucs.onnx'))?.buffer
@@ -103,7 +107,7 @@ export function SongAnalysis({active,live,stop,onApply}:Props){
         if(data.error)finish(data.error)
         if(data.result){
           setResult(data.result)
-          finish('Review the tempo, first downbeat and highlighted chords before applying.')
+          finish('Done. Each part now has its own level.')
         }
       }
       worker.postMessage({left,right,base:document.baseURI,wasm,model},[left.buffer,right.buffer,...(wasm&&model?[wasm,model]:[])])
@@ -116,96 +120,96 @@ export function SongAnalysis({active,live,stop,onApply}:Props){
     stop()
     const id=++token.current
     setRunning(true)
-    setStatus('Rendering the band locally…')
+    setStatus('The new band is learning your song…')
     try{
       const bank=await perf.engine.studioSamples()
       if(token.current!==id)return
       const next=await arrangeTake(result,start,bars,style,bank)
       if(token.current!==id)return
       setTake(next)
-      setStatus('Ready · '+Object.keys(next.audio).length+' tracks · '+next.bars+' complete bars. Press Play performance.')
+      setStatus('Ready: '+next.bars+' bars with a new band. Press play.')
     }catch(e){if(token.current===id)setStatus(String(e))}
     finally{if(token.current===id)setRunning(false)}
   }
   function revert(){
     audio.current?.pause()
     setTake(undefined)
-    setStatus('Source stems ready. Rebuild to hear chart changes.')
+    setStatus('Back to your recording.')
   }
   function apply(all:boolean){
     if(!result)return
     const chords=all?result.chords:result.chords.slice(start,start+4)
-    if(!chords.length||chords.some(c=>!parseChord(c.name))){setStatus('Correct the blank or invalid chords first.');return}
+    if(!chords.length||chords.some(c=>!parseChord(c.name))){setStatus('Fix the empty or wrong chords first.');return}
     let groove:Groove|null=null
     try{
       groove=extract(result.tracks.drums.slice(Math.floor(at*rate),Math.floor((at+4*240/result.bpm)*rate)),rate,Math.round(result.bpm),true)
       groove.name=title
-    }catch{setStatus('Too few distinct drum hits. Select a different starting bar.');return}
+    }catch{setStatus('Not enough drums here. Tap a different starting bar.');return}
     audio.current?.pause()
     onApply(groove,chords.map(c=>c.name).join(' | '),Math.round(result.bpm))
-    setStatus('Draft ready. Use Preview band and the Live mix below. Save a copy to load on stage.')
+    setStatus('Sent to the band.')
   }
-  return <details open={!!generated} className="song-analysis">
-    <summary>Full-song analysis <span>Demucs · 4 stems · chord chart</span></summary>
-      <VideoLibrary/>
-      <p>Local processing for steady 4/4 songs up to 10 minutes. Separation can take longer than the song. No uploads.</p>
-    <div className="arr-band">
-      {generated&&<button className="tool" disabled={running||live} onClick={()=>void run(generated)}>Separate AI Studio take</button>}
-      <input aria-label="Analyze a complete song" type="file" accept="audio/*" disabled={running||live} onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void run(f)}}/>
-      <label>Low-memory preview · tempo and chords
-        <input aria-label="Low-memory preview" type="file" accept="audio/*" disabled={running||live} onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void run(f,true)}}/>
-      </label>
-      <button className="tool" disabled={running||live} onClick={()=>void run()}>Analyze practice mix</button>
-      {running&&<button className="tool" onClick={()=>{cancel();setRunning(false);setStatus('Canceled.')}}>Cancel analysis</button>}
-    </div>
-    <p role="status">{status}</p>
-    {result&&<>
-      {quick?<><strong>{title}</strong><audio controls ref={player} src={preview} onPlay={e=>{if(live||active)e.currentTarget.pause()}}/></>:<>
-      <div className="hy-build">
-        <div><small>HYBRID PERFORMANCE</small><h3>Keep the groove. Arrange the band.</h3>
-          <p>Choose a starting bar in the chart below. Check estimated chords and tempo first. Piano, organ, guitar, brass and percussion are new parts. Only complete bars are used.</p></div>
-        <div className="arr-band">
-          <select aria-label="Performance style" disabled={running} value={style} onChange={e=>setStyle(+e.target.value)}>{styles.map(([name],i)=><option key={name} value={i}>{name}</option>)}</select>
-          <label>From bar <input type="number" min={1} max={result.chords.length} disabled={running} value={start+1} onChange={e=>setStart(Math.max(0,Math.min(result.chords.length-1,Math.floor(+e.target.value)-1)))}/></label>
-          <select aria-label="Performance length" disabled={running} value={bars} onChange={e=>setBars(+e.target.value)}>{[2,4,8,16,32].map(n=><option key={n} value={n}>Up to {n} bars</option>)}</select>
-          <button className="tool lit" disabled={!perf||running||live} onClick={()=>void build()}>{take?'Rebuild performance':'Create performance'}</button>
-          {take&&<button className="tool" disabled={running} onClick={revert}>Return to full recording</button>}
-        </div>
+  const pick=(light:boolean)=>(e:React.ChangeEvent<HTMLInputElement>)=>{const f=e.target.files?.[0];e.target.value='';if(f)void run(f,light)}
+  return <div className="bb-recording">
+    {!result&&!running&&<>
+      <div className="rec-start">
+        <label data-off={live}><BandIcon name="steps" size={34}/><strong>Split a song</strong><small>Drums, bass, voices and the rest, each on its own. Can take longer than the song.</small>
+          <input className="sr-only" aria-label="Split a song" type="file" accept="audio/*" disabled={live} onChange={pick(false)}/></label>
+        <label data-off={live}><BandIcon name="chords" size={34}/><strong>Just the chords</strong><small>Quick: finds the tempo and the chords.</small>
+          <input className="sr-only" aria-label="Just the chords" type="file" accept="audio/*" disabled={live} onChange={pick(true)}/></label>
+        {generated&&<button disabled={live} onClick={()=>void run(generated)}><Icon name="spark" size={32}/><strong>Split my AI take</strong><small>The one you just made in AI Studio.</small></button>}
+        <button disabled={live} onClick={()=>void run()}><Icon name="play" size={32}/><strong>Try an example</strong><small>Eight seconds, to see how it works.</small></button>
       </div>
+      <p className="lib-note">Steady 4/4 songs work best, up to 10 minutes. Your recording stays on this computer.</p>
+    </>}
+    {running&&!result&&<div className="mus-panel rec-busy"><span aria-hidden="true">{Array.from({length:9},(_,i)=><i key={i}/>)}</span><strong>{title||'Your song'}</strong></div>}
+    {(status||running)&&<div className="bb-line"><p role="status">{status}</p>{running&&<button className="mus-toggle" onClick={()=>{cancel();setRunning(false);setStatus('Stopped.')}}>Stop</button>}</div>}
+    {result&&<>
+      {quick?<section className="mus-panel"><div className="bb-line"><h2>{title}</h2><span>{Math.round(result.bpm)} BPM</span></div><audio controls ref={player} src={preview} onPlay={e=>{if(live||active)e.currentTarget.pause()}}/></section>:<>
       <StemDesk key={take?take.style+take.start+'-'+take.bars+'-'+token.current:'source'} ref={audio} blocked={live||active||running} stopBand={stop}
         tracks={take?.audio??result.tracks} labels={take?.labels} hybrid={!!take}
         title={take?title+' · '+take.style+' · bars '+(take.start+1)+'–'+(take.start+take.bars):title}/>
+      <section className="mus-panel" aria-label="Add a new band">
+        <div className="bb-line"><h2>Put a new band around it</h2><span>Keeps your drums and bass, from bar {start+1}</span></div>
+        <div className="bb-pictures small" role="group" aria-label="New band style">{styles.map(([name],i)=><button key={name} disabled={running} aria-pressed={style===i} style={styleArt((['nigerian','yoruba','igbo','contemporary'] as const)[i])} onClick={()=>setStyle(i)}><strong>{name}</strong></button>)}</div>
+        <div className="bb-line"><h3>Length</h3><Choices label="Length of the new band" value={String(bars)} onPick={v=>setBars(+v)} items={[2,4,8,16,32].map(n=>({id:String(n),name:n+' bars',description:'Up to '+n+' bars'}))}/>
+          <button className="bb-stage" disabled={!perf||running||live} onClick={()=>void build()}><Icon name="users" size={18}/>{take?'Make it again':'Add the band'}</button>
+          {take&&<button className="mus-toggle" disabled={running} onClick={revert}>Back to my recording</button>}</div>
+      </section>
       </>}
-      <fieldset disabled={running}>
-        <button className="tool" onClick={()=>{audio.current?.pause();setPreview('');setTake(undefined);setResult(undefined);setStatus("Analysis cleared. The draft is unchanged.")}}>{quick?'Clear preview':'Release stems'}</button>
-      <form className="arr-band" key={result.bpm+'-'+result.offset} onSubmit={e=>{
-        e.preventDefault()
-        const fields=new FormData(e.currentTarget),bpm=Number(fields.get('tempo')),offset=Number(fields.get('offset'))
-        revert();setResult({...result,bpm,offset,chords:chart(result.tracks,bpm,offset)})
-        setStart(0);setStatus('Chart recalculated. Check the new bar positions.')
-      }}>
-        <label>BPM <input required type="number" min="30" max="260" step=".1" name="tempo" defaultValue={result.bpm}/></label>
-        <label>First beat (s) <input type="number" required min="0" max={result.tracks.drums.length/rate-.5} step=".01" name="offset" defaultValue={result.offset.toFixed(2)}/></label>
-        <button className="tool">Recalculate chart</button>
-        <small>{result.confidence<.4?'Check tempo · ':''}{result.chords.length} bars</small>
-      </form>
-      <p>One estimated major or minor chord per bar. Choose a bar number to audition it. Editing chords returns to source stems. Use selected bars extracts up to four bars. Recalculating replaces corrections.</p>
-      <div className="chord-chart">{result.chords.map((c,i)=><div key={i} className={i>=start&&i<start+bars?'chosen':''}>
-        <button onClick={()=>{setStart(i);if(live||active)return
+      <fieldset className="bb-body" disabled={running}>
+      <section className="mus-panel" aria-label="Chords in the recording">
+      <div className="bb-line"><h2>The chords</h2><span>Tap a number to hear that bar. Marked chords are a guess: type over them.</span></div>
+      <div className="chord-chart">{result.chords.map((c,i)=><div key={i} className={i>=start&&i<start+(quick?4:bars)?'chosen':''}>
+        <button aria-label={'Hear bar '+(i+1)} onClick={()=>{setStart(i);if(live||active)return
           if(quick&&player.current){player.current.currentTime=result.offset+i*240/result.bpm;void player.current.play();return}
-          if(take && (i<take.start||i>=take.start+take.bars)){audio.current?.pause();setStatus('Outside the current loop. Rebuild performance from the selected bar.');return}
+          if(take && (i<take.start||i>=take.start+take.bars)){audio.current?.pause();setStatus('That bar is outside the new band. Press Make it again to start from it.');return}
           audio.current?.play(take?(i-take.start)*240/result.bpm:result.offset+i*240/result.bpm)}}>{i+1}</button>
         <input aria-label={'Chord bar '+(i+1)} className={c.uncertain?'uncertain':''} value={c.name} maxLength={10} placeholder="?" onChange={e=>{
           const chords=[...result.chords];chords[i]={name:e.target.value,uncertain:!parseChord(e.target.value)}
           if(take)revert();setResult({...result,chords})
         }}/>
       </div>)}</div>
-      <div className="arr-band">
-        <button className="tool" disabled={live} onClick={()=>apply(false)}>Use selected bars</button>
-        <button className="tool lit" disabled={live} onClick={()=>apply(true)}>Build live band from chart</button>
+      <div className="bb-line">
+        <button className="bb-stage" disabled={live} onClick={()=>apply(true)}><Icon name="users" size={18}/>Give it to the band</button>
+        <button className="mus-toggle" disabled={live} onClick={()=>apply(false)}>Only bars {start+1}–{Math.min(result.chords.length,start+4)}</button>
       </div>
-        {!quick&&<VocalDraft key={[result.bpm,result.offset].join('/')} result={result} title={title} live={live||active}/>}
+      <More label={`Tempo: ${result.bpm} BPM${result.confidence<.4?' (please check)':''}`}><form className="bb-line" key={result.bpm+'-'+result.offset} onSubmit={e=>{
+        e.preventDefault()
+        const fields=new FormData(e.currentTarget),bpm=Number(fields.get('tempo')),offset=Number(fields.get('offset'))
+        revert();setResult({...result,bpm,offset,chords:chart(result.tracks,bpm,offset)})
+        setStart(0);setStatus('Chords worked out again.')
+      }}>
+        <label>Tempo <input required type="number" min="30" max="260" step=".1" name="tempo" defaultValue={result.bpm}/></label>
+        <label>First beat, in seconds <input type="number" required min="0" max={result.tracks.drums.length/rate-.5} step=".01" name="offset" defaultValue={result.offset.toFixed(2)}/></label>
+        <button className="mus-toggle">Find the chords again</button>
+        <small>This replaces the chords you typed.</small>
+      </form></More>
+      </section>
+      {!quick&&<div className="mus-panel"><More keep label="Take the melody and words for the Live Stage"><VocalDraft key={[result.bpm,result.offset].join('/')} result={result} title={title} live={live||active}/></More></div>}
+      <button className="mus-toggle" onClick={()=>{audio.current?.pause();setPreview('');setTake(undefined);setResult(undefined);setStatus('')}}><Icon name="folder" size={17}/>Choose another recording</button>
       </fieldset>
     </>}
-  </details>
+    {!result&&!running&&<More label="YouTube links for African songs"><VideoLibrary/></More>}
+  </div>
 }

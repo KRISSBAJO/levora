@@ -93,6 +93,7 @@ it('a muted channel stays muted on every page and after coming back',async()=>{
   await stage()
   const mute=()=>document.querySelector<HTMLElement>('[aria-label="Mute Drums"]')!
   const heard=()=>(perf.engine.sessionMix as unknown as {mix:Record<string,{mute:boolean}>}).mix.kit?.mute??false
+  fireEvent.click(screen.getByRole('tab',{name:'Levels'}))
   fireEvent.click(mute());play()
   expect(heard()).toBe(true)
   await go('Setlists');expect(heard()).toBe(true)

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Musician } from '@shared/band/coordination'
 import {
   BASS_STYLES, DRAWBAR_NAMES, DRAWBAR_PRESETS, ENSEMBLES, HAND_DRUMS, KEYS_SOUNDS, ORGAN_STYLES, ROTARY_MODES, drumsFor,
@@ -11,6 +11,7 @@ import type { RouteId } from '../navigation'
 import { useSettings } from '../settings/SettingsContext'
 import { CoordinationBar } from './BandControls'
 import { BandIcon, type BandIconName } from './BandIcon'
+import { Choices, More } from './parts'
 import { SignatureCard } from './SignatureCard'
 import { playExample } from './tryout'
 import './musicians.css'
@@ -133,26 +134,6 @@ function useExample() {
     timer.current = setTimeout(clear, playExample(who, band, perf.engine) * 1000)
   }
   return { playing, play, stop, disabled: performing }
-}
-
-function Choices<T extends string>({ label, items, icons, value, onPick }: {
-  label: string; items: { id: T; name: string; description: string }[]; icons?: Record<T, BandIconName>; value: T; onPick(id: T): void
-}) {
-  return (
-    <div role="radiogroup" aria-label={label} className={icons ? 'mus-choices' : 'mus-segments'}>
-      {items.map((s) => (
-        <button key={s.id} type="button" role="radio" aria-checked={value === s.id} title={s.description} onClick={() => onPick(s.id)}>
-          {icons && <BandIcon name={icons[s.id]} size={28} />}{s.name}
-        </button>
-      ))}
-    </div>
-  )
-}
-
-/** Detail most people never need, behind one button. */
-function More({ label, children }: { label: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false)
-  return <div className="mus-more"><button type="button" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="sliders" size={16} />{label}</button>{open && children}</div>
 }
 
 function BassPanel({ band, set }: { band: BandSettings; set: SetBand }) {

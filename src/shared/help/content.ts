@@ -179,7 +179,7 @@ export const TUTORIALS: Tutorial[] = [
         id: 'stage',
         title: 'Control the band on stage',
         screen: 'live-stage',
-        text: "The Band strip on the Live Stage takes any musician in or out with one tap, and moves the band up or down a semitone (−½ / +½) to match the leader's key."
+        text: "The Band tab on the Live Stage takes any musician in or out with one tap. Key − and + move the band a semitone at a time to match the leader."
       },
       {
         id: 'mix',
@@ -285,11 +285,25 @@ export const GUIDES: HelpGuide[] = [
         ]
       },
       {
+        heading: 'The band',
+        blocks: [
+          {
+            kind: 'list',
+            items: [
+              'Band: tap a player to rest them or bring them in, and choose the sound of the keys and percussion. The chord now and the key are beside the tabs.',
+              'Moments, Solos and Groove: tap a picture to cue the band, such as Fire up, Voices only or a sax solo. Choose when it starts: now, next beat, next bar or section end. A dashed outline means it is waiting: tap again to cancel.',
+              'Signature: play one of Levora’s own sounds over the song.',
+              'Levels: turn a knob for level, tap a player to mute, or use the headphones to hear one alone.'
+            ]
+          }
+        ]
+      },
+      {
         heading: 'Songs and sections',
         blocks: [
           {
             kind: 'p',
-            text: 'With a service loaded, the top shows the song and the section bar its arrangement. Tap a section to jump to it at the next bar. Between songs, the arrows (or [ and ]) move to the previous or next song.'
+            text: 'With a service loaded, the top shows the song and the section bar its arrangement. A taller section has more energy. Tap a section to jump to it at the next bar; tap it again to cancel. Between songs, the arrows (or [ and ]) move to the previous or next song.'
           }
         ]
       },
@@ -400,13 +414,13 @@ export const GUIDES: HelpGuide[] = [
         blocks: [
           {
             kind: 'p',
-            text: 'Sixty-four built-in grooves in twelve styles: contemporary worship, Nigerian praise, Yoruba, Igbo, African, Ghanaian, South African, American and Caribbean gospel, hymns, prophetic worship and celebration. Filter by style, time signature and feel, and preview at any intensity.'
+            text: 'Sixty-four built-in grooves in twelve styles: contemporary worship, Nigerian praise, Yoruba, Igbo, African, Ghanaian, South African, American and Caribbean gospel, hymns, prophetic worship and celebration. Tap a style to see its grooves, then narrow them by feel and time signature. The bars at the right choose how full they sound. They are programmed patterns written for Levora, not recordings.'
           },
           {
             kind: 'steps',
             items: [
-              'Find a groove and preview it.',
-              'Press "Use for Worship" or "Use for Praise" to put it on the Live Stage for its time signature.',
+              'Find a groove and press play to hear it. Tap its name for details and to edit it.',
+              'Press Worship or Praise beside the stage icon to put it on the Live Stage for its time signature.',
               'The stage now plays it whenever that feel is chosen.'
             ]
           }
@@ -435,7 +449,7 @@ export const GUIDES: HelpGuide[] = [
         blocks: [
           {
             kind: 'p',
-            text: 'Click, tap or use the keyboard to play each of the 16 pieces. For each piece set the tuning (±12 semitones), volume, pan and decay. The hi-hat chokes like a real one.'
+            text: 'Tap a drum on the kit, or one of the 16 pictures under it, to hear it and choose it. The letter on each picture plays it from the keyboard. Soft, Medium and Hard let you hear the drum at each strength. Under Shape, set its pitch, loudness, side (left or right) and ring. The arrow beside a setting puts it back. The kit you choose here is the one your band plays.'
           }
         ]
       },
@@ -445,9 +459,9 @@ export const GUIDES: HelpGuide[] = [
           {
             kind: 'steps',
             items: [
-              'Duplicate the built-in kit (the built-in kit itself cannot be changed).',
-              'Drag WAV files onto a drum. Several files make velocity layers and round-robin variations, so repeated hits do not sound robotic.',
-              'Make it the kit "Playing in the band" to use it on the Live Stage.'
+              'Tap a drum, then Sounds, then "Use my own sound" and choose a WAV file. You can also drag files straight onto any drum. The built-in kit is never changed: Levora makes a copy for you.',
+              'Add several sounds to one drum and they take turns, so repeated hits do not sound robotic. "Soft and hard hits" gives each strength its own sounds.',
+              'Every sound you add is kept under "My sounds", ready for any other drum. "Back to the built-in sound" undoes it.'
             ]
           },
           {
@@ -456,8 +470,86 @@ export const GUIDES: HelpGuide[] = [
           },
           {
             kind: 'p',
-            text: 'Export a kit as a .levorakit file to give it to another church, with every sound inside. Import checks the file is complete and undamaged before adding it.'
+            text: 'The Kits button makes, copies, renames, shares and deletes kits. "Share this kit" saves a .levorakit file to give to another church, with every sound inside. "Open a kit file" checks the file is complete and undamaged before adding it.'
           }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'studio',
+    title: 'Studio',
+    summary: 'Rehearse with the drummer and the band, with the whole song in view.',
+    category: 'prepare',
+    screen: 'studio',
+    sections: [
+      {
+        heading: 'Rehearse',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              'Choose Free play, a song or a service at the top.',
+              'In free play, tap Worship or Praise, then tap a groove. The star keeps a groove at the top of the list.',
+              'Press the big Play button at the foot of the screen, or Count in for a bar of clicks first.',
+              'Tap a part of the song to go there. Tap a player to add them or rest them.'
+            ]
+          },
+          { kind: 'p', text: 'The arrows beside the bars build the music up or bring it down. Fill and Ending come in at the next good moment. A song or service brings its own grooves and chords; choose Play freely to pick your own.' },
+          { kind: 'p', text: 'Tap a drum to hear it, or drag the kit to turn it. The drum button at the top of the picture hides the kit, and the gear changes its sounds. The four lines of lights show the cymbals, snare, kick and other drums in the bar you are hearing.' }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'ai-studio',
+    title: 'AI Studio',
+    summary: 'Make an instrumental from a style and a band, on this computer.',
+    category: 'sound',
+    screen: 'ai-studio',
+    sections: [
+      {
+        heading: 'Make a take',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              'Tap a style, then tap the players you want.',
+              'Set the tempo, key and length, and press Make music. Levora starts the music maker by itself, then makes your take. It can take several minutes.',
+              'Press play on the record to hear it. Save it before closing Levora, or choose Split and mix to work on the instruments.'
+            ]
+          },
+          { kind: 'p', text: 'It needs the music maker installed, about 10 GB of free disk space and enough free memory; Levora says so if there is too little. It makes instrumentals and does not sing. Prefer to write? "Use your own words" shows the description, and you can change it or paste your own. The bar under it shows how much the music maker can read; if it is too long, "Trim to fit" shortens it, and "Bring my words back" undoes that. Stop the Live Stage first: nothing here plays during worship.' }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'beat-band',
+    title: 'Beat & Band',
+    summary: 'Make a song for the band, from a style, a groove, a recording or a carol.',
+    category: 'sound',
+    screen: 'beat-band',
+    sections: [
+      {
+        heading: 'Make a song',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              'Choose where to start: Full band, Single groove, My recording or Christmas. Then tap a picture. Tap it again for a new version.',
+              'Press the round play button at the bottom. Tap a part of the song map to practise it on repeat.',
+              'Set the key, tempo and energy. Tap a player to add or rest them, turn the knob for level, and use the headphones to hear one alone.',
+              'Save keeps the song. Put on stage saves it and makes it the song on the Live Stage, with this band.'
+            ]
+          },
+          { kind: 'p', text: 'Chords, the drum pattern and the notes for each player are there when you want them: open them at the bottom of the page. You can paste a whole chord line, such as C | G | Am | F, into any chord box.' }
+        ]
+      },
+      {
+        heading: 'Start from a recording',
+        blocks: [
+          { kind: 'p', text: 'Split a song gives drums, bass, voices and everything else their own level. You can put a new band around it, save any part, or give its chords to the band. It works best with steady 4/4 songs up to 10 minutes and can take longer than the song. Your recording stays on this computer. Only use music you have the right to use.' }
         ]
       }
     ]
@@ -474,7 +566,16 @@ export const GUIDES: HelpGuide[] = [
         blocks: [
           {
             kind: 'p',
-            text: 'Each drum group and each musician has a channel with level, pan, EQ, compression and reverb, and a master limiter protects the speakers. Save mixes as presets for different rooms.'
+            text: 'Each drum group and each musician has a strip with a fader, a pan knob, mute and solo (the headphones). Touching a fader never makes the level jump: it moves from where it is. Double-click a fader or knob to reset it.'
+          },
+          {
+            kind: 'list',
+            items: [
+              'Tap a name to open its tone. Pull the dots on the curve up or down; the middle dot also moves sideways. Room and Echo add space, and Even out tames loud hits.',
+              'Tap Room to change the size of the room and the echo.',
+              'Tap Master for the speaker guard: the loudest level Levora will ever send.',
+              'The ready-made mixes along the top suit different rooms. "Put it back" undoes the last one you loaded, and "Save mix" keeps your own.'
+            ]
           }
         ]
       },
@@ -483,11 +584,11 @@ export const GUIDES: HelpGuide[] = [
         blocks: [
           {
             kind: 'p',
-            text: "With an audio interface that has more than two outputs, send the House mix (to the congregation) and the Musicians' mix with the click (to in-ear monitors) to different outputs. Normally the click is never heard in the house."
+            text: 'Choose how Levora is connected and the picture shows where every sound goes. One cable sends everything to the desk. Split cable puts the house on the left and the click on the right. Audio interface gives the house and the musicians their own outputs, and needs four or more.'
           },
           {
             kind: 'tip',
-            text: 'If the chosen device is unplugged, Levora falls back to the system default and says so.'
+            text: 'Press Test on the house and the musicians before the service, and turn Click off in the house so the congregation never hears it. If the chosen device is unplugged, Levora falls back to the system default and says so.'
           }
         ]
       },
@@ -497,9 +598,9 @@ export const GUIDES: HelpGuide[] = [
           {
             kind: 'steps',
             items: [
-              'Connect a MIDI foot pedal, pad or keyboard. It appears under MIDI devices.',
-              'Next to an action (Play, Fill, Build…), choose to learn it, then press the pedal or key.',
-              'Drum pads play the kit, using how hard you hit.'
+              'Turn MIDI on and connect a foot pedal, pad or keyboard. Its name appears at the top.',
+              'Tap a pedal on the pedalboard (Play, Fill, Build…), then press the real pedal or key. Its light comes on.',
+              'Tap a drum pad to hear it, then "Choose its pad" and hit the pad you want for it.'
             ]
           },
           { kind: 'p', text: 'Computer keys can be assigned the same way. Esc always stays Panic.' }
@@ -553,7 +654,7 @@ export const GUIDES: HelpGuide[] = [
           },
           {
             kind: 'p',
-            text: 'Whatever you press wins over the AI. It goes quiet after Stop or Panic and never overrides them. Everything it does is listed in the AI activity log.'
+            text: 'Whatever you press wins over the AI. It goes quiet after Stop or Panic and never overrides them. Everything it does is listed under What the AI did.'
           }
         ]
       },
@@ -569,6 +670,7 @@ export const GUIDES: HelpGuide[] = [
       {
         heading: 'Spoken cues',
         blocks: [
+          { kind: 'p', text: 'On the Voice cues tab, tap a cue or type a phrase to try it.' },
           {
             kind: 'keys',
             rows: [
@@ -620,7 +722,7 @@ export const GUIDES: HelpGuide[] = [
           },
           {
             kind: 'p',
-            text: 'To use the instruments with another song, choose one from the Signature sound menu in the Live layers row (in Stage mode, open Tools). It follows the chords, meter and intensity, and can be changed while the band plays. Its level is in Live mix. Without chords, only the claps, stamps and drums play.'
+            text: 'To use the instruments with another song, tap its picture under Signature on the Live Stage (in Stage mode, open Tools). It follows the chords, meter and intensity, and can be changed while the band plays. Its level is under Levels. Without chords, only the claps, stamps and drums play.'
           }
         ]
       },

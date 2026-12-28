@@ -5,11 +5,15 @@ import time
 from pathlib import Path
 
 GIB = 1024 ** 3
+PORT = int(os.environ.get("ACESTEP_API_PORT", "48731"))
 
 def capacity_error(ram, disk):
     # Conservative budget for the float32 CPU model and Windows paging.
     if ram < 6 or disk < 5 or ram + disk < 24:
-        return f"Low memory headroom ({ram:.1f} GiB available RAM, {disk:.1f} GiB free disk). Close other apps or free space before rendering."
+        need = max(5 - disk, 24 - ram - disk)
+        if need > 0:
+            return f"Making music needs about {int(need) + 1} GB more free space. Clear some of your disk, then try again."
+        return "Other programs are using too much memory. Close some, then try again."
     return None
 
 def main():
@@ -18,7 +22,7 @@ def main():
     from fastapi.responses import JSONResponse
     from acestep.api_server import app
 
-    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=8001))
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=PORT))
     last_activity = time.monotonic()
     rendered = False
     pending = 0
@@ -32,7 +36,7 @@ def main():
                 return JSONResponse({"error": "Wait for the current render to finish."})
             if not getattr(app.state, "_initialized", False):
                 error = capacity_error(psutil.virtual_memory().available/GIB,
-                                       psutil.disk_usage(Path.cwd()).free/GIB)
+                                       psutil.disk_usage(str(Path.cwd())).free/GIB)
                 if error:
                     return JSONResponse({"error": error})
             rendered = True
@@ -51,11 +55,11 @@ def main():
             async with httpx.AsyncClient(trust_env=False) as client:
                 while not server.should_exit:
                     await asyncio.sleep(10)
-                    if not rendered or pending or time.monotonic()-last_activity < 120:
+                    if pending or time.monotonic()-last_activity < (120 if rendered else 900):
                         continue
                     try:
                         headers = {"Authorization": "Bearer "+os.environ["ACESTEP_API_KEY"]} if os.getenv("ACESTEP_API_KEY") else {}
-                        response = await client.get("http://127.0.0.1:8001/v1/stats",headers=headers)
+                        response = await client.get(f"http://127.0.0.1:{PORT}/v1/stats",headers=headers)
                         jobs = response.json()["data"]["jobs"]
                         if not jobs["running"] and not jobs["queued"] and not pending and time.monotonic()-last_activity >= 120:
                             server.should_exit = True

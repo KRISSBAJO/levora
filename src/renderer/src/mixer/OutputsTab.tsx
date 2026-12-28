@@ -2,27 +2,19 @@ import { useEffect, useState } from 'react'
 import { outputPlan, pairLabel, type RoutingMode, type RoutingSettings } from '@shared/mixer'
 import type { OutputDevice } from '../audio/engine'
 import { useEngineStatus, usePerformance } from '../audio/PerformanceContext'
+import { BandIcon, type BandIconName } from '../band/BandIcon'
+import { Icon } from '../components/Icon'
 import { useSettings } from '../settings/SettingsContext'
+import { Knob } from './controls'
 import { Meter } from './meters'
 
-const MODES: Array<{ id: RoutingMode; title: string; body: string }> = [
-  { id: 'stereo', title: 'Stereo', body: 'Everything on outputs 1–2. For a laptop into the desk, or a small room.' },
-  {
-    id: 'split',
-    title: 'Split: house left, click right',
-    body: 'Drums in mono on output 1 for the house; the click (with some drums) on output 2 for in-ears. Works with any stereo output.'
-  },
-  {
-    id: 'multi',
-    title: 'Audio interface: separate outputs',
-    body: 'House mix and musicians’ mix on their own output pairs. Needs an interface with 4 or more outputs.'
-  }
+const MODES: Array<{ id: RoutingMode; icon: BandIconName; name: string; hint: string; title: string }> = [
+  { id: 'stereo', icon: 'laptop', name: 'One cable', hint: 'Laptop into the desk', title: 'Everything on outputs 1–2.' },
+  { id: 'split', icon: 'headphones', name: 'Split cable', hint: 'Left: house. Right: click', title: 'The house in mono on output 1, the click on output 2. Works with any stereo output.' },
+  { id: 'multi', icon: 'plug', name: 'Audio interface', hint: 'Its own outputs for each', title: 'House and musicians on their own pairs. Needs 4 or more outputs.' }
 ]
 
-const outName = (outs: number[]): string =>
-  outs.length === 1 ? `Output ${outs[0] + 1}` : `Outputs ${outs[0] + 1}–${outs[outs.length - 1] + 1}`
-
-/** Where the sound goes: the house (front of house) and the musicians' click. */
+/** Where the sound goes, drawn as the cables it travels through. */
 export function OutputsTab() {
   const { settings, update } = useSettings()
   const perf = usePerformance()
@@ -39,195 +31,88 @@ export function OutputsTab() {
   const plan = status?.outputs ?? outputPlan(r, channels)
   const pairs = Array.from({ length: Math.max(1, Math.floor(channels / 2)) }, (_, i) => i * 2)
   const missing = settings.outputDeviceId !== '' && !devices.some((d) => d.deviceId === settings.outputDeviceId)
+  const ears = plan.monitor.length > 0
+  const separate = r.mode === 'multi' && channels >= 4
+  const drums = Math.round(r.monitorDrums * 100)
+  const plugs = (outs: number[]) => <span className="patch-plugs" aria-hidden="true">{outs.map((o) => <i key={o}>{o + 1}</i>)}</span>
+  const outs = (list: number[]): string => (list.length === 1 ? `Output ${list[0] + 1}` : `Outputs ${list[0] + 1}–${list[list.length - 1] + 1}`)
+  const pairPick = (label: string, value: number, other: number, on: (p: number) => void) => (
+    <label className="patch-pair"><BandIcon name="plug" size={17} /><select aria-label={label} value={value} onChange={(e) => on(Number(e.target.value))}>
+      {pairs.map((p) => <option key={p} value={p} disabled={p === other}>Outputs {pairLabel(p)}</option>)}
+    </select></label>
+  )
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[1fr_20rem]">
-      <div className="flex flex-col gap-4">
-        <section aria-label="Output device" className="rounded-3xl border border-line bg-surface p-5">
-          <h2 className="text-lg font-semibold">Output device</h2>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <select
-              aria-label="Output device"
-              value={settings.outputDeviceId}
-              onChange={(e) => void update({ outputDeviceId: e.target.value })}
-              className="h-11 min-w-64 rounded-xl border border-line bg-raised px-3 text-sm font-semibold"
-            >
-              <option value="">System default</option>
-              {devices.map((d) => (
-                <option key={d.deviceId} value={d.deviceId}>
-                  {d.label}
-                </option>
-              ))}
-              {missing && <option value={settings.outputDeviceId}>Disconnected device</option>}
-            </select>
-            <button type="button" onClick={refresh} className="min-h-11 rounded-xl border border-line px-3 text-sm font-semibold hover:bg-raised">
-              Refresh
-            </button>
-            {!started && (
-              <button
-                type="button"
-                onClick={() => void perf?.engine.ensureRunning(false)}
-                className="min-h-11 rounded-xl border border-line px-3 text-sm font-semibold hover:bg-raised"
-              >
-                Start audio to read the device
-              </button>
-            )}
-          </div>
-          <p className="mt-2 text-sm text-muted" aria-live="polite">
-            {status?.deviceWarning ??
-              (started
-                ? `This device offers ${channels} output channel${channels === 1 ? '' : 's'}${status ? ` at ${Math.round(status.sampleRate / 1000)} kHz, ${status.outputLatencyMs} ms latency` : ''}.`
-                : 'The number of outputs is read when audio starts.')}
-          </p>
-        </section>
-
-        <section aria-label="Routing" className="rounded-3xl border border-line bg-surface p-5">
-          <h2 className="text-lg font-semibold">Routing</h2>
-          <div role="radiogroup" aria-label="Routing mode" className="mt-3 grid gap-2 md:grid-cols-3">
-            {MODES.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                role="radio"
-                aria-checked={r.mode === m.id}
-                onClick={() => set({ mode: m.id })}
-                className={`rounded-2xl border p-3 text-left ${r.mode === m.id ? 'border-accent bg-accent-soft' : 'border-line hover:bg-raised'}`}
-              >
-                <span className={`block font-semibold ${r.mode === m.id ? 'text-accent' : ''}`}>{m.title}</span>
-                <span className="mt-1 block text-xs text-muted">{m.body}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="mt-4 flex flex-col gap-3">
-            {r.mode === 'multi' && (
-              <div className="flex flex-wrap gap-4">
-                <label className="flex flex-col gap-1 text-sm">
-                  <span className="text-muted">House (front of house)</span>
-                  <select aria-label="House outputs" value={r.fohPair} onChange={(e) => set({ fohPair: Number(e.target.value) })} className="h-10 rounded-xl border border-line bg-raised px-3 font-semibold">
-                    {pairs.map((p) => (
-                      <option key={p} value={p}>
-                        Outputs {pairLabel(p)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="flex flex-col gap-1 text-sm">
-                  <span className="text-muted">Musicians (click and in-ears)</span>
-                  <select
-                    aria-label="Musician outputs"
-                    value={r.monitorPair}
-                    onChange={(e) => set({ monitorPair: Number(e.target.value) })}
-                    className="h-10 rounded-xl border border-line bg-raised px-3 font-semibold"
-                  >
-                    {pairs.map((p) => (
-                      <option key={p} value={p}>
-                        Outputs {pairLabel(p)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-            )}
-            {r.mode !== 'split' && (
-              <label className="flex items-center gap-3 text-sm">
-                <input type="checkbox" role="switch" aria-label="House in mono" checked={r.fohMono} onChange={(e) => set({ fohMono: e.target.checked })} className="size-5 accent-[var(--accent)]" />
-                <span>
-                  <span className="font-semibold">House in mono</span>
-                  <span className="block text-xs text-muted">For a mono church system: everyone hears the whole kit wherever they sit.</span>
-                </span>
-              </label>
-            )}
-            {r.mode === 'stereo' && (
-              <label className="flex items-center gap-3 text-sm">
-                <input
-                  type="checkbox"
-                  role="switch"
-                  aria-label="Click in the house"
-                  checked={r.clickInMain}
-                  onChange={(e) => set({ clickInMain: e.target.checked })}
-                  className="size-5 accent-[var(--accent)]"
-                />
-                <span>
-                  <span className="font-semibold">Click in the house</span>
-                  <span className="block text-xs text-muted">Turn off in services so the congregation never hears the count-in or metronome.</span>
-                </span>
-              </label>
-            )}
-            {r.mode !== 'stereo' && (
-              <label className="flex max-w-md flex-col gap-1 text-sm">
-                <span className="flex justify-between">
-                  <span className="font-semibold">Drums in the musicians’ mix</span>
-                  <span className="tabular-nums text-muted">{Math.round(r.monitorDrums * 100)} %</span>
-                </span>
-                <input
-                  type="range"
-                  aria-label="Drums in the musicians’ mix"
-                  min={0}
-                  max={100}
-                  value={Math.round(r.monitorDrums * 100)}
-                  onChange={(e) => set({ monitorDrums: Number(e.target.value) / 100 })}
-                  className="accent-[var(--accent)]"
-                />
-              </label>
-            )}
-          </div>
-        </section>
-
-        <p className="text-xs text-muted">
-          The house and the musicians always share one audio device and one clock, so the click can never drift from the drums. If your
-          interface shows outputs 3–4 as a separate device in Windows, use Split, or set its driver to offer all outputs as one device.
-        </p>
+    <>
+      <div role="radiogroup" aria-label="How Levora is connected" className="patch-modes">
+        {MODES.map((m) => (
+          <button key={m.id} type="button" role="radio" aria-checked={r.mode === m.id} title={m.title} onClick={() => set({ mode: m.id })}>
+            <BandIcon name={m.icon} size={30} /><span><strong>{m.name}</strong><small>{m.hint}</small></span>
+          </button>
+        ))}
       </div>
 
-      <aside aria-label="Output summary" className="flex flex-col gap-4 rounded-3xl border border-line bg-surface p-5">
-        <h2 className="text-lg font-semibold">What goes where</h2>
-        <ul className="flex flex-col gap-2 text-sm">
-          <li className="rounded-xl bg-raised px-3 py-2">
-            <span className="font-semibold">{outName(plan.foh)}:</span> house, drums{plan.foh.length === 1 ? ' in mono' : ''}
-            {plan.clickInMain ? ' and click' : ''}
-          </li>
-          {plan.monitor.length > 0 && (
-            <li className="rounded-xl bg-raised px-3 py-2">
-              <span className="font-semibold">{outName(plan.monitor)}:</span> musicians, click
-              {r.monitorDrums > 0 ? ` and drums at ${Math.round(r.monitorDrums * 100)} %` : ' only'}
-            </li>
-          )}
-          {!plan.clickInMain && plan.monitor.length === 0 && <li className="rounded-xl bg-raised px-3 py-2 text-muted">The click is not sent anywhere.</li>}
-        </ul>
-        {plan.warning && (
-          <p role="alert" className="rounded-xl border border-warn/50 bg-warn/10 px-3 py-2 text-sm text-warn">
-            {plan.warning}
-          </p>
-        )}
-        <div className="flex justify-center gap-6">
-          <div className="flex flex-col items-center gap-1">
-            <div className="flex h-32 gap-1">
-              <Meter label="House left meter" read={(l) => l.main[0]} />
-              <Meter label="House right meter" read={(l) => l.main[1]} />
+      {plan.warning && <p role="alert" className="patch-warning"><Icon name="alert" />{plan.warning}</p>}
+
+      <section aria-label="Where the sound goes" className="patch">
+        <div className="patch-source" data-from="band"><BandIcon name="congas" size={34} /><strong>Band</strong></div>
+        <div className="patch-source" data-from="click"><Icon name="metronome" size={34} /><strong>Click</strong></div>
+        <svg className="patch-cables" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <path data-from="band" d="M0 25C45 25 55 25 100 25" />
+          <path data-from="band" data-off={!ears || drums === 0} style={{ opacity: ears ? 0.25 + r.monitorDrums * 0.75 : undefined }} d="M0 25C50 25 50 68 100 68" />
+          <path data-from="click" data-off={!plan.clickInMain} d="M0 75C50 75 50 32 100 32" />
+          <path data-from="click" data-off={!ears} d="M0 75C45 75 55 75 100 75" />
+        </svg>
+
+        <section aria-label="House" className="patch-end">
+          <BandIcon name="speaker" size={40} />
+          <div className="patch-what">
+            <h2>House {plugs(plan.foh)}</h2>
+            <p>{outs(plan.foh)}: band{plan.foh.length === 1 ? ' in mono' : ''}{plan.clickInMain ? ' and click' : ''}</p>
+            <div className="patch-set">
+              {separate && pairPick('House outputs', r.fohPair, r.monitorPair, (fohPair) => set({ fohPair }))}
+              {r.mode !== 'split' && <button type="button" role="switch" className="mus-toggle" aria-label="House in mono" aria-checked={r.fohMono} title="Everyone hears the whole band wherever they sit" onClick={() => set({ fohMono: !r.fohMono })}><BandIcon name="speaker" size={18} />Mono</button>}
+              {!ears && <button type="button" role="switch" className="mus-toggle" aria-label="Click in the house" aria-checked={r.clickInMain} title="Turn off so the congregation never hears the click" onClick={() => set({ clickInMain: !r.clickInMain })}><Icon name="metronome" size={18} />Click</button>}
             </div>
-            <span className="text-xs text-muted">House</span>
           </div>
-          {plan.monitor.length > 0 && (
-            <div className="flex flex-col items-center gap-1">
-              <div className="flex h-32 gap-1">
-                <Meter label="Musicians left meter" read={(l) => l.monitor[0]} />
-                <Meter label="Musicians right meter" read={(l) => l.monitor[1]} />
-              </div>
-              <span className="text-xs text-muted">Musicians</span>
-            </div>
-          )}
+          <div className="patch-meters"><Meter label="House left meter" read={(l) => l.main[0]} /><Meter label="House right meter" read={(l) => l.main[1]} /></div>
+          <button type="button" className="patch-test" aria-label="Test the house: kick and snare" title="Test: kick and snare" onClick={() => void perf?.engine.testOutput('main')}><Icon name="play" size={18} />Test</button>
+        </section>
+
+        <section aria-label="Musicians" className="patch-end" data-off={!ears}>
+          <BandIcon name="headphones" size={40} />
+          <div className="patch-what">
+            <h2>Musicians {plugs(plan.monitor)}</h2>
+            <p>{ears ? `${outs(plan.monitor)}: click${drums ? ` and band at ${drums} %` : ' only'}` : r.mode === 'multi' ? 'Not connected' : 'Not on this cable. Choose Split cable for in-ears.'}</p>
+            {separate && ears && <div className="patch-set">{pairPick('Musician outputs', r.monitorPair, r.fohPair, (monitorPair) => set({ monitorPair }))}</div>}
+          </div>
+          {ears && <>
+            <Knob label="Band in the musicians’ mix" name="Band" size={48} value={drums} min={0} max={100} step={1} reset={40} format={(v) => `${v} %`} onChange={(v) => set({ monitorDrums: v / 100 })} />
+            <div className="patch-meters"><Meter label="Musicians left meter" read={(l) => l.monitor[0]} /><Meter label="Musicians right meter" read={(l) => l.monitor[1]} /></div>
+            <button type="button" className="patch-test" aria-label="Test the musicians: click" title="Test: click" onClick={() => void perf?.engine.testOutput('monitor')}><Icon name="play" size={18} />Test</button>
+          </>}
+        </section>
+      </section>
+
+      <section aria-label="Sound device" className="patch-device">
+        <BandIcon name="plug" size={26} />
+        <select aria-label="Output device" value={settings.outputDeviceId} onChange={(e) => void update({ outputDeviceId: e.target.value })}>
+          <option value="">This computer’s default</option>
+          {devices.map((d) => <option key={d.deviceId} value={d.deviceId}>{d.label}</option>)}
+          {missing && <option value={settings.outputDeviceId}>Disconnected device</option>}
+        </select>
+        <button type="button" aria-label="Look for devices" title="Look for devices" onClick={refresh}><Icon name="repeat" size={18} /></button>
+        <div className="patch-row" aria-hidden="true">
+          {started && Array.from({ length: Math.min(16, channels) }, (_, i) => <i key={i} data-use={plan.foh.includes(i) ? 'house' : plan.monitor.includes(i) ? 'ears' : ''}>{i + 1}</i>)}
         </div>
-        <div className="flex flex-col gap-2">
-          <button type="button" onClick={() => void perf?.engine.testOutput('main')} className="min-h-11 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink">
-            Test the house: kick and snare
-          </button>
-          <button type="button" onClick={() => void perf?.engine.testOutput('monitor')} className="min-h-11 rounded-xl border border-line px-4 text-sm font-semibold hover:bg-raised">
-            Test the musicians: click
-          </button>
-          <p className="text-xs text-muted">Play each test and check it comes out of the right channel on the desk before the service.</p>
-        </div>
-      </aside>
-    </div>
+        <p aria-live="polite">
+          {status?.deviceWarning ?? (started
+            ? `${channels} output${channels === 1 ? '' : 's'}${status ? ` · ${Math.round(status.sampleRate / 1000)} kHz · ${status.outputLatencyMs} ms` : ''}`
+            : 'Outputs are read when audio starts.')}
+        </p>
+        {!started && <button type="button" onClick={() => void perf?.engine.ensureRunning(false)}>Start audio</button>}
+      </section>
+      {r.mode === 'multi' && !separate && <p className="patch-tip">If Windows lists outputs 3–4 as a separate device, use Split cable, or set the interface’s driver to offer all outputs as one device.</p>}
+    </>
   )
 }

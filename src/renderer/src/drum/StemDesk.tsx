@@ -3,7 +3,14 @@ import {usePerformance} from '../audio/PerformanceContext'
 import {level,type Mix} from '../audio/sessionMix'
 import {original,preset,mixdown,type Layers} from './hybrid'
 import {rate,stemWav} from './chordAnalysis'
+import {BandIcon,type BandIconName} from '../band/BandIcon'
+import {Choices} from '../band/parts'
+import {Icon} from '../components/Icon'
 
+const ICONS:Record<string,BandIconName>={drums:'kick',bass:'finger',other:'piano',vocals:'mic',keys:'piano',organ:'organ',guitar:'guitar',brass:'brass',
+  talking:'talking',dundun:'dundun',bata:'bata',agogo:'agogo',ogene:'ogene',congas:'congas',bongos:'bongos',shekere:'shekere',djembe:'djembe'}
+const SCENES=[['recording','My recording'],['hybrid','Full band'],['pianist','Leave room for my pianist'],['rhythm','Rhythm only']].map(([id,name])=>({id,name,description:name}))
+const clock=(t:number)=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 export type StemControl={pause():void;play(at:number):void}
 type Props={tracks:Layers;labels?:Record<string,string>;hybrid?:boolean;title:string;blocked:boolean;stopBand():void}
 type Channel={source:AudioBufferSourceNode;gain:GainNode}
@@ -105,43 +112,36 @@ export const StemDesk=forwardRef<StemControl,Props>(function StemDesk({tracks,ti
     a.click()
     setTimeout(()=>URL.revokeObjectURL(a.href),3000)
   }
-  return <section className="stem-desk" aria-label="Recording mixer">
-    <h3>{hybrid?'Performance mixer':'Recording mixer'} · {title}</h3>
-    {hybrid&&<div className="hy-scenes">
-      {[['recording','Source stems'],['hybrid','Full band'],['pianist','Live pianist'],['rhythm','Rhythm only']].map(([id,name])=>
-        <button key={id} aria-pressed={scene===id} onClick={()=>recall(id)}>{name}</button>)}
-      <button onClick={()=>download('mix')}>Export mix WAV</button>
-    </div>}
-    <div className="arr-band">
-      <button className="tool lit" disabled={blocked} onClick={()=>playing?pause():void play(position)}>{playing?'Pause stems':hybrid?'Play performance':'Play stems'}</button>
-      <button className="tool" onClick={()=>{pause();setPosition(0)}}>Stop</button>
-      <input type="range" aria-label="Recording position" min={0} max={duration} step=".01" value={position} onChange={e=>{
-        const at=Number(e.target.value);pause();setPosition(at)
-      }}/>
-      <output>{position.toFixed(1)} / {duration.toFixed(1)} s</output>
-      <button className="tool" aria-pressed={loop} onClick={()=>{
+  return <section className="mus-panel stem-desk" aria-label="Recording mixer">
+    <div className="stem-top">
+      <button className="bb-play" aria-label={playing?'Pause':'Play the recording'} disabled={blocked} onClick={()=>playing?pause():void play(position)}><Icon name={playing?'pause':'play'} size={24}/></button>
+      <div><strong>{title}</strong>
+        <input type="range" aria-label="Recording position" aria-valuetext={clock(position)} min={0} max={duration} step=".01" value={position} style={{'--p':`${position/duration*100}%`} as React.CSSProperties} onChange={e=>{
+          const at=Number(e.target.value);pause();setPosition(at)
+        }}/></div>
+      <output>{clock(position)} / {clock(duration)}</output>
+      <button className="mus-toggle" role="switch" aria-checked={loop} onClick={()=>{
         current.current?.channels.forEach(({source})=>{source.loop=!loop})
         setLoop(!loop)
-      }}>Repeat {loop?'on':'off'}</button>
-      <button className="tool" onClick={()=>recall(hybrid?'hybrid':'recording')}>Reset mix</button>
+      }}><Icon name="repeat" size={16}/>Repeat</button>
     </div>
+    {hybrid&&<Choices label="Who is heard" items={SCENES} value={scene} onPick={recall}/>}
     {[true,false].map(recorded=>{
       const group=ids.filter(id=>(id in original)===recorded)
       if(!group.length)return null
-      return <div key={String(recorded)}>{hybrid&&<small>{recorded?'01 / Separated recording':'02 / Generated from chords'}</small>}
-      <div className="desk-grid">{group.map(id=>{
-      const name=labels[id],row=mix[id]??{gain:1,mute:false,solo:false}
+      return <div key={String(recorded)}>{hybrid&&<h3>{recorded?'From your recording':'New players'}</h3>}
+      <div className="stem-rows">{group.map(id=>{
+      const name=labels[id].split(' · ').pop()!,row=mix[id]??{gain:1,mute:false,solo:false}
       const change=(patch:Partial<typeof row>)=>{setScene('custom');setMix(prev=>({...prev,[id]:{...row,...patch}}))}
       return <div key={id} data-silent={!level(mix,id)}>
-        <strong>{name}</strong><output>{Math.round(row.gain*100)}%</output>
-        <button aria-label={'Mute '+name} aria-pressed={row.mute} onClick={()=>change({mute:!row.mute})}>M</button>
-        <button aria-label={'Solo '+name} aria-pressed={row.solo} onClick={()=>change({solo:!row.solo})}>S</button>
-        <input type="range" aria-label={name+' stem level'} min="0" max="1.5" step=".01" value={row.gain} onChange={e=>change({gain:Number(e.target.value)})}/>
-        <button className="stem-save" onClick={()=>download(id)}>Save {name.toLowerCase()} WAV</button>
+        <button className="stem-who" aria-label={(row.mute?'Turn on ':'Mute ')+name} aria-pressed={!row.mute} onClick={()=>change({mute:!row.mute})}><BandIcon name={ICONS[id]??'piano'} size={26}/>{name}</button>
+        <input type="range" aria-label={name+' level'} min="0" max="1.5" step=".01" value={row.gain} style={{'--p':`${row.gain/1.5*100}%`} as React.CSSProperties} onChange={e=>change({gain:Number(e.target.value)})}/>
+        <button aria-label={'Hear only '+name} title={'Hear only '+name} aria-pressed={row.solo} onClick={()=>change({solo:!row.solo})}><BandIcon name="headphones" size={18}/></button>
+        <button aria-label={'Save '+name+' as WAV'} title={'Save '+name+' as WAV'} onClick={()=>download(id)}><BandIcon name="save" size={18}/></button>
       </div>
     })}</div></div>})}
+    <div className="bb-line"><button className="mus-toggle" onClick={()=>download('mix')}><BandIcon name="save" size={18}/>Save this mix</button>
+      <button className="mus-toggle" onClick={()=>recall(hybrid?'hybrid':'recording')}><Icon name="repeat" size={16}/>Reset levels</button></div>
     {error&&<p role="alert">{error}</p>}
-    {hybrid?<p>Full band keeps the recorded drums and bass. Live pianist removes generated keys. Source stems includes the vocal channel. Mix export is one mono pass with current levels, solos and mutes. Individual WAVs are dry.</p>:<p>M mutes a track. S isolates it. WAV downloads keep the original stem level. Apply the chart below to rebuild piano, organ and percussion as separate live parts.</p>}
   </section>
 })
-

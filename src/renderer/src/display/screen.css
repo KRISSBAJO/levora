@@ -48,21 +48,12 @@
 .live-toolbar,.live-tools{flex-wrap:wrap}
 .live-tools{max-width:100%}
 .band-work{height:100%}
-.band-work .arranger{min-width:0;min-height:0;height:100%;overflow:auto}
-.band-work .arranger>header{position:sticky;top:0;background:var(--surface);z-index:4;padding:10px}
-@container(max-width:940px){
-  .stage-inner .live-desk{grid-template-columns:1fr;max-height:none}
-  .stage-inner .live-transport{grid-template-columns:1fr 1fr 2fr;grid-template-rows:auto auto auto}
-  .stage-inner .live-transport .live-count{grid-column:3}
-}
+.band-work>.bb{min-width:0;min-height:0;flex:1;height:100%}
+
 @container(max-width:820px){
   .stage-inner .live-monitor{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .stage-inner .live-cue{grid-column:1/-1}
   .stage-inner .live-position>div:last-child{flex-wrap:wrap}
-  .stage-inner .live-row{grid-template-columns:1fr}
-  .stage-inner .live-transport{grid-template-columns:1fr 1fr}
-  .stage-inner .live-transport .live-count{grid-column:1/-1}
-  .stage-inner .live-events{grid-template-columns:1fr 1fr}
 }
 @container(max-width:915px){
   .stage-work>.screen-dock,.band-work>.screen-dock{width:320px}

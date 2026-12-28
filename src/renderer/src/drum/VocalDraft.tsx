@@ -62,9 +62,8 @@ export function VocalDraft({result,title,live}:{result:Analysis;title:string;liv
     }catch(e){report(String(e))}
   }
   return <section>
-    <h3>Recording to Live Stage</h3>
-    <p>Check the first beat and tempo above before extracting. Recalculating resets this draft. Best with one clear singer in steady 4/4. Choir harmonies can confuse pitch detection.</p>
-    {!bars.length&&<button type="button" className="tool lit" disabled={busy||live||!chords.length||chords.length>512} onClick={extract}>Extract vocal melody {bridge.transcribe?'and lyrics':''}</button>}
+    <p>Works best with one clear lead singer. Check the tempo above first: finding the chords again clears this.</p>
+    {!bars.length&&<button type="button" className="tool lit" disabled={busy||live||!chords.length||chords.length>512} onClick={extract}>Find the melody{bridge.transcribe?' and words':''}</button>}
     {chords.length>512&&<p>Split this recording into sections of up to 512 bars.</p>}
     <p role="status">{status}</p>
     {!!bars.length&&<fieldset disabled={live||busy}>

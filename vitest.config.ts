@@ -12,6 +12,8 @@ export default defineConfig({
   },
   test: {
     globals: true,
+    // The whole-app tests take 2–3 s alone and twice that on a busy computer.
+    testTimeout: 15_000,
     setupFiles: ['tests/setup.ts'],
     projects: [
       {

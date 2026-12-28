@@ -1,123 +1,41 @@
 import { useState, type ReactNode } from 'react'
 import {
-  CHANNELS,
-  DELAY_DIVISIONS,
-  DELAY_LABEL,
-  EQ_RANGE_DB,
-  FADER_MAX_DB,
-  MID_FREQ_MAX,
-  MID_FREQ_MIN,
-  dbToFader,
-  faderToDb,
-  flatChannel,
-  formatDb,
-  formatPan,
-  gainToDb,
-  type ChannelId,
-  type ChannelSettings,
-  type DelayDivision,
-  type MixerSettings
+  CHANNELS, DELAY_DIVISIONS, DELAY_LABEL, FADER_MAX_DB, FADER_MIN_DB, dbToGain, flatChannel, formatDb, formatPan, gainToDb,
+  type ChannelId, type ChannelSettings, type DelayDivision, type MixerSettings
 } from '@shared/mixer'
+import { Choices } from '../band/parts'
+import { BandIcon, type BandIconName } from '../band/BandIcon'
+import { Icon } from '../components/Icon'
+import { Fader, Knob } from './controls'
+import { EqGraph } from './EqGraph'
 import { useMixer } from './MixerContext'
 import { Meter, ReductionMeter } from './meters'
 
-const FADER_STEPS = 1000
-
-/** A vertical fader with console-style travel. */
-function Fader({
-  label,
-  db,
-  maxDb,
-  onChange
-}: {
-  label: string
-  db: number
-  maxDb: number
-  onChange(db: number): void
-}) {
-  return (
-    <input
-      type="range"
-      aria-label={label}
-      aria-valuetext={`${formatDb(db)} dB`}
-      min={0}
-      max={FADER_STEPS}
-      value={Math.round(dbToFader(db, maxDb) * FADER_STEPS)}
-      onChange={(e) => onChange(Math.round(faderToDb(Number(e.target.value) / FADER_STEPS, maxDb) * 2) / 2)}
-      onDoubleClick={() => onChange(0)}
-      title="Double-click for 0 dB"
-      className="fader h-full w-8 cursor-ns-resize accent-[var(--accent)] [direction:rtl] [writing-mode:vertical-lr]"
-    />
-  )
+const FACE: Record<ChannelId, { icon: BandIconName; group: 'kit' | 'band' }> = {
+  kick: { icon: 'kick', group: 'kit' }, snare: { icon: 'snare', group: 'kit' }, hihat: { icon: 'cymbal', group: 'kit' },
+  toms: { icon: 'bongos', group: 'kit' }, cymbals: { icon: 'cymbal', group: 'kit' }, percussion: { icon: 'shekere', group: 'kit' },
+  bass: { icon: 'guitar', group: 'band' }, keys: { icon: 'piano', group: 'band' }, organ: { icon: 'organ', group: 'band' }, hand: { icon: 'djembe', group: 'band' }
 }
+const SHORT: Partial<Record<ChannelId, string>> = { percussion: 'Shakers', hand: 'Hands' }
+type Open = ChannelId | 'room' | 'master'
 
-function Toggle({ on, label, children, tone, onClick }: { on: boolean; label: string; children: ReactNode; tone: 'mute' | 'solo' | 'plain'; onClick(): void }) {
-  const lit = tone === 'mute' ? 'bg-danger text-white' : tone === 'solo' ? 'bg-warn text-black' : 'bg-accent text-accent-ink'
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      aria-pressed={on}
-      onClick={onClick}
-      className={`min-h-8 flex-1 rounded-lg text-xs font-bold ${on ? lit : 'border border-line text-muted hover:bg-raised hover:text-text'}`}
-    >
-      {children}
-    </button>
-  )
-}
-
-function Strip({
-  name,
-  selected,
-  onSelect,
-  children,
-  footer
-}: {
-  name: string
-  selected?: boolean
-  onSelect?(): void
-  children: ReactNode
-  footer?: ReactNode
-}) {
-  return (
-    <section
-      aria-label={`${name} channel`}
-      className={`flex w-[5.6rem] shrink-0 flex-col gap-2 rounded-2xl border p-2 ${selected ? 'border-accent bg-accent-soft/40' : 'border-line bg-surface'}`}
-    >
-      {onSelect ? (
-        <button
-          type="button"
-          onClick={onSelect}
-          aria-pressed={selected}
-          aria-label={`Edit ${name}`}
-          className={`truncate rounded-lg px-1 py-1 text-sm font-semibold ${selected ? 'text-accent' : 'hover:bg-raised'}`}
-        >
-          {name}
-        </button>
-      ) : (
-        <div className="truncate px-1 py-1 text-center text-sm font-semibold">{name}</div>
-      )}
-      {children}
-      {footer}
-    </section>
-  )
-}
-
-function Lamp({ on, children }: { on: boolean; children: ReactNode }) {
-  return <span className={`rounded px-1 text-[9px] font-bold tracking-wider ${on ? 'bg-accent/20 text-accent' : 'text-muted/50'}`}>{children}</span>
-}
+const pct = (v: number): string => `${Math.round(v * 100)} %`
+const hz = (v: number): string => (v >= 1000 ? `${(v / 1000).toFixed(1)} kHz` : `${Math.round(v)} Hz`)
+const toLog = (f: number, min: number, max: number): number => Math.log(f / min) / Math.log(max / min)
+const fromLog = (p: number, min: number, max: number): number => Math.round(min * Math.pow(max / min, p))
 
 function DbReadout({ db, label, onChange, maxDb }: { db: number; label: string; maxDb: number; onChange(db: number): void }) {
   const [draft, setDraft] = useState<string | null>(null)
   const commit = (): void => {
     if (draft === null) return
     const n = Number(draft.replace('−', '-'))
-    if (draft.trim() && Number.isFinite(n)) onChange(Math.max(-60, Math.min(maxDb, n)))
+    if (draft.trim() && Number.isFinite(n)) onChange(Math.max(FADER_MIN_DB, Math.min(maxDb, n)))
     setDraft(null)
   }
   return (
     <input
       aria-label={`${label} in dB`}
+      className="desk-db"
       value={draft ?? formatDb(db)}
       onFocus={(e) => {
         setDraft(formatDb(db).replace('−∞', '-60').replace('−', '-'))
@@ -126,321 +44,178 @@ function DbReadout({ db, label, onChange, maxDb }: { db: number; label: string; 
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-      className="h-7 w-full rounded-md border border-transparent bg-transparent text-center text-xs font-semibold tabular-nums hover:border-line focus:border-accent"
     />
   )
 }
 
-/** The console: channel strips, click, effects returns and master, with the selected channel below. */
+function Strip({ name, short, icon, group, open, silent, onOpen, children }: {
+  name: string; short?: string; icon: ReactNode; group: string; open?: boolean; silent?: boolean; onOpen?(): void; children: ReactNode
+}) {
+  const head = <>{icon}<span>{short ?? name}</span></>
+  return (
+    <section aria-label={`${name} channel`} className="desk-strip" data-group={group} data-open={open} data-silent={silent}>
+      {onOpen ? <button type="button" className="desk-name" aria-pressed={open} aria-label={`Edit ${name}`} onClick={onOpen}>{head}</button> : <div className="desk-name">{head}</div>}
+      {children}
+    </section>
+  )
+}
+
+function Lit({ on, label, icon, kind, onClick }: { on: boolean; label: string; icon: BandIconName; kind: 'mute' | 'solo'; onClick(): void }) {
+  return <button type="button" className="desk-lit" data-kind={kind} aria-label={label} title={label} aria-pressed={on} onClick={onClick}><BandIcon name={icon} size={18} /></button>
+}
+
+/** The desk: every sound has a strip, and touching a name opens its tone below. */
 export function MixerConsole() {
   const { mix, change } = useMixer()
-  const [selected, setSelected] = useState<ChannelId>('snare')
+  const [open, setOpen] = useState<Open>('snare')
   const m = mix.mixer
+  const setMixer = (patch: Partial<MixerSettings>): void => change((s) => ({ ...s, mixer: { ...s.mixer, ...patch } }))
   const setChannel = (id: ChannelId, patch: Partial<ChannelSettings>): void =>
     change((s) => ({ ...s, mixer: { ...s.mixer, channels: { ...s.mixer.channels, [id]: { ...s.mixer.channels[id], ...patch } } } }))
-  const setMixer = (patch: Partial<MixerSettings>): void => change((s) => ({ ...s, mixer: { ...s.mixer, ...patch } }))
+  const clearSolo = (): void =>
+    change((s) => ({
+      ...s,
+      mixer: { ...s.mixer, channels: Object.fromEntries(Object.entries(s.mixer.channels).map(([k, c]) => [k, { ...c, solo: false }])) as MixerSettings['channels'] }
+    }))
   const soloed = CHANNELS.filter((c) => m.channels[c.id].solo)
+  const setClick = (db: number): void => change((s) => ({ ...s, click: dbToGain(db) }))
+  const setMaster = (db: number): void => change((s) => ({ ...s, master: dbToGain(db) }))
+  const setRoom = (db: number): void => setMixer({ reverb: { ...m.reverb, level: dbToGain(db) } })
+  const clickDb = gainToDb(mix.click)
+  const masterDb = gainToDb(mix.master)
+  const roomDb = gainToDb(m.reverb.level)
 
   return (
-    <div className="flex flex-col gap-4">
+    <>
       {soloed.length > 0 && (
-        <div role="status" className="flex flex-wrap items-center gap-3 rounded-2xl border border-warn/60 bg-warn/10 px-4 py-2 text-sm">
-          <span className="font-semibold text-warn">Solo: {soloed.map((c) => c.name).join(', ')}.</span>
-          <span className="text-muted">The house hears only the soloed channels.</span>
-          <button
-            type="button"
-            onClick={() =>
-              change((s) => ({
-                ...s,
-                mixer: {
-                  ...s.mixer,
-                  channels: Object.fromEntries(Object.entries(s.mixer.channels).map(([k, c]) => [k, { ...c, solo: false }])) as MixerSettings['channels']
-                }
-              }))
-            }
-            className="ml-auto min-h-9 rounded-lg bg-warn px-3 font-semibold text-black"
-          >
-            Clear solo
-          </button>
+        <div role="status" className="desk-solo">
+          <BandIcon name="headphones" /><strong>Solo: {soloed.map((c) => c.name).join(', ')}.</strong>
+          <span>The house hears only this.</span>
+          <button type="button" onClick={clearSolo}>Clear solo</button>
         </div>
       )}
 
-      <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Channels">
-        {CHANNELS.map((ch) => {
-          const c = m.channels[ch.id]
-          const eqOn = c.eq.low !== 0 || c.eq.mid !== 0 || c.eq.high !== 0
-          return (
-            <Strip
-              key={ch.id}
-              name={ch.name}
-              selected={selected === ch.id}
-              onSelect={() => setSelected(ch.id)}
-              footer={
-                <div className="flex gap-1">
-                  <Toggle tone="mute" label={`Mute ${ch.name}`} on={c.mute} onClick={() => setChannel(ch.id, { mute: !c.mute })}>
-                    M
-                  </Toggle>
-                  <Toggle tone="solo" label={`Solo ${ch.name}`} on={c.solo} onClick={() => setChannel(ch.id, { solo: !c.solo })}>
-                    S
-                  </Toggle>
+      <div className="desk-wrap">
+        <div className="desk" role="group" aria-label="Channels">
+          {CHANNELS.map((ch) => {
+            const c = m.channels[ch.id]
+            const face = FACE[ch.id]
+            return (
+              <Strip key={ch.id} name={ch.name} short={SHORT[ch.id]} icon={<BandIcon name={face.icon} size={24} />} group={face.group} open={open === ch.id}
+                silent={c.mute || (soloed.length > 0 && !c.solo)} onOpen={() => setOpen(ch.id)}>
+                <Knob label={`${ch.name} pan`} name={null} size={34} center value={Math.round(c.pan * 100)} min={-100} max={100} step={5} reset={0}
+                  format={(v) => formatPan(v / 100)} onChange={(v) => setChannel(ch.id, { pan: v / 100 })} />
+                <Fader label={`${ch.name} level`} db={c.volume} maxDb={FADER_MAX_DB} onChange={(volume) => setChannel(ch.id, { volume })}
+                  meter={<Meter label={`${ch.name} level meter`} read={(l) => l.channels[ch.id]} />} />
+                <DbReadout db={c.volume} label={`${ch.name} level`} maxDb={FADER_MAX_DB} onChange={(volume) => setChannel(ch.id, { volume })} />
+                <div className="desk-lits">
+                  <Lit kind="mute" icon="mute" label={`Mute ${ch.name}`} on={c.mute} onClick={() => setChannel(ch.id, { mute: !c.mute })} />
+                  <Lit kind="solo" icon="headphones" label={`Solo ${ch.name}`} on={c.solo} onClick={() => setChannel(ch.id, { solo: !c.solo })} />
                 </div>
-              }
-            >
-              <div className="flex justify-center gap-0.5">
-                <Lamp on={eqOn}>EQ</Lamp>
-                <Lamp on={c.comp.on}>CMP</Lamp>
-                <Lamp on={c.reverb > 0 || c.delay > 0}>FX</Lamp>
-              </div>
-              <label className="flex flex-col items-center gap-0.5">
-                <input
-                  type="range"
-                  aria-label={`${ch.name} pan`}
-                  aria-valuetext={formatPan(c.pan)}
-                  min={-100}
-                  max={100}
-                  value={Math.round(c.pan * 100)}
-                  onChange={(e) => setChannel(ch.id, { pan: Number(e.target.value) / 100 })}
-                  onDoubleClick={() => setChannel(ch.id, { pan: 0 })}
-                  title="Pan. Double-click to center"
-                  className="h-4 w-full accent-[var(--accent)]"
-                />
-                <span className="text-[10px] text-muted tabular-nums">{formatPan(c.pan)}</span>
-              </label>
-              <div className="flex h-52 justify-center gap-2 short:h-40">
-                <Fader label={`${ch.name} level`} db={c.volume} maxDb={FADER_MAX_DB} onChange={(volume) => setChannel(ch.id, { volume })} />
-                <Meter label={`${ch.name} level meter`} read={(l) => l.channels[ch.id]} />
-              </div>
-              <DbReadout db={c.volume} label={`${ch.name} level`} maxDb={FADER_MAX_DB} onChange={(volume) => setChannel(ch.id, { volume })} />
-            </Strip>
-          )
-        })}
-
-        <div className="w-px shrink-0 bg-line" />
-
-        <Strip
-          name="Click"
-          footer={
-            <Toggle tone="mute" label="Mute click" on={m.clickMute} onClick={() => setMixer({ clickMute: !m.clickMute })}>
-              M
-            </Toggle>
-          }
-        >
-          <p className="text-center text-[10px] leading-tight text-muted">Count-in, metronome</p>
-          <div className="mt-auto flex h-52 justify-center gap-2 short:h-40">
-            <Fader label="Click level" db={gainToDb(mix.click)} maxDb={0} onChange={(db) => change((s) => ({ ...s, click: db <= -60 ? 0 : Math.pow(10, db / 20) }))} />
-            <Meter label="Click level meter" read={(l) => l.click} />
-          </div>
-          <DbReadout db={gainToDb(mix.click)} label="Click level" maxDb={0} onChange={(db) => change((s) => ({ ...s, click: db <= -60 ? 0 : Math.pow(10, db / 20) }))} />
-        </Strip>
-
-        <Strip name="Master">
-          <label className="flex flex-col gap-0.5 text-[10px] text-muted">
-            Limiter ceiling
-            <select
-              aria-label="Limiter ceiling"
-              value={m.ceiling}
-              onChange={(e) => setMixer({ ceiling: Number(e.target.value) })}
-              className="h-7 rounded-md border border-line bg-raised px-1 text-xs font-semibold text-text"
-            >
-              {[0, -1, -2, -3, -6, -9, -12].map((v) => (
-                <option key={v} value={v}>
-                  {v === 0 ? '0' : `−${-v}`} dB
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="mt-auto flex h-52 justify-center gap-1.5 short:h-40">
-            <Fader label="Master level" db={gainToDb(mix.master)} maxDb={0} onChange={(db) => change((s) => ({ ...s, master: db <= -60 ? 0 : Math.pow(10, db / 20) }))} />
-            <Meter label="Master left meter" read={(l) => l.main[0]} />
-            <Meter label="Master right meter" read={(l) => l.main[1]} />
-          </div>
-          <DbReadout db={gainToDb(mix.master)} label="Master level" maxDb={0} onChange={(db) => change((s) => ({ ...s, master: db <= -60 ? 0 : Math.pow(10, db / 20) }))} />
-        </Strip>
-        <div className="flex shrink-0 flex-col items-center justify-end gap-1 pb-9" title="How much the limiter is turning the master down">
-          <span className="text-[10px] text-muted">Limit</span>
-          <ReductionMeter label="Limiter gain reduction" />
+              </Strip>
+            )
+          })}
+          <Strip name="Room" icon={<BandIcon name="hall" size={24} />} group="out" open={open === 'room'} onOpen={() => setOpen('room')}>
+            <span className="desk-gap" />
+            <Fader label="Room level" db={roomDb} maxDb={0} onChange={setRoom} />
+            <DbReadout db={roomDb} label="Room level" maxDb={0} onChange={setRoom} />
+            <span className="desk-lits" />
+          </Strip>
+          <Strip name="Click" icon={<Icon name="metronome" size={24} />} group="out" silent={m.clickMute}>
+            <span className="desk-gap" />
+            <Fader label="Click level" db={clickDb} maxDb={0} onChange={setClick} meter={<Meter label="Click level meter" read={(l) => l.click} />} />
+            <DbReadout db={clickDb} label="Click level" maxDb={0} onChange={setClick} />
+            <div className="desk-lits"><Lit kind="mute" icon="mute" label="Mute click" on={m.clickMute} onClick={() => setMixer({ clickMute: !m.clickMute })} /></div>
+          </Strip>
         </div>
+        <Strip name="Master" icon={<BandIcon name="speaker" size={24} />} group="master" open={open === 'master'} onOpen={() => setOpen('master')}>
+          <span className="desk-gap" />
+          <Fader label="Master level" db={masterDb} maxDb={0} onChange={setMaster}
+            meter={<><Meter label="Master left meter" read={(l) => l.main[0]} /><Meter label="Master right meter" read={(l) => l.main[1]} /></>} />
+          <DbReadout db={masterDb} label="Master level" maxDb={0} onChange={setMaster} />
+          <span className="desk-lits" />
+        </Strip>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1fr_22rem]">
-        <ChannelDetail id={selected} channel={m.channels[selected]} onChange={(p) => setChannel(selected, p)} />
-        <Effects mixer={m} onChange={setMixer} />
-      </div>
-    </div>
+      {open === 'room' ? <RoomPanel mixer={m} onChange={setMixer} />
+        : open === 'master' ? <MasterPanel ceiling={m.ceiling} onChange={(ceiling) => setMixer({ ceiling })} />
+          : <ChannelPanel id={open} channel={m.channels[open]} onChange={(p) => setChannel(open, p)} />}
+    </>
   )
 }
 
-function Knob({
-  label,
-  value,
-  min,
-  max,
-  step,
-  format,
-  onChange,
-  reset
-}: {
-  label: string
-  value: number
-  min: number
-  max: number
-  step: number
-  format(v: number): string
-  onChange(v: number): void
-  reset?: number
-}) {
-  return (
-    <label className="flex flex-col gap-1">
-      <span className="flex justify-between text-xs">
-        <span className="text-muted">{label}</span>
-        <span className="font-semibold tabular-nums">{format(value)}</span>
-      </span>
-      <input
-        type="range"
-        aria-label={label}
-        aria-valuetext={format(value)}
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        onDoubleClick={() => reset !== undefined && onChange(reset)}
-        title={reset !== undefined ? 'Double-click to reset' : undefined}
-        className="h-5 w-full accent-[var(--accent)]"
-      />
-    </label>
-  )
-}
-
-const dB = (v: number): string => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)} dB`
-const hz = (v: number): string => (v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)} kHz` : `${Math.round(v)} Hz`)
-const pct = (v: number): string => `${Math.round(v * 100)} %`
-
-/** Log scale for frequencies on a linear slider. */
-const toLog = (f: number, min: number, max: number): number => Math.log(f / min) / Math.log(max / min)
-const fromLog = (p: number, min: number, max: number): number => Math.round(min * Math.pow(max / min, p))
-
-function ChannelDetail({ id, channel: c, onChange }: { id: ChannelId; channel: ChannelSettings; onChange(p: Partial<ChannelSettings>): void }) {
+function ChannelPanel({ id, channel: c, onChange }: { id: ChannelId; channel: ChannelSettings; onChange(p: Partial<ChannelSettings>): void }) {
   const name = CHANNELS.find((x) => x.id === id)!.name
   const flat = flatChannel()
   return (
-    <section aria-label={`${name} settings`} className="rounded-3xl border border-line bg-surface p-5">
-      <div className="flex flex-wrap items-baseline gap-3">
-        <h2 className="text-xl font-semibold">{name}</h2>
-        <span className="text-sm text-muted">{id === 'bass' ? 'Virtual bass guitarist' : id === 'keys' ? 'Virtual keyboardist' : id === 'organ' ? 'Virtual organist, after the rotary speaker' : id === 'hand' ? 'Virtual percussionist: talking drum, congas, bongos, shekere, djembe' : `${CHANNELS.find((x) => x.id === id)!.instruments.length} kit pieces`} · settings apply as you move them</span>
-      </div>
-      <div className="mt-4 grid gap-6 md:grid-cols-3">
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Equalizer</h3>
-            <button type="button" className="text-xs text-muted hover:text-text" onClick={() => onChange({ eq: flat.eq })}>
-              Flat
-            </button>
-          </div>
-          <Knob label="Low (100 Hz)" value={c.eq.low} min={-EQ_RANGE_DB} max={EQ_RANGE_DB} step={0.5} format={dB} reset={0} onChange={(low) => onChange({ eq: { ...c.eq, low } })} />
-          <Knob label="Mid" value={c.eq.mid} min={-EQ_RANGE_DB} max={EQ_RANGE_DB} step={0.5} format={dB} reset={0} onChange={(mid) => onChange({ eq: { ...c.eq, mid } })} />
-          <Knob
-            label="Mid frequency"
-            value={toLog(c.eq.midFreq, MID_FREQ_MIN, MID_FREQ_MAX)}
-            min={0}
-            max={1}
-            step={0.005}
-            format={(p) => hz(fromLog(p, MID_FREQ_MIN, MID_FREQ_MAX))}
-            onChange={(p) => onChange({ eq: { ...c.eq, midFreq: fromLog(p, MID_FREQ_MIN, MID_FREQ_MAX) } })}
-          />
-          <Knob label="High (8 kHz)" value={c.eq.high} min={-EQ_RANGE_DB} max={EQ_RANGE_DB} step={0.5} format={dB} reset={0} onChange={(high) => onChange({ eq: { ...c.eq, high } })} />
-        </div>
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Compressor</h3>
-            <label className="flex items-center gap-2 text-xs font-semibold">
-              <input
-                type="checkbox"
-                role="switch"
-                aria-label={`${name} compressor`}
-                checked={c.comp.on}
-                onChange={(e) => onChange({ comp: { ...c.comp, on: e.target.checked } })}
-                className="size-4 accent-[var(--accent)]"
-              />
-              {c.comp.on ? 'On' : 'Off'}
-            </label>
-          </div>
-          <Knob
-            label="Threshold"
-            value={c.comp.threshold}
-            min={-40}
-            max={0}
-            step={0.5}
-            format={dB}
-            onChange={(threshold) => onChange({ comp: { ...c.comp, threshold } })}
-          />
-          <Knob label="Ratio" value={c.comp.ratio} min={1} max={20} step={0.5} format={(v) => `${v}:1`} onChange={(ratio) => onChange({ comp: { ...c.comp, ratio } })} />
-          <p className="text-xs text-muted">Evens out loud and soft hits. Level is made up automatically.</p>
-        </div>
-        <div className="flex flex-col gap-3">
-          <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Effect sends</h3>
-          <Knob label="Reverb" value={c.reverb} min={0} max={1} step={0.01} format={pct} reset={0} onChange={(reverb) => onChange({ reverb })} />
-          <Knob label="Delay" value={c.delay} min={0} max={1} step={0.01} format={pct} reset={0} onChange={(delay) => onChange({ delay })} />
-          <button
-            type="button"
-            className="mt-auto self-start rounded-lg px-2 py-1 text-xs text-muted hover:bg-raised hover:text-text"
-            onClick={() => onChange({ ...flat, volume: c.volume, mute: c.mute, solo: c.solo })}
-          >
-            Reset {name} processing
-          </button>
+    <section aria-label={`${name} settings`} className="desk-panel" data-group={FACE[id].group}>
+      <header>
+        <BandIcon name={FACE[id].icon} size={26} /><h2>{name}</h2>
+        <button type="button" onClick={() => onChange({ ...flat, volume: c.volume, mute: c.mute, solo: c.solo })}><Icon name="repeat" size={15} />Start fresh</button>
+      </header>
+      <EqGraph name={name} eq={c.eq} onChange={(eq) => onChange({ eq })} />
+      <div className="desk-knobs">
+        <Knob label="Reverb" name="Room" value={c.reverb} min={0} max={1} step={0.01} format={pct} reset={0} onChange={(reverb) => onChange({ reverb })} />
+        <Knob label="Delay" name="Echo" value={c.delay} min={0} max={1} step={0.01} format={pct} reset={0} onChange={(delay) => onChange({ delay })} />
+        <div className="desk-even" data-on={c.comp.on}>
+          <button type="button" role="switch" className="mus-toggle" aria-label={`${name} compressor`} aria-checked={c.comp.on} title="Evens out loud and soft hits"
+            onClick={() => onChange({ comp: { ...c.comp, on: !c.comp.on } })}><Icon name="wave" size={18} />Even out</button>
+          {c.comp.on && <>
+            <Knob label="Threshold" name="From" size={48} value={c.comp.threshold} min={-40} max={0} step={0.5} format={(v) => `${formatDb(v)} dB`} reset={-18} onChange={(threshold) => onChange({ comp: { ...c.comp, threshold } })} />
+            <Knob label="Ratio" name="How hard" size={48} value={c.comp.ratio} min={1} max={20} step={0.5} format={(v) => `${v}:1`} reset={3} onChange={(ratio) => onChange({ comp: { ...c.comp, ratio } })} />
+          </>}
         </div>
       </div>
     </section>
   )
 }
 
-function Effects({
-  mixer: m,
-  onChange
-}: {
-  mixer: MixerSettings
-  onChange(p: Partial<MixerSettings>): void
-}) {
+function RoomPanel({ mixer: m, onChange }: { mixer: MixerSettings; onChange(p: Partial<MixerSettings>): void }) {
   return (
-    <section aria-label="Effects" className="flex flex-col gap-4 rounded-3xl border border-line bg-surface p-5">
-      <div className="flex flex-col gap-3">
-        <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Reverb</h3>
-        <Knob label="Room size" value={m.reverb.size} min={0.3} max={6} step={0.1} format={(v) => `${v.toFixed(1)} s`} onChange={(size) => onChange({ reverb: { ...m.reverb, size } })} />
-        <Knob
-          label="Tone"
-          value={toLog(m.reverb.tone, 1000, 16000)}
-          min={0}
-          max={1}
-          step={0.005}
-          format={(p) => hz(fromLog(p, 1000, 16000))}
-          onChange={(p) => onChange({ reverb: { ...m.reverb, tone: fromLog(p, 1000, 16000) } })}
-        />
-        <Knob label="Reverb return" value={m.reverb.level} min={0} max={1} step={0.01} format={pct} onChange={(level) => onChange({ reverb: { ...m.reverb, level } })} />
+    <section aria-label="Room settings" className="desk-panel" data-group="out">
+      <header><BandIcon name="hall" size={26} /><h2>Room and echo</h2></header>
+      <div className="desk-room" aria-hidden="true"><RoomShape size={m.reverb.size} /></div>
+      <div className="desk-knobs">
+        <Knob label="Room size" value={m.reverb.size} min={0.3} max={6} step={0.1} format={(v) => `${v.toFixed(1)} s`} reset={1.8} onChange={(size) => onChange({ reverb: { ...m.reverb, size } })} />
+        <Knob label="Tone" name="Brightness" value={toLog(m.reverb.tone, 1000, 16000)} min={0} max={1} step={0.005} format={(p) => hz(fromLog(p, 1000, 16000))} onChange={(p) => onChange({ reverb: { ...m.reverb, tone: fromLog(p, 1000, 16000) } })} />
+        <Knob label="Delay return" name="Echo level" value={m.delay.level} min={0} max={1} step={0.01} format={pct} reset={0} onChange={(level) => onChange({ delay: { ...m.delay, level } })} />
+        <Knob label="Repeats" value={m.delay.feedback} min={0} max={0.85} step={0.01} format={pct} reset={0.3} onChange={(feedback) => onChange({ delay: { ...m.delay, feedback } })} />
+        {m.delay.division === 'ms' && <Knob label="Milliseconds" name="Echo time" value={m.delay.ms} min={20} max={2000} step={5} format={(v) => `${v} ms`} onChange={(ms) => onChange({ delay: { ...m.delay, ms } })} />}
+        <div className="desk-wide">
+          <Choices label="Echo time" value={m.delay.division} onPick={(division: DelayDivision) => onChange({ delay: { ...m.delay, division } })}
+            items={DELAY_DIVISIONS.map((d) => ({ id: d, name: d === 'ms' ? 'Free' : d === '1/8.' ? '1/8 dotted' : d, description: d === 'ms' ? 'Set the time yourself' : `${DELAY_LABEL[d]}, follows the tempo` }))} />
+        </div>
       </div>
-      <div className="flex flex-col gap-3 border-t border-line pt-4">
-        <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Delay</h3>
-        <label className="flex flex-col gap-1 text-xs">
-          <span className="text-muted">Time</span>
-          <select
-            aria-label="Delay time"
-            value={m.delay.division}
-            onChange={(e) => onChange({ delay: { ...m.delay, division: e.target.value as DelayDivision } })}
-            className="h-9 rounded-lg border border-line bg-raised px-2 text-sm font-semibold"
-          >
-            {DELAY_DIVISIONS.map((d) => (
-              <option key={d} value={d}>
-                {DELAY_LABEL[d]}
-                {d === 'ms' ? '' : ' (follows the tempo)'}
-              </option>
-            ))}
-          </select>
-        </label>
-        {m.delay.division === 'ms' && (
-          <Knob label="Milliseconds" value={m.delay.ms} min={20} max={2000} step={5} format={(v) => `${v} ms`} onChange={(ms) => onChange({ delay: { ...m.delay, ms } })} />
-        )}
-        <Knob label="Repeats" value={m.delay.feedback} min={0} max={0.85} step={0.01} format={pct} onChange={(feedback) => onChange({ delay: { ...m.delay, feedback } })} />
-        <Knob label="Delay return" value={m.delay.level} min={0} max={1} step={0.01} format={pct} onChange={(level) => onChange({ delay: { ...m.delay, level } })} />
+    </section>
+  )
+}
+
+/** The room, drawn to the size it sounds. */
+function RoomShape({ size }: { size: number }) {
+  const s = 0.22 + (size / 6) * 0.74
+  const w = 290 * s
+  const h = 170 * s
+  const [l, r, t, b] = [150 - w / 2, 150 + w / 2, 92 - h / 2, 92 + h / 2]
+  const k = 0.42
+  const [il, ir, it, ib] = [150 - (w / 2) * k, 150 + (w / 2) * k, 92 - (h / 2) * k, 92 + (h / 2) * k]
+  return (
+    <svg viewBox="0 0 300 184">
+      <path d={`M${l} ${b}V${t}L150 ${t - h * 0.1}L${r} ${t}V${b}ZM${il} ${ib}V${it}H${ir}V${ib}ZM${l} ${t}L${il} ${it}M${r} ${t}L${ir} ${it}M${l} ${b}L${il} ${ib}M${r} ${b}L${ir} ${ib}`} />
+      {[1, 2, 3].map((i) => <circle key={i} cx={150} cy={ib - 2} r={(h / 2) * i * 0.3} style={{ opacity: 0.75 - i * 0.18 }} />)}
+    </svg>
+  )
+}
+
+function MasterPanel({ ceiling, onChange }: { ceiling: number; onChange(v: number): void }) {
+  return (
+    <section aria-label="Master settings" className="desk-panel slim" data-group="master">
+      <header><BandIcon name="speaker" size={26} /><h2>Speaker guard</h2></header>
+      <div className="desk-guard">
+        <p>Nothing gets louder than this, whatever happens on the desk.</p>
+        <Choices label="Limiter ceiling" value={String(ceiling)} onPick={(v) => onChange(Number(v))}
+          items={[0, -1, -2, -3, -6, -9, -12].map((v) => ({ id: String(v), name: `${v === 0 ? '0' : `−${-v}`} dB`, description: `Limit the master to ${v} dB` }))} />
       </div>
+      <div className="desk-limit" title="How much the guard is turning the master down now"><ReductionMeter label="Limiter gain reduction" /><small>Holding back</small></div>
     </section>
   )
 }

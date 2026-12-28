@@ -61,21 +61,29 @@ describe('Pattern Editor', () => {
 describe('Groove Library', () => {
   it('shelves grooves by style and puts one on stage', async () => {
     renderAt('groove-library')
-    expect(await screen.findByText('Gospel Shuffle 12/8')).toBeInTheDocument()
-    expect(screen.getByText(/64 grooves in 12 styles/)).toBeInTheDocument()
+    const styles = await screen.findByRole('navigation', { name: 'Styles' })
+    // It opens on the styles, not on every groove at once.
+    expect(screen.queryByRole('button', { name: /^Preview / })).toBeNull()
     for (const style of ['Nigerian praise', 'Yoruba gospel', 'Caribbean gospel', 'Prophetic worship']) {
-      expect(screen.getByRole('region', { name: style })).toBeInTheDocument()
+      expect(within(styles).getByRole('button', { name: style })).toBeInTheDocument()
     }
+    expect(within(styles).getByRole('button', { name: 'All grooves' })).toHaveTextContent('64')
+    await userEvent.click(within(styles).getByRole('button', { name: 'African gospel' }))
     const card = screen.getByText('Afro-Gospel 6/8').closest('li')!
     await userEvent.click(within(card).getByRole('button', { name: 'Use Afro-Gospel 6/8 for Worship' }))
     await waitFor(() => expect(within(card).getByRole('button', { name: 'Afro-Gospel 6/8 is on stage for Worship' })).toBeInTheDocument())
     const african = screen.getByText('African Worship 6/8').closest('li')!
     expect(within(african).getByRole('button', { name: 'Use African Worship 6/8 for Worship' })).toBeInTheDocument()
+    expect(within(african).queryByRole('button', { name: 'Edit African Worship 6/8' })).toBeNull()
+    await userEvent.click(within(african).getByRole('button', { name: 'About African Worship 6/8' }))
+    expect(within(african).getByRole('button', { name: 'Edit African Worship 6/8' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Back to all styles' }))
+    expect(screen.getByRole('navigation', { name: 'Styles' })).toBeInTheDocument()
   })
 
   it('searches and filters by style, time signature and feel', async () => {
     renderAt('groove-library')
-    await screen.findByText('Gospel Shuffle 12/8')
+    await screen.findByRole('navigation', { name: 'Styles' })
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search grooves' }), 'highlife')
     expect(screen.getByText('Igbo Highlife Praise 4/4')).toBeInTheDocument()
     expect(screen.getByText('Ghana Highlife Praise 4/4')).toBeInTheDocument()
@@ -84,7 +92,7 @@ describe('Groove Library', () => {
 
     await userEvent.clear(screen.getByRole('searchbox', { name: 'Search grooves' }))
     const styles = screen.getByRole('navigation', { name: 'Styles' })
-    await userEvent.click(within(styles).getByRole('button', { name: /Hymns/ }))
+    await userEvent.click(within(styles).getByRole('button', { name: 'Hymns' }))
     await userEvent.click(within(screen.getByRole('group', { name: 'Time signature' })).getByRole('button', { name: '12/8' }))
     expect(screen.getAllByRole('button', { name: /^Preview / }).map((b) => b.getAttribute('aria-label'))).toEqual(['Preview Hymn Ballad 12/8'])
 

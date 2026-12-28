@@ -11,6 +11,9 @@ const pieces: Record<string,string> = {
   hatPedal:'hat', hatOpen:'hat', crash2:'crash', rim:'snare'
 }
 
+/** The 3D piece a drum belongs to, if the kit shows it. */
+export const pieceOf = (id: InstrumentId): string | undefined => pieces[id]
+
 /** Reports each drum the moment it is heard, not when it was scheduled. Panic and Stop cancel what is waiting. */
 export function followKit(engine: Pick<AudioEngine,'onDrumHit'>, strike: (piece: string, strength: number) => void, silence: () => void): () => void {
   const pending = new Set<number>()

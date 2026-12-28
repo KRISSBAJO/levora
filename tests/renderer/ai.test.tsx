@@ -106,7 +106,7 @@ describe('AI Assistant screen', () => {
 
   it('starts off, and a typed cue shows what the drummer would do', async () => {
     renderAt('#/ai-assistant')
-    expect(await screen.findByRole('radio', { name: /Off/ })).toHaveAttribute('aria-checked', 'true')
+    expect(await screen.findByRole('radio', { name: /^Off/ })).toHaveAttribute('aria-checked', 'true')
     await userEvent.click(screen.getByRole('tab', { name: 'Voice cues' }))
     expect(screen.getByText('“Take it higher”')).toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Phrase'), 'Church, take it higher!')
@@ -131,14 +131,25 @@ describe('AI Assistant screen', () => {
     expect(screen.queryByRole('region', { name: 'AI drummer' })).not.toBeInTheDocument()
   })
 
+  it('turns the AI on from Voice cues, and a tapped cue is tried', async () => {
+    renderAt('#/ai-assistant', { voice: true })
+    await userEvent.click(await screen.findByRole('tab', { name: 'Voice cues' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Turn the AI on' }))
+    expect(JSON.parse(window.localStorage.getItem('levora.settings')!).ai.mode).toBe('suggest')
+    await userEvent.click(screen.getByRole('button', { name: /Bring it down/ }))
+    expect(screen.getByText(/Heard “bring it down”/)).toHaveTextContent('suggested on the stage')
+  })
+
   it('recommends grooves for the stage and shows a variation', async () => {
     renderAt('#/ai-assistant')
     await userEvent.click(await screen.findByRole('tab', { name: 'Grooves & fills' }))
     const list = await screen.findByRole('list', { name: 'Recommended grooves' })
     expect(within(list).getAllByRole('listitem').length).toBeGreaterThan(0)
     expect(within(list).getAllByRole('button', { name: /Use for Worship|On stage/ }).length).toBeGreaterThan(0)
+    expect(within(list).getAllByRole('button', { name: /^Hear / })).toHaveLength(5)
+    await userEvent.click(screen.getByRole('button', { name: 'Make a new idea' }))
     expect(screen.getByLabelText('Main A pattern')).toBeInTheDocument()
-    await userEvent.selectOptions(screen.getByLabelText('Idea'), 'fill')
+    await userEvent.click(within(screen.getByRole('radiogroup', { name: 'Idea' })).getByRole('radio', { name: 'New fill' }))
     expect(screen.getByLabelText('Fill pattern')).toBeInTheDocument()
   })
 })

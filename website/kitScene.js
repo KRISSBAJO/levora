@@ -224,6 +224,7 @@ export function mountKit(canvas,label,rotate,onLost){
     })
     g.userData={y:g.position.y,rotation:g.rotation.clone(),surfaces}
   }
+  let chosen=null
   function animateHit(name,age,power){
     const g=pieces[name], rest=g.userData
     const ringing=!drums[name] && name!=='hat'
@@ -240,7 +241,7 @@ export function mountKit(canvas,label,rotate,onLost){
       else g.position.y-=pulse*.095
     }
     for(const m of rest.surfaces.values()){
-      const glow=power*Math.exp(-age*10)
+      const glow=power*Math.exp(-age*10)+(name===chosen?.42:0)
       if(m.emissive)m.emissiveIntensity=glow*.64
       else m.color.setRGB(1+glow*8,1+glow*3,1)
     }
@@ -255,6 +256,12 @@ export function mountKit(canvas,label,rotate,onLost){
     active.clear()
     refresh()
   },{signal:events.signal})
+  canvas.addEventListener('choose',({detail})=>{
+    chosen=detail
+    for(const name of keys)if(!active.has(name))animateHit(name,1,0)
+    refresh()
+  },{signal:events.signal})
+  canvas.addEventListener('locate',({detail})=>{detail.name=pick(detail)},{signal:events.signal})
   canvas.addEventListener('turn',({detail})=>{angle=detail;refresh()},{signal:events.signal})
   const center=new T.Vector3(0,1.84,0)
   kit.traverse(obj=>{

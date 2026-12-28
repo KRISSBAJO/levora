@@ -1,5 +1,5 @@
 import {requestBody,audioPath,type Recipe} from './ace'
-const origin='http://127.0.0.1:8001'
+import {ACE_ORIGIN as origin,engineState,startEngine} from './aceEngine'
 async function call(path:string,body?:unknown){
  const r=await fetch(origin+path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(15000),redirect:'error'})
  if(!r.ok)throw Error('ACE-Step returned '+r.status)
@@ -22,6 +22,12 @@ export async function aceClient(action:string,v:unknown){
    if(data?.status!=='ok'||!String(data.service).toLowerCase().includes('ace-step'))throw Error('ACE-Step is not ready.')
    return 'ready'
  }
+ if(action==='start')return startEngine()
+ if(action==='starting'){
+   const {starting,problem}=engineState()
+   if(problem)throw Error(problem)
+   return starting?'starting':'off'
+ }
  if(action==='generate'){
    const data=await call('/release_task',requestBody(v as Recipe))
    if(!data?.task_id)throw Error('Missing ACE-Step job ID.')
@@ -30,7 +36,7 @@ export async function aceClient(action:string,v:unknown){
  if(action==='poll'&&typeof v==='string'&&/^[\w-]{1,100}$/.test(v)){
    const rows=await call('/query_result',{task_id_list:[v]})
    const row=rows?.[0]
-   if(!row||Number(row.status)===2)throw Error(String(row?.error||'Generation failed or the job expired.').slice(0,220))
+   if(!row||Number(row.status)===2)return 'failed'
    if(Number(row.status)!==1)return 'waiting'
    const r=await fetch(origin+audioPath(row.result),{signal:AbortSignal.timeout(60000),redirect:'error'})
    if(!r.ok||Number(r.headers.get('content-length'))>64*1024*1024)throw Error('Audio download failed.')

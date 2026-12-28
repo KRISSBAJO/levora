@@ -7,8 +7,6 @@ import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { detectKey, semitonesBetween, transposedKey, type KeyEstimate, type Musician } from '@shared/band/coordination'
 import { badChords, parseChordLine, transposeLine } from '@shared/band/harmony'
 import type { BandSettings } from '@shared/band/settings'
-import {KEYS_SOUNDS,ENSEMBLES,drumsFor} from '@shared/band/settings'
-import { SIGNATURE_SOUNDS, type SignatureId } from '@shared/band/signature'
 import { Icon } from '../components/Icon'
 import { BandIcon } from './BandIcon'
 import { useHeard } from '../ai/AiContext'
@@ -36,7 +34,7 @@ const keyAfter = transposedKey
  * Sets the band's transposition. Taps quicker than the settings save still
  * count: each one moves on from the last, not from the saved value.
  */
-function useTranspose(band: BandSettings | undefined, update: (p: { band: BandSettings }) => unknown): (next: (t: number) => number) => void {
+export function useTranspose(band: BandSettings | undefined, update: (p: { band: BandSettings }) => unknown): (next: (t: number) => number) => void {
   const pending = useRef<number | null>(null)
   useEffect(() => {
     if (band && pending.current === band.transpose) pending.current = null
@@ -51,7 +49,7 @@ function useTranspose(band: BandSettings | undefined, update: (p: { band: BandSe
 
 export const transposeLabel = (t: number): string => (t === 0 ? 'As written' : `${t > 0 ? '+' : '−'}${Math.abs(t)} semitone${Math.abs(t) === 1 ? '' : 's'}`)
 
-function useMutes(controller: PerformanceController | null): (m: Musician) => boolean {
+export function useMutes(controller: PerformanceController | null): (m: Musician) => boolean {
   const band = controller?.band
   const muted = useSyncExternalStore(
     band?.subscribeMutes ?? noop,
@@ -63,101 +61,6 @@ const noop = (): (() => void) => () => {}
 
 function useStage(controller: PerformanceController | null): LiveState | null {
   return useSyncExternalStore(controller?.subscribe ?? noop, () => controller?.getSnapshot() ?? null)
-}
-
-export function SignatureSelect({value,onChange,className}:{value?:SignatureId;onChange(id?:SignatureId):void;className?:string}){
-  return <select className={className} aria-label="Signature sound" title="Levora's own instruments over any song" value={value??''} onChange={e=>onChange((e.target.value||undefined) as SignatureId|undefined)}>
-    <option value="">Signature sound: off</option>
-    {(['praise','worship'] as const).map(mood=><optgroup key={mood} label={mood==='praise'?'African praise':'Worship'}>
-      {SIGNATURE_SOUNDS.filter(s=>s.mood===mood).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</optgroup>)}
-  </select>
-}
-
-/** Keep the line-up available even when starting with drums alone. */
-export function BandStrip() {
-  const perf = usePerformance()
-  const { settings, update } = useSettings()
-  const controller = perf?.controller ?? null
-  const isMuted = useMutes(controller)
-  const live = useStage(controller)
-  const heard = useHeard()
-  const active=perf?.stageBand??settings?.band
-  const move = useTranspose(active, perf?.adjustStageBand?({band})=>perf.adjustStageBand?.(band):update)
-  if (!settings || !controller || !live) return null
-  const band = active!
-  const selected = MUSICIANS
-  const set=(patch:Partial<BandSettings>)=>perf?.adjustStageBand?perf.adjustStageBand({...band,...patch}):void update({band:{...band,...patch}})
-  const free=!live.sections.some(s=>s.chords)
-  const chord = controller.band.chordNow(live)
-  const written = chartKey(live, band)
-  const setTranspose = (transpose: number): void => move(() => transpose)
-  const suggest =
-    heard.key && heard.key.confidence >= 0.3 && written && !band.followLive ? semitonesBetween(written, heard.key) : null
-  return (
-    <fieldset disabled={live.locked} role="region" aria-label="Band" className="flex min-w-0 min-h-11 flex-wrap items-center gap-2 rounded-xl border border-line bg-surface px-2 py-1.5 text-sm">
-      <span className="shrink-0 rounded-lg bg-raised px-2 py-1 text-xs font-bold uppercase tracking-wider text-muted">Live layers</span>
-      <div role="group" aria-label="Musicians on stage" className="flex flex-wrap gap-1">
-        {selected.map((m) => {
-          const playing = band[m.id].on && !isMuted(m.id)
-          return (
-            <button
-              key={m.id}
-              type="button"
-              aria-pressed={playing}
-              title={playing ? `Take the ${m.name.toLowerCase()} out` : `Bring the ${m.name.toLowerCase()} back`}
-              onClick={()=>{
-                if(band[m.id].on)controller.band.setMuted(m.id,playing)
-                else {
-                  controller.band.setMuted(m.id,false)
-                  set({[m.id]:{...band[m.id],on:true}})
-                }
-              }}
-              className={`min-h-8 rounded-lg border px-2.5 text-xs font-bold ${playing ? 'border-accent bg-accent-soft text-accent' : 'border-line text-muted'}`}
-            >
-              {!playing&&<span aria-hidden="true">+ </span>}{m.name}
-            </button>
-          )
-        })}
-      </div>
-      <SignatureSelect value={band.signature} onChange={signature=>set({signature})} className="rounded-lg bg-raised p-2 text-xs"/>
-      {band.keys.on&&<select className="rounded-lg bg-raised p-2 text-xs" aria-label="Keys sound" value={band.keys.sound} onChange={e=>set({keys:{...band.keys,sound:e.target.value as BandSettings['keys']['sound']}})}>
-        {KEYS_SOUNDS.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>}
-      {band.percussion.on&&<select className="rounded-lg bg-raised p-2 text-xs" aria-label="Percussion ensemble" value={band.percussion.ensemble} onChange={e=>{
-        const ensemble=e.target.value as BandSettings['percussion']['ensemble']
-        set({percussion:{...band.percussion,ensemble,drums:drumsFor(ensemble)}})
-      }}>{ENSEMBLES.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>}
-      {selected.some(m=>band[m.id].on)&&<button className="rounded-lg border border-line p-2 text-xs" title="Switch between intensity-based and unrestricted layers" onClick={()=>set({arrangement:band.arrangement==='build'?'everyone':'build'})}>{band.arrangement==='build'?'Follow intensity':'All layers'}</button>}
-      {free&&<select className="rounded-lg bg-raised p-2 text-xs" aria-label="Free play chords" value={band.vamp} onChange={e=>set({vamp:e.target.value})}>
-        <option value="">Choose chords</option>
-        {Array.from(new Set(['C | G | Am | F','G | D | Em | C','F | C | Dm | Bb','D | A | Bm | G',band.vamp])).filter(Boolean).map(v=><option key={v}>{v}</option>)}</select>}
-      {!controller.band.chordsFor(live).length&&!chord&&selected.some(m=>m.id!=='percussion'&&band[m.id].on&&!isMuted(m.id))&&<span className="text-accent text-xs">Harmony needs chords for this section</span>}
-      {chord && (
-        <span className="flex items-baseline gap-1.5" aria-label="Band chord">
-          <span className="font-mono text-lg font-semibold">{chord.symbol}</span>
-          {band.followLive && <span className="text-xs text-accent">live</span>}
-        </span>
-      )}
-      <span className="ml-auto flex items-center gap-1" role="group" aria-label="Band key">
-        {written && <span className="text-xs text-muted">{band.transpose ? `${written.name} → ${keyAfter(written, band.transpose)}` : written.name}</span>}
-        <button type="button" aria-label="Band down a semitone" onClick={() => move((t) => t - 1)} className="min-h-8 rounded-lg border border-line px-2 font-semibold hover:bg-raised">
-          −½
-        </button>
-        <button type="button" aria-label="Band up a semitone" onClick={() => move((t) => t + 1)} className="min-h-8 rounded-lg border border-line px-2 font-semibold hover:bg-raised">
-          +½
-        </button>
-        {band.transpose !== 0 && (
-          <button type="button" onClick={() => setTranspose(0)} className="min-h-8 rounded-lg px-2 text-xs text-muted hover:text-text">
-            Reset
-          </button>
-        )}
-      </span>
-      {suggest !== null && suggest !== band.transpose && (
-        <button type="button" onClick={() => setTranspose(suggest)} className="min-h-8 rounded-lg border border-accent/60 px-2.5 text-xs font-semibold text-accent">
-          Hearing {heard.key!.name}: move the band {transposeLabel(suggest).replace('As written', 'back')}
-        </button>
-      )}
-    </fieldset>
-  )
 }
 
 const PROGRESSIONS = ['C | G | Am | F', 'G | D | Em | C', 'F | C | Dm | Bb', 'D | A | Bm | G']

@@ -138,6 +138,7 @@ describe('the Performance view',()=>{
     fireEvent.click(screen.getByRole('button',{name:'Tools'}))
     const drawer=within(screen.getByRole('complementary',{name:'Tools'}))
     expect(drawer.getByLabelText('Search songs')).toBeInTheDocument()
+    fireEvent.click(drawer.getByRole('tab',{name:'Moments'}))
     expect(drawer.getByRole('region',{name:'Live Band Director'})).toBeInTheDocument()
     fireEvent.change(drawer.getByLabelText('Live tempo'),{target:{value:'101'}})
     expect(live()).toMatchObject({bpm:101,transport:'playing'})
@@ -152,6 +153,7 @@ describe('the Performance view',()=>{
   it('a mute set in the tools survives closing them and leaving stage mode',async()=>{
     await stageMode()
     fireEvent.click(screen.getByRole('button',{name:'Tools'}))
+    fireEvent.click(screen.getByRole('tab',{name:'Levels'}))
     const mute=()=>screen.getAllByRole('button',{name:/^Mute/,hidden:true})[0]
     fireEvent.click(mute())
     expect(mute()).toHaveAttribute('aria-pressed','true')

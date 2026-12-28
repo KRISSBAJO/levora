@@ -50,15 +50,38 @@ describe('App shell', () => {
   it('opens Studio, cues a section and keeps the transport on Home', async () => {
     renderApp()
     await userEvent.click(await navButton('Studio'))
-    const bridge = await screen.findByRole('button', { name: /Bridge.*8.*bars/ })
+    const bridge = await screen.findByRole('button', { name: /^Bridge/ })
     await userEvent.click(bridge)
-    expect(bridge).toHaveAttribute('aria-pressed', 'true')
+    expect(bridge).toHaveAttribute('aria-current', 'step')
     await userEvent.click(screen.getByRole('button', {name:'Faster'}))
-    expect(screen.getByRole('button', {name:'Focus'})).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getAllByText(/73 BPM/)).toHaveLength(2)
+    const tempo = () => within(screen.getByRole('group', {name:'Tempo'})).getByText('73')
+    expect(tempo()).toBeInTheDocument()
     await userEvent.click(await navButton('Home'))
     expect(screen.getByRole('button', {name:'Stop playback'})).toBeInTheDocument()
-    expect(screen.getByText(/73 BPM/)).toBeInTheDocument()
+    expect(tempo()).toBeInTheDocument()
+  })
+
+  it('keeps the drum kit in view and picks a groove and a player in the Studio', async () => {
+    renderApp()
+    await userEvent.click(await navButton('Studio'))
+    const kit = await screen.findByRole('button', {name:'Show the drum kit'})
+    expect(kit).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(kit)
+    expect(kit).toHaveAttribute('aria-pressed', 'false')
+    const list = () => within(screen.getByRole('list', {name:'Free play groove'}))
+    const other = list().getAllByRole('button', {pressed:false}).find(b => /BPM/.test(b.textContent!))!
+    const name = other.textContent!
+    await userEvent.click(other)
+    await waitFor(() => expect(list().getByRole('button', {name:(_, el) => el.textContent === name})).toHaveAttribute('aria-pressed', 'true'))
+    const star = list().getAllByRole('button', {name:/to favourites/})[2]
+    const starred = star.getAttribute('aria-label')!.replace(/^Add (.*) to favourites$/, '$1')
+    await userEvent.click(star)
+    expect(list().getAllByRole('listitem')[0]).toHaveTextContent(starred)
+    const bass = within(screen.getByRole('region', {name:'Band'})).getByRole('button', {name:'Bass'})
+    const was = bass.getAttribute('aria-pressed')
+    await userEvent.click(bass)
+    await waitFor(() => expect(bass).not.toHaveAttribute('aria-pressed', was!))
+    expect(screen.getByRole('button', {name:'Ending'})).toBeDisabled()
   })
 
   it('switches theme and saves it', async () => {
@@ -123,7 +146,7 @@ describe('Live Stage', () => {
     await userEvent.keyboard('{Escape}')
     expect(screen.getByRole('button', { name: /^Play/ })).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByText('Ready to start')).toBeInTheDocument()
-  })
+  }, 15000)
 
   it('stage mode hides the navigation', async () => {
     window.location.hash = '#/live-stage'

@@ -1,20 +1,47 @@
-.airoom{max-width:1260px;margin:auto;padding:clamp(18px,4vw,60px);color:var(--text)}
-.airoom header,.aifields{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
-.airoom h1{font-size:38px;font-weight:750;letter-spacing:-.05em}
-.airoom h2{font-size:22px;font-weight:650;margin:8px 0 18px}
-.airoom small{color:var(--accent);font-weight:700;letter-spacing:.13em;text-transform:uppercase}
-.aigrid{display:grid;grid-template-columns:1.55fr 1fr;gap:18px;margin-top:26px}
-.airoom article{padding:24px;background:var(--surface);border:1px solid var(--line);border-radius:16px}
-.airoom article+article{margin-top:18px}
-.airoom :is(input,textarea,select,button,a){font-size:14px;background:var(--raised);border:1px solid var(--line-strong);border-radius:9px;padding:10px 14px}
-.airoom textarea,.airoom audio{width:100%;margin:18px 0}
-.airoom textarea{line-height:1.7;min-height:195px}
-.airoom label,.airoom p{color:var(--muted);font-size:14px;line-height:1.6}
-.airoom label{flex:1}
-.airoom :is(input,select){display:block;width:100%;color:var(--text);margin-top:6px}
-.airoom .make{background:var(--accent);color:#181311;font-weight:700;width:100%;margin-top:24px;padding:14px}
-.airoom button:disabled{opacity:.5}
-.airoom p{margin:14px 0}
-@media(max-width:910px){.aigrid{grid-template-columns:1fr}}
+/* AI Studio: pick pictures on the left, the take is a record on the right. */
+.aistudio.musicians{max-width:1320px;gap:18px}
+.ais-engine{display:flex;align-items:center;gap:9px;min-height:40px;padding:0 16px;border-radius:999px;background:var(--raised);font-size:13.5px;font-weight:600;color:var(--muted)}
+.ais-engine i{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 9px var(--ok)}
+.ais-styles{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px}
+.ais-styles button{position:relative;height:104px;border-radius:16px;overflow:hidden;border:0;color:#fff;text-align:left;display:flex;align-items:flex-end;padding:11px;filter:saturate(.85) brightness(.86);transition:filter .2s,transform .2s,box-shadow .2s}
+.ais-styles button::before{content:'';position:absolute;inset:25% 0 0;background:linear-gradient(transparent,#000d)}
+.ais-styles strong{position:relative;font-size:14px;font-weight:650;line-height:1.15}
+.ais-styles button:hover:not(:disabled){transform:translateY(-3px);filter:none}
+.ais-styles [aria-checked=true]{filter:none!important;opacity:1!important;box-shadow:0 0 0 3px var(--accent),0 8px 28px var(--glow)}
+.ais-body{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);gap:18px;align-items:stretch}
+.ais-build,.ais-take{border:1px solid var(--line);border-radius:22px;background:var(--surface);padding:20px 22px}
+.ais-build{display:flex;flex-direction:column;gap:16px}.aistudio h2{font-size:18px;font-weight:650}
+.ais-players{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:9px}.ais-players[data-own=true]{opacity:.55}
+.ais-players button{display:grid;justify-items:center;align-content:center;gap:7px;min-height:78px;border-radius:14px;background:var(--raised);border:2px solid transparent;font-size:12.5px;font-weight:600;color:var(--muted)}
+.ais-players button:hover:not(:disabled){border-color:var(--line-strong);color:var(--text)}
+.ais-players [aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--text)}.ais-players [aria-pressed=true] svg{color:var(--accent)}
+.ais-set{display:flex;flex-wrap:wrap;gap:16px 30px;align-items:center}.ais-set .desk-knob{font-size:14px;min-width:84px}
+.ais-choose{flex:1 1 320px;display:grid;grid-template-columns:auto 1fr;gap:10px 16px;align-items:center;justify-items:start}.ais-choose h3{font-size:13.5px;font-weight:600;color:var(--muted)}
+.ais-keys{display:grid;grid-template-columns:repeat(6,46px);gap:4px}.ais-keys button{height:36px;background:var(--raised);border-radius:9px;font-weight:650;font-size:14px;color:var(--muted)}.ais-keys button:hover{background:var(--raised);color:var(--text)}.ais-keys [aria-checked=true]{background:var(--accent)!important;color:var(--accent-ink)!important}
+.aistudio .mus-segments button{padding:0 13px}
+.ais-words textarea{display:block;width:100%;min-height:120px;padding:14px 16px;border-radius:14px;background:var(--raised);border:1px solid transparent;font-size:14.5px;line-height:1.6;color:var(--text);resize:vertical}.ais-words textarea:focus{border-color:var(--accent);outline:none}.ais-words small{font-size:13px;color:var(--muted)}
+.ais-take{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;text-align:center;background:radial-gradient(circle at 50% 32%,var(--accent-soft),transparent 62%),var(--surface)}
+.ais-take [role=status]{font-size:14.5px;color:var(--muted);max-width:340px;min-height:22px}
+.ais-record{width:100%;display:grid;justify-items:center;gap:8px}
+.ais-disc{position:relative;width:min(264px,100%);aspect-ratio:1}
+.ais-disc svg{position:absolute;inset:0;width:100%;height:100%}.ais-disc line{stroke:var(--line-strong);stroke-width:4;stroke-linecap:round}.ais-disc [data-done=true]{stroke:var(--accent)}
+.ais-vinyl{position:absolute;inset:13%;border-radius:50%;background:repeating-radial-gradient(circle,#1b1819 0 2px,#0d0b0c 2px 4px);box-shadow:0 14px 34px #0009;animation:ais-turn 4s linear infinite paused}
+.ais-vinyl::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(#fff0,#ffffff2b 7%,#fff0 15% 50%,#ffffff2b 57%,#fff0 65%)}
+.ais-vinyl i{position:absolute;inset:24%;border-radius:50%;filter:saturate(.8) brightness(.8)}
+@keyframes ais-turn{to{transform:rotate(1turn)}}
+[data-playing=true] .ais-vinyl,[data-making=true] .ais-vinyl{animation-play-state:running}
+.ais-disc button{position:absolute;inset:0;margin:auto;width:76px;height:76px;display:grid;place-items:center;border-radius:50%;background:#fff;color:#111;box-shadow:0 5px 20px #000a}.ais-disc button:disabled{display:none}
+[data-making=true] .ais-disc line{stroke:var(--accent);animation:ais-pulse 1.5s ease-in-out infinite}@keyframes ais-pulse{50%{opacity:.15}}[data-making=true] .ais-disc button{display:none}
+.ais-seek{display:flex;align-items:center;gap:12px;width:min(320px,100%);font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}.ais-seek input{flex:1;min-width:0;accent-color:var(--accent)}
+.ais-make{display:flex;align-items:center;justify-content:center;gap:11px;width:min(320px,100%);min-height:56px;border-radius:999px;background:linear-gradient(135deg,var(--accent),var(--accent-2));color:var(--accent-ink);font-size:17px;font-weight:700}.ais-make:hover:not(:disabled){box-shadow:0 8px 28px var(--glow)}
+.ais-take .mus-toggle{align-self:center}
+.ais-do{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}.ais-do>*{display:flex;align-items:center;gap:8px;min-height:42px;padding:0 14px;border-radius:999px;font-size:13.5px;font-weight:600;cursor:pointer}.ais-do>*:hover{background:var(--raised)}.ais-do label:focus-within{outline:2px solid var(--accent)}.ais-do [data-off=true]{opacity:.5;pointer-events:none}
+@media(max-height:860px){.aistudio.musicians{gap:14px;padding-top:22px}.ais-styles button{height:84px}.ais-build,.ais-take{padding:15px 20px}.ais-build{gap:12px}.ais-players button{min-height:70px}.ais-disc{width:min(228px,100%)}.ais-take{gap:9px}}
+@media(max-width:1150px){.ais-styles{grid-template-columns:repeat(4,minmax(0,1fr))}.ais-styles button{height:84px}}
+@media(max-width:900px){.ais-body{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.ais-styles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
-.ai-takes{display:grid;gap:12px}.ai-takes input{max-width:100%;min-width:0}.aigrid aside,.ai-takes label{min-width:0}.airoom article a,.airoom article button{display:inline-block;margin:3px 4px 3px 0}
+.ais-reads{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:10px;font-size:13.5px;color:var(--muted)}
+.ais-reads i{flex:1 0 100%;height:6px;border-radius:3px;background:var(--raised);overflow:hidden}.ais-reads b{display:block;height:100%;border-radius:3px;background:var(--ok);transition:width .15s}
+.ais-reads span{flex:1 1 220px}.ais-reads[data-over=true] span{color:var(--text)}.ais-reads[data-over=true] b{background:var(--danger)}
+.ais-reads button{min-height:40px;padding:0 16px;border-radius:20px;background:var(--raised);color:var(--text);font-weight:600}

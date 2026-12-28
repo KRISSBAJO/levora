@@ -70,7 +70,7 @@ it('docks screen controls and releases the space when projection stops', async (
     open.mockRestore()
     vi.unstubAllGlobals()
   }
-})
+}, 15000)
 
 /* ---------- what comes next ---------- */
 

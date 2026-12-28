@@ -2,13 +2,12 @@ import {writtenMeters} from './repertoire'
 import {carols} from '../drum/christmas'
 import {Congregation} from '../display/Congregation'
 import {themes} from '../audio/carolThemes'
-import {BandDirector} from './BandDirector'
-import {SessionDesk} from '../band/SessionDesk'
 import { VariationDial, SongShelf } from './VariationDial'
 import './console.css'
+import { StageBand } from './StageBand'
 import { PART_LABEL } from '@shared/groove'
 import { TIME_SIGNATURES, MIN_TEMPO, MAX_TEMPO, type TimeSignature } from '@shared/types'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import type { AppSettings } from '@shared/types'
 import { Icon, type IconName } from '../components/Icon'
 import { useSettings } from '../settings/SettingsContext'
@@ -16,12 +15,11 @@ import { useOnline } from '../useOnline'
 import { readiness, type Readiness } from './readiness'
 import { useLibrary } from '../setlist/LibraryContext'
 import { useHardware } from '../hardware/HardwareContext'
-import { BandStrip } from '../band/BandControls'
 import { AiStrip } from '../ai/AiStrip'
 import { useEngineStatus, useLiveState, usePerformance } from '../audio/PerformanceContext'
 import type { EngineStatus } from '../audio/engine'
 import type { PerformanceController } from '../audio/performance'
-import { EventButton, FeelButton, Kbd, SectionStrip, StageButton, SubHeading, pressHandlers } from './stageControls'
+import { EventButton, FeelButton, Kbd, SongMap, StageButton, SubHeading, pressHandlers } from './stageControls'
 import { PerformanceView } from './PerformanceView'
 import { ShowPicker, StageShow, readShow, saveShow } from './StageShow'
 import {
@@ -65,7 +63,6 @@ function LiveStageView({
   controller,
   engine
 }: Props & { controller: PerformanceController; engine: Parameters<typeof useEngineStatus>[0] }) {
-  const stageBand = usePerformance()?.stageBand
   const state = useLiveState(controller)
   const dispatch = controller.dispatch
   const engineStatus = useEngineStatus(engine)
@@ -109,9 +106,7 @@ function LiveStageView({
   // scrolls under the monitor; in the Performance view it waits in the Tools drawer.
   const setup = <>
         <AiStrip/>
-        <BandStrip/>
-        <BandDirector following={controller.band.settings.followLive&&!!controller.band.liveChord} state={state} dispatch={dispatch} chord={controller.band.chordNow(state)?.symbol}/>
-        <SessionDesk stage locked={state.locked} band={stageBand??settings.band} strings={controller.displayedPattern()?.groove.description?.startsWith('Hymn / ')}/>
+        <StageBand state={state} dispatch={dispatch} following={controller.band.settings.followLive&&!!controller.band.liveChord} strings={controller.displayedPattern()?.groove.description?.startsWith('Hymn / ')}/>
   </>
   return (
     <div className="stage-surface live-console" data-view={stageMode ? 'performance' : 'desk'} onContextMenu={e => e.preventDefault()}>
@@ -204,89 +199,37 @@ function LiveStageView({
           
 
         </section>
-        <div className="live-track">
-          <div className="flex items-center justify-between"><SubHeading>Arrangement</SubHeading>
-            <span className="text-xs text-muted">{state.sections.length} sections · {state.sections.reduce((n,s)=>n+s.bars,0)} bars</span>
-          </div>
-          <SectionStrip state={state} dispatch={dispatch}/>
-        </div>
+        <SongMap state={state} dispatch={dispatch}/>
         {setup}
         </div>
-        <div className="live-desk">
-          <section className="live-transport">
-            <SubHeading>Transport</SubHeading>
-            <StageButton
-              icon="play"
-              label={state.transport === 'count-in' ? 'Counting in' : playing ? 'Playing' : 'Play'}
-              shortcut="Space"
-              state={state.transport !== 'stopped' ? 'go' : 'idle'}
-              size="xl"
-              disabled={state.locked}
-              onClick={() => dispatch({ type: 'play' })}
-            />
-            <StageButton
-              icon="stop"
-              label="Stop"
-              sub="End now"
-              shortcut="S"
-              size="lg"
-              immediate
-              onClick={() => dispatch({ type: 'stop' })}
-            />
-            <div className="live-count">
-              <StageButton
-                icon="metronome"
-                label="Count In"
-                shortcut="C"
-                state={state.transport === 'count-in' ? 'go' : 'idle'}
-                disabled={state.locked}
-                onClick={() => dispatch({ type: 'count-in' })}
-              />
-              <CountInLength state={state} dispatch={dispatch} />
-            </div>
-            {introSwitch}
-          </section>
-          <section className="live-performance">
-            <div className="live-row">
-              <div><SubHeading>Feel</SubHeading>
-                <div className="live-feels"><FeelButton
-                feel="worship"
-                icon="wave"
-                label="Worship"
-                sub="Gentle accompaniment"
-                shortcut="W"
-                state={state}
-                dispatch={dispatch}
-              />
-              <FeelButton
-                feel="praise"
-                icon="hands"
-                label="Praise"
-                sub="Energetic accompaniment"
-                shortcut="P"
-                state={state}
-                dispatch={dispatch}
-              /></div>
+        <section className="live-desk" aria-label="Play controls"><div className="ld-grid">
+          <div className="ld-start">
+            <StageButton icon="play" label={state.transport === 'count-in' ? 'Counting in' : playing ? 'Playing' : 'Play'} shortcut="Space"
+              state={stopped ? 'idle' : 'go'} disabled={state.locked} onClick={() => dispatch({ type: 'play' })} />
+            <StageButton icon="stop" label="Stop" sub="End now" shortcut="S" immediate onClick={() => dispatch({ type: 'stop' })} />
+            <div className="ld-options">
+              <div className="ld-count">
+                <StageButton icon="metronome" label="Count In" shortcut="C" state={state.transport === 'count-in' ? 'go' : 'idle'} disabled={state.locked} onClick={() => dispatch({ type: 'count-in' })} />
+                <div role="radiogroup" aria-label="Count-in length">
+                  {([1, 2] as const).map((n) => <button key={n} type="button" role="radio" aria-checked={state.countInBars === n} aria-label={`${n} bar${n === 2 ? 's' : ''}`} title={`Count in ${n} bar${n === 2 ? 's' : ''}`}
+                    disabled={state.locked} onClick={() => dispatch({ type: 'set-count-in-bars', bars: n })}>{n}</button>)}
+                </div>
               </div>
-              <IntensityControl state={state} dispatch={dispatch}/>
+              <button type="button" role="switch" aria-checked={settings.playIntro} aria-label="Start with intro" title="Start with intro" disabled={state.locked} onClick={() => void update({ playIntro: !settings.playIntro })}>Intro<Switch on={settings.playIntro} /></button>
             </div>
-            <div className="live-transitions">
-              <SubHeading>Transitions</SubHeading>
-              <div className="live-events"><EventButton event="fill" icon="fill" shortcut="F" state={state} dispatch={dispatch} />
-                <StageButton
-                  icon="repeat"
-                  label="Repeat"
-                  sub={state.repeat ? 'Holding section' : 'Hold this section'}
-                  shortcut="R"
-                  state={state.repeat ? 'on' : 'idle'}
-                  disabled={state.locked}
-                  onClick={() => dispatch({ type: 'repeat' })}
-                />
-                <EventButton event="break" icon="pause" shortcut="B" state={state} dispatch={dispatch} />
-                <EventButton event="ending" icon="flag" shortcut="E" state={state} dispatch={dispatch} /></div>
-            </div>
-          </section>
-        </div>
+          </div>
+          <EnergyRamp state={state} dispatch={dispatch} />
+          <div className="ld-feel" role="group" aria-label="Feel">
+            <FeelButton feel="worship" icon="wave" label="Worship" sub="Gentle accompaniment" shortcut="W" state={state} dispatch={dispatch} />
+            <FeelButton feel="praise" icon="hands" label="Praise" sub="Energetic accompaniment" shortcut="P" state={state} dispatch={dispatch} />
+          </div>
+          <div className="ld-moves" role="group" aria-label="Transitions">
+            <EventButton event="fill" icon="fill" shortcut="F" state={state} dispatch={dispatch} />
+            <StageButton icon="repeat" label="Repeat" sub={state.repeat ? 'Holding section' : 'Hold this section'} shortcut="R" state={state.repeat ? 'on' : 'idle'} disabled={state.locked} onClick={() => dispatch({ type: 'repeat' })} />
+            <EventButton event="break" icon="pause" shortcut="B" state={state} dispatch={dispatch} />
+            <EventButton event="ending" icon="flag" shortcut="E" state={state} dispatch={dispatch} />
+          </div>
+        </div></section>
       </div>
       </div>}
       </div>
@@ -368,52 +311,16 @@ function TempoBlock({ state, dispatch }: { state: LiveState; dispatch(a: LiveAct
 
 /* ---------- controls ---------- */
 
-function IntensityControl({ state, dispatch }: { state: LiveState; dispatch(a: LiveAction): void }) {
+/** How hard the band is playing, as a hill to climb. */
+function EnergyRamp({ state, dispatch }: { state: LiveState; dispatch(a: LiveAction): void }) {
+  const { intensity, targetIntensity: target } = state
   return (
-    <div>
-      <SubHeading>Intensity</SubHeading>
-      <div className="live-intensity">
-        <StageButton
-          icon="down"
-          label="Bring Down"
-          shortcut="↓"
-          state={state.targetIntensity < state.intensity ? 'queued' : 'idle'}
-          disabled={state.locked}
-          onClick={() => dispatch({ type: 'bring-down' })}
-        />
-        <div
-          className="flex items-end gap-1.5 rounded-2xl border border-line bg-bg/50 px-5 py-3"
-          role="meter"
-          aria-label="Intensity"
-          aria-valuemin={1}
-          aria-valuemax={MAX_INTENSITY}
-          aria-valuenow={state.intensity}
-        >
-          {Array.from({ length: MAX_INTENSITY }, (_, i) => {
-            const level = i + 1
-            const filled = level <= state.intensity
-            const target = level <= state.targetIntensity && !filled
-            return (
-              <span
-                key={level}
-                style={{ height: `${8 + level * 6}px` }}
-                className={`w-5 rounded-[5px] transition-colors ${
-                  filled ? 'bg-gradient-to-t from-accent-2 to-accent' : target ? 'border border-dashed border-accent' : 'bg-raised'
-                }`}
-              />
-            )
-          })}
-          <span className="readout ml-3 self-center text-[32px] font-semibold">{state.intensity}</span>
-        </div>
-        <StageButton
-          icon="up"
-          label="Build"
-          shortcut="↑"
-          state={state.targetIntensity > state.intensity ? 'queued' : 'idle'}
-          disabled={state.locked}
-          onClick={() => dispatch({ type: 'build' })}
-        />
+    <div className="ld-energy" role="group" aria-label="Energy">
+      <StageButton icon="down" label="Bring Down" sub="Bring down (↓)" state={target < intensity ? 'queued' : 'idle'} disabled={state.locked} onClick={() => dispatch({ type: 'bring-down' })} />
+      <div className="ld-ramp" role="meter" aria-label="Intensity" aria-valuemin={1} aria-valuemax={MAX_INTENSITY} aria-valuenow={intensity} title={`Energy ${intensity} of ${MAX_INTENSITY}`}>
+        {Array.from({ length: MAX_INTENSITY }, (_, i) => <i key={i} style={{ '--n': i + 1 } as CSSProperties} data-on={i < intensity} data-to={i >= intensity && i < target} />)}
       </div>
+      <StageButton icon="up" label="Build" sub="Build (↑)" state={target > intensity ? 'queued' : 'idle'} disabled={state.locked} onClick={() => dispatch({ type: 'build' })} />
     </div>
   )
 }

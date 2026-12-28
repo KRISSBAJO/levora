@@ -1,37 +1,69 @@
-import { useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import {
-  GM_PAD_MAP,
-  HARDWARE_ACTIONS,
-  VELOCITY_CURVES,
-  describeTrigger,
-  noteName,
-  sameTrigger,
-  type HardwareAction,
-  type HardwareSettings,
-  type Mapping,
-  type VelocityCurve
+  GM_PAD_MAP, HARDWARE_ACTIONS, VELOCITY_CURVES, actionLabel, describeTrigger, noteName, sameTrigger,
+  type HardwareAction, type HardwareSettings, type Mapping, type VelocityCurve
 } from '@shared/hardware'
 import { INSTRUMENTS, type InstrumentId } from '@shared/kit'
+import { usePerformance } from '../audio/PerformanceContext'
+import { BandIcon, type BandIconName } from '../band/BandIcon'
+import { Choices, More } from '../band/parts'
+import { Icon, type IconName } from '../components/Icon'
 import { useHardware } from '../hardware/HardwareContext'
 import { useSettings } from '../settings/SettingsContext'
 
 const STATUS: Record<string, string> = {
-  off: 'MIDI is off.',
+  off: 'Off',
   unsupported: 'This system has no MIDI support.',
-  starting: 'Connecting to MIDI…',
-  ready: 'Listening to MIDI.',
+  starting: 'Connecting…',
+  ready: 'Plug a pedal, pad or keyboard in. It appears here.',
   denied: 'MIDI access was refused.'
 }
-const CURVE_LABEL: Record<VelocityCurve, string> = { soft: 'Soft (easier loud)', linear: 'Even', hard: 'Hard (easier quiet)' }
+const CURVES: Record<VelocityCurve, { name: string; description: string }> = {
+  soft: { name: 'Light', description: 'Soft hits play louder' },
+  linear: { name: 'Even', description: 'Plays as you hit' },
+  hard: { name: 'Heavy', description: 'Hit harder for loud' }
+}
+const ACTION_ICON: Record<HardwareAction, IconName> = {
+  play: 'play', stop: 'stop', panic: 'octagon', 'count-in': 'metronome', worship: 'spark', praise: 'drum', fill: 'fill', break: 'pause',
+  ending: 'flag', repeat: 'repeat', build: 'up', 'bring-down': 'down', tap: 'hands', 'next-song': 'chevron', 'previous-song': 'chevron', metronome: 'metronome'
+}
+const SHORT: Partial<Record<HardwareAction, string>> = { fill: 'Fill', metronome: 'Click' }
+const PAD_ICON: Record<InstrumentId, BandIconName> = {
+  kick: 'kick', snare: 'snare', rim: 'snare', hatClosed: 'cymbal', hatOpen: 'cymbal', hatPedal: 'pedal', tomHigh: 'bongos', tomMid: 'bongos', tomFloor: 'congas',
+  crash: 'cymbal', crash2: 'cymbal', ride: 'cymbal', splash: 'cymbal', cowbell: 'ogene', tambourine: 'pad', shaker: 'shekere'
+}
 
 let nextId = 0
 const mappingId = (): string => `m${Date.now().toString(36)}${(nextId++).toString(36)}`
 
-/** MIDI pads and keyboards, foot pedals and keys: learn a control, choose what it does. */
+/** A pedalboard and a set of pads: tap one here, then press the real one. */
 export function ControllersTab() {
   const { settings, update } = useSettings()
   const hw = useHardware()
+  const engine = usePerformance()?.engine
   const [message, setMessage] = useState<string | null>(null)
+  const [pad, setPad] = useState<InstrumentId>('snare')
+  const [hit, setHit] = useState<{ id: InstrumentId; n: number } | null>(null)
+
+  // Light the pad whose drum is sounding, whoever played it.
+  useEffect(() => {
+    if (!engine) return
+    const timers = new Set<number>()
+    let n = 0
+    const release = engine.onDrumHit((id, delay) => {
+      if (!id || !INSTRUMENTS.some((i) => i.id === id)) return
+      const t = window.setTimeout(() => {
+        timers.delete(t)
+        setHit({ id: id as InstrumentId, n: ++n })
+      }, delay)
+      timers.add(t)
+    })
+    return () => {
+      release()
+      timers.forEach((t) => window.clearTimeout(t))
+    }
+  }, [engine])
+
   if (!settings) return null
   const h = settings.hardware
   const set = (patch: Partial<HardwareSettings>): Promise<void> => update({ hardware: { ...h, ...patch } })
@@ -43,214 +75,104 @@ export function ControllersTab() {
     const taken = h.mappings.find((m) => sameTrigger(m.trigger, t))
     const mappings: Mapping[] = [...h.mappings.filter((m) => !sameTrigger(m.trigger, t)), { id: mappingId(), action, trigger: t }]
     await set({ mappings })
-    const label = HARDWARE_ACTIONS.find((a) => a.id === action)!.label
-    setMessage(
-      taken && taken.action !== action
-        ? `${describeTrigger(t)} now does ${label} (it did ${HARDWARE_ACTIONS.find((a) => a.id === taken.action)!.label}).`
-        : `${describeTrigger(t)} does ${label}.`
-    )
+    setMessage(taken && taken.action !== action
+      ? `${describeTrigger(t)} now does ${actionLabel(action)} (it did ${actionLabel(taken.action)}).`
+      : `${describeTrigger(t)} does ${actionLabel(action)}.`)
   }
 
-  const learnPad = async (): Promise<void> => {
+  const learnPad = async (drum: InstrumentId): Promise<void> => {
     setMessage(null)
     const t = await hw.learn('pad')
     if (!t) return
     if (t.source !== 'midi' || t.type !== 'note') return setMessage('Hit a pad or key that sends a note.')
-    const n = String(t.number)
-    if (!h.padMap[n]) await set({ padMap: { ...h.padMap, [n]: 'snare' } })
-    setMessage(`Note ${noteName(t.number)} (${t.number}) added. Choose its drum.`)
+    await set({ padMap: { ...h.padMap, [String(t.number)]: drum } })
+    setMessage(`Pad ${noteName(t.number)} plays ${INSTRUMENTS.find((i) => i.id === drum)!.name}.`)
+  }
+  const play = async (id: InstrumentId): Promise<void> => {
+    if (!engine) return
+    await engine.ensureRunning(false)
+    engine.trigger(id, engine.now() + 0.01, { velocity: 0.85, bus: 'drums' })
   }
 
-  const padNotes = Object.keys(h.padMap)
-    .map(Number)
-    .sort((a, b) => a - b)
+  const notesOf = (id: InstrumentId): number[] => Object.keys(h.padMap).filter((n) => h.padMap[n] === id).map(Number).sort((a, b) => a - b)
+  const drum = INSTRUMENTS.find((i) => i.id === pad)!
+  const chip = (text: ReactNode, label: string, remove: () => void, key: string | number) => (
+    <span key={key} className="ctl-chip">{text}<button type="button" aria-label={label} title={label} onClick={remove}>×</button></span>
+  )
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[1fr_24rem]">
-      <div className="flex flex-col gap-4">
-        <section aria-label="MIDI" className="rounded-3xl border border-line bg-surface p-5">
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 className="flex-1 text-lg font-semibold">MIDI devices</h2>
-            <label className="flex items-center gap-2 text-sm font-semibold">
-              <input
-                type="checkbox"
-                role="switch"
-                aria-label="Use MIDI devices"
-                checked={h.midiEnabled}
-                onChange={(e) => void set({ midiEnabled: e.target.checked })}
-                className="size-5 accent-[var(--accent)]"
-              />
-              Use MIDI devices
-            </label>
-          </div>
-          <p className="mt-1 text-sm text-muted" aria-live="polite">
-            {STATUS[hw.status]} Drum pads, keyboards and MIDI foot switches work anywhere in Levora, without a driver.
-          </p>
-          {h.midiEnabled && (
-            <ul aria-label="Connected MIDI devices" className="mt-3 flex flex-col gap-1.5">
-              {hw.devices.length === 0 && hw.status === 'ready' && <li className="text-sm text-muted">No MIDI device connected. Plug one in: it appears here.</li>}
-              {hw.devices.map((d) => (
-                <li key={d.id} className="flex items-center gap-2 rounded-xl bg-raised px-3 py-2 text-sm">
-                  <span className={`size-2 rounded-full ${d.connected ? 'bg-ok' : 'bg-line'}`} />
-                  <span className="font-semibold">{d.name}</span>
-                  {!d.connected && <span className="text-muted">disconnected</span>}
-                </li>
-              ))}
-            </ul>
-          )}
-          {hw.activity && (
-            <p className="mt-2 text-xs text-muted" aria-live="polite">
-              Last: {hw.activity.text || 'message'} from {hw.activity.device}
-            </p>
-          )}
-        </section>
+    <>
+      <section aria-label="MIDI" className="ctl-devices" data-on={h.midiEnabled}>
+        <button type="button" role="switch" className="mus-toggle" aria-label="Use MIDI devices" aria-checked={h.midiEnabled} onClick={() => void set({ midiEnabled: !h.midiEnabled })}>
+          <BandIcon name="plug" size={18} />MIDI
+        </button>
+        {h.midiEnabled && hw.devices.length > 0 ? (
+          <ul aria-label="Connected MIDI devices">{hw.devices.map((d) => <li key={d.id} data-connected={d.connected}><i />{d.name}{!d.connected && ' (unplugged)'}</li>)}</ul>
+        ) : <span aria-live="polite">{h.midiEnabled ? STATUS[hw.status] : 'Turn on for pads, keyboards and MIDI pedals. USB page-turners work without it.'}</span>}
+        {hw.activity && <span key={hw.activity.at} className="ctl-activity" title="Last message"><i />{hw.activity.text || 'message'}</span>}
+      </section>
 
-        <section aria-label="Controls" className="rounded-3xl border border-line bg-surface p-5">
-          <h2 className="text-lg font-semibold">Pedals and buttons</h2>
-          <p className="mt-1 text-sm text-muted">
-            Press Learn, then the pedal, pad, MIDI button or key. Keys work on the Live Stage (USB page-turner pedals type keys). Stop and
-            Panic act at once; the rest follow the stage lock.
-          </p>
-          {message && (
-            <p role="status" className="mt-2 text-sm text-ok">
-              {message}
-            </p>
-          )}
-          <ul className="mt-3 flex flex-col divide-y divide-line" aria-label="Actions">
-            {HARDWARE_ACTIONS.map((a) => {
-              const mine = h.mappings.filter((m) => m.action === a.id)
-              const learning = hw.learning === `action:${a.id}`
-              return (
-                <li key={a.id} className="flex flex-wrap items-center gap-2 py-2">
-                  <span className={`w-44 font-semibold ${a.id === 'panic' ? 'text-danger' : ''}`}>{a.label}</span>
-                  <span className="flex flex-1 flex-wrap gap-1.5">
-                    {mine.map((m) => (
-                      <span key={m.id} className="flex items-center gap-1 rounded-lg bg-raised py-0.5 pl-2 pr-1 text-xs">
-                        {describeTrigger(m.trigger)}
-                        <button
-                          type="button"
-                          aria-label={`Remove ${describeTrigger(m.trigger)} from ${a.label}`}
-                          onClick={() => void set({ mappings: h.mappings.filter((x) => x.id !== m.id) })}
-                          className="rounded px-1 text-muted hover:text-danger"
-                        >
-                          ×
-                        </button>
-                      </span>
-                    ))}
-                    {mine.length === 0 && !learning && <span className="text-xs text-muted">Not assigned</span>}
-                    {learning && <span className="text-xs font-semibold text-accent">Press a pedal, pad or key… (Esc cancels)</span>}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label={learning ? `Cancel learning ${a.label}` : `Learn ${a.label}`}
-                    onClick={() => (learning ? hw.cancelLearn() : void learnAction(a.id))}
-                    className={`min-h-9 rounded-lg px-3 text-xs font-semibold ${learning ? 'bg-accent text-accent-ink' : 'border border-line hover:bg-raised'}`}
-                  >
-                    {learning ? 'Cancel' : 'Learn'}
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        </section>
-      </div>
-
-      <section aria-label="Drum pads" className="flex flex-col gap-3 self-start rounded-3xl border border-line bg-surface p-5">
-        <div className="flex items-center gap-3">
-          <h2 className="flex-1 text-lg font-semibold">Drum pads</h2>
-          <label className="flex items-center gap-2 text-sm font-semibold">
-            <input
-              type="checkbox"
-              role="switch"
-              aria-label="Play drums from MIDI notes"
-              checked={h.padsEnabled}
-              onChange={(e) => void set({ padsEnabled: e.target.checked })}
-              className="size-5 accent-[var(--accent)]"
-            />
-            On
-          </label>
-        </div>
-        <p className="text-sm text-muted">Electronic kits and keyboards play Levora’s drums through the mixer. Notes assigned to a pedal action above do not.</p>
-        <div className="flex flex-wrap gap-3">
-          <label className="flex flex-col gap-1 text-xs">
-            <span className="text-muted">MIDI channel</span>
-            <select
-              aria-label="Pad MIDI channel"
-              value={h.padChannel ?? ''}
-              onChange={(e) => void set({ padChannel: e.target.value ? Number(e.target.value) : null })}
-              className="h-9 rounded-lg border border-line bg-raised px-2 text-sm font-semibold"
-            >
-              <option value="">Any</option>
-              {Array.from({ length: 16 }, (_, i) => (
-                <option key={i} value={i + 1}>
-                  {i + 1}
-                  {i === 9 ? ' (drums)' : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-xs">
-            <span className="text-muted">Velocity</span>
-            <select
-              aria-label="Velocity curve"
-              value={h.velocityCurve}
-              onChange={(e) => void set({ velocityCurve: e.target.value as VelocityCurve })}
-              className="h-9 rounded-lg border border-line bg-raised px-2 text-sm font-semibold"
-            >
-              {VELOCITY_CURVES.map((c) => (
-                <option key={c} value={c}>
-                  {CURVE_LABEL[c]}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <ul aria-label="Pad notes" className="flex max-h-96 flex-col gap-1 overflow-y-auto">
-          {padNotes.map((n) => (
-            <li key={n} className="flex items-center gap-2 text-sm">
-              <span className="w-20 tabular-nums text-muted">
-                {noteName(n)} <span className="text-xs">({n})</span>
-              </span>
-              <select
-                aria-label={`Note ${n} drum`}
-                value={h.padMap[String(n)]}
-                onChange={(e) => void set({ padMap: { ...h.padMap, [String(n)]: e.target.value as InstrumentId } })}
-                className="h-8 flex-1 rounded-lg border border-line bg-raised px-2 text-sm"
-              >
-                {INSTRUMENTS.map((i) => (
-                  <option key={i.id} value={i.id}>
-                    {i.name}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                aria-label={`Remove note ${n}`}
-                onClick={() => {
-                  const next = { ...h.padMap }
-                  delete next[String(n)]
-                  void set({ padMap: next })
-                }}
-                className="rounded px-1.5 text-muted hover:text-danger"
-              >
-                ×
-              </button>
-            </li>
-          ))}
+      <section aria-label="Pedalboard" className="ctl-board">
+        <header>
+          <h2>Pedalboard</h2>
+          <p role="status">{message ?? (hw.learning?.startsWith('action:') ? '' : 'Tap a pedal here, then press the real one.')}</p>
+        </header>
+        <ul aria-label="Actions">
+          {HARDWARE_ACTIONS.map((a) => {
+            const mine = h.mappings.filter((m) => m.action === a.id)
+            const learning = hw.learning === `action:${a.id}`
+            return (
+              <li key={a.id} className="ctl-pedal" data-action={a.id} data-set={mine.length > 0} data-learning={learning}>
+                <button type="button" title={a.label} aria-label={learning ? `Cancel learning ${a.label}` : `Learn ${a.label}`} onClick={() => (learning ? hw.cancelLearn() : void learnAction(a.id))}>
+                  <i className="ctl-led" />
+                  <Icon name={ACTION_ICON[a.id]} size={26} className={a.id === 'next-song' ? 'rotate-180' : ''} />
+                  <strong>{SHORT[a.id] ?? a.label}</strong>
+                  {learning && <em>Press a pedal, pad or key</em>}
+                  <b />
+                </button>
+                {mine.length > 0 && <div>{mine.map((m) => chip(describeTrigger(m.trigger), `Remove ${describeTrigger(m.trigger)} from ${a.label}`, () => void set({ mappings: h.mappings.filter((x) => x.id !== m.id) }), m.id))}</div>}
+              </li>
+            )
+          })}
         </ul>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => (hw.learning === 'pad' ? hw.cancelLearn() : void learnPad())}
-            className={`min-h-9 rounded-lg px-3 text-xs font-semibold ${hw.learning === 'pad' ? 'bg-accent text-accent-ink' : 'border border-line hover:bg-raised'}`}
-          >
-            {hw.learning === 'pad' ? 'Hit a pad… (Esc cancels)' : '+ Learn a pad'}
-          </button>
-          <button type="button" onClick={() => void set({ padMap: GM_PAD_MAP })} className="min-h-9 rounded-lg border border-line px-3 text-xs font-semibold hover:bg-raised">
-            Reset to General MIDI
-          </button>
+        <p className="ctl-small">Stop and Panic always work at once. The rest follow the stage lock, and keys work on the Live Stage.</p>
+      </section>
+
+      <section aria-label="Drum pads" className="ctl-pads">
+        <header>
+          <h2>Drum pads</h2>
+          <button type="button" role="switch" className="mus-toggle" aria-label="Play drums from MIDI notes" aria-checked={h.padsEnabled} onClick={() => void set({ padsEnabled: !h.padsEnabled })}><BandIcon name="snare" size={18} />{h.padsEnabled ? 'On' : 'Off'}</button>
+        </header>
+        <div className="ctl-pads-body">
+          <div className="ctl-grid" data-off={!h.padsEnabled}>
+            {INSTRUMENTS.map((i) => (
+              <button key={i.id} type="button" data-group={i.group} aria-pressed={pad === i.id} aria-label={`${i.name} pad`} onClick={() => { setPad(i.id); void play(i.id) }}>
+                {hit?.id === i.id && <i key={hit.n} />}
+                <BandIcon name={PAD_ICON[i.id]} size={26} /><span>{i.name}</span>
+              </button>
+            ))}
+          </div>
+          <div className="ctl-pad">
+            <h3><BandIcon name={PAD_ICON[pad]} size={30} />{drum.name}</h3>
+            <div>{notesOf(pad).map((n) => chip(`${noteName(n)} (${n})`, `Remove note ${n}`, () => { const next = { ...h.padMap }; delete next[String(n)]; void set({ padMap: next }) }, n))}
+              {notesOf(pad).length === 0 && <span className="ctl-small">No pad plays this yet.</span>}</div>
+            <button type="button" className="ctl-learn" data-learning={hw.learning === 'pad'} disabled={!h.midiEnabled} onClick={() => (hw.learning === 'pad' ? hw.cancelLearn() : void learnPad(pad))}>
+              <BandIcon name="tap" size={20} />{hw.learning === 'pad' ? 'Hit your pad now' : 'Choose its pad'}
+            </button>
+            {!h.midiEnabled && <span className="ctl-small">Turn MIDI on first, at the top.</span>}
+            <Choices label="Touch" value={h.velocityCurve} items={VELOCITY_CURVES.map((id) => ({ id, ...CURVES[id] }))} onPick={(velocityCurve) => void set({ velocityCurve })} />
+            <More label="More">
+              <div className="ctl-more">
+                <label>MIDI channel<select aria-label="Pad MIDI channel" value={h.padChannel ?? ''} onChange={(e) => void set({ padChannel: e.target.value ? Number(e.target.value) : null })}>
+                  <option value="">Any</option>
+                  {Array.from({ length: 16 }, (_, i) => <option key={i} value={i + 1}>{i + 1}{i === 9 ? ' (drums)' : ''}</option>)}
+                </select></label>
+                <button type="button" className="mus-toggle" onClick={() => void set({ padMap: GM_PAD_MAP })}><Icon name="repeat" size={17} />Standard pads</button>
+              </div>
+            </More>
+          </div>
         </div>
       </section>
-    </div>
+    </>
   )
 }
