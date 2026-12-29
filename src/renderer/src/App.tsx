@@ -29,6 +29,7 @@ import { DrumStudio } from './drum/DrumStudio'
 import { KeysStudio } from './keys/KeysStudio'
 import { GrooveLibrary } from './groove/GrooveLibrary'
 import { PatternEditor } from './groove/PatternEditor'
+import { MarketPage } from './market/MarketPage'
 import { MyLibrary } from './pages/MyLibrary'
 import { useSettings } from './settings/SettingsContext'
 
@@ -133,6 +134,8 @@ export function App() {
             <MixerPage />
           ) : route === 'setlists' ? (
             <SetlistsPage onNavigate={navigate} />
+          ) : route === 'marketplace' ? (
+            <MarketPage onNavigate={navigate} />
           ) : route === 'groove-library' ? (
             <GrooveLibrary onNavigate={navigate} />
           ) : route === 'pattern-editor' ? (

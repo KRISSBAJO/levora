@@ -19,6 +19,7 @@ export function Cover({ scene }: { scene: HandScene }) {
 interface Props {
   scene: HandScene
   mine: MySound[]
+  packs: MySound[]
   canUndo: boolean
   onLoad(scene: HandScene): void
   onUndo(): void
@@ -28,11 +29,11 @@ interface Props {
 }
 
 /** Ready-made sounds as pictures. Tapping one loads it into the open scene and plays it. */
-export function SoundShelf({ scene, mine, canUndo, onLoad, onUndo, onSave, onRemove, onClose }: Props) {
+export function SoundShelf({ scene, mine, packs, canUndo, onLoad, onUndo, onSave, onRemove, onClose }: Props) {
   const [shelf, setShelf] = useState('All')
   const [name, setName] = useState<string | null>(null)
   const [sure, setSure] = useState<string | null>(null)
-  const all = [...mine.map((m) => ({ ...m, scene: { ...m.scene, name: m.name }, shelf: 'Mine' })), ...READY]
+  const all = [...mine.map((m) => ({ ...m, scene: { ...m.scene, name: m.name }, shelf: 'Mine' })), ...packs.map((p) => ({ ...p, shelf: 'Packs' })), ...READY]
   const shown = all.filter((s) => shelf === 'All' || s.shelf === shelf)
   const full = mine.length >= MOST_MINE
   return (
@@ -40,7 +41,7 @@ export function SoundShelf({ scene, mine, canUndo, onLoad, onUndo, onSave, onRem
       <header>
         {name === null ? <>
           <div className="ks-chips" role="radiogroup" aria-label="Kind of sound">
-            {['All', ...SHELVES, 'Mine'].map((s) => <button key={s} type="button" role="radio" aria-checked={shelf === s} onClick={() => { setShelf(s); setSure(null) }}>{s}</button>)}
+            {['All', ...SHELVES, ...(packs.length ? ['Packs'] : []), 'Mine'].map((s) => <button key={s} type="button" role="radio" aria-checked={shelf === s} onClick={() => { setShelf(s); setSure(null) }}>{s}</button>)}
           </div>
           {canUndo && <button type="button" className="ks-soft" onClick={onUndo}>Undo</button>}
           <button type="button" className="ks-soft" disabled={full} title={full ? 'You have saved as many as fit. Remove one first.' : 'Keep the sound you have now'} onClick={() => setName(scene.name ?? '')}><Icon name="plus" size={16} />Save</button>

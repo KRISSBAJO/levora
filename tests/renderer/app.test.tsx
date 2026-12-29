@@ -39,11 +39,11 @@ describe('App shell', () => {
     expect(screen.getByRole('heading', { name: 'Welcome to Levora' })).toBeInTheDocument()
   })
 
-  it('navigates to a planned screen and shows its phase', async () => {
+  it('opens the Marketplace', async () => {
     renderApp()
     await userEvent.click(await navButton('Marketplace'))
     expect(screen.getByRole('heading', { name: 'Marketplace', level: 1 })).toBeInTheDocument()
-    expect(screen.getByText('Coming in Phase 12')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Whole band packs' })).toBeInTheDocument()
     expect(window.location.hash).toBe('#/marketplace')
   })
 

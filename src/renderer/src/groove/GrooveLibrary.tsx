@@ -8,11 +8,13 @@ import { useSettings } from '../settings/SettingsContext'
 import type { RouteId } from '../navigation'
 import { setEditGroove } from './selection'
 import { styleArt } from './styleArt'
+import { isFromPack } from '@shared/packs/pack'
+import { coverArt } from '../market/coverArt'
 import { stageGrooveId } from './useGrooveEditor'
 import '../band/musicians.css'
 import './library.css'
 
-type Shelf = 'all' | 'mine' | GenreId
+type Shelf = 'all' | 'mine' | 'packs' | GenreId
 const LEVELS = [
   { label: 'Soft', intensity: 2 },
   { label: 'Medium', intensity: 3 },
@@ -23,7 +25,7 @@ const FEELS = [['worship', 'Worship', 'glass'], ['praise', 'Praise', 'djembe']] 
 /** Words a search matches: name, genre, description, time signature, feel. */
 const haystack = (g: Groove): string =>
   `${g.name} ${GENRE_LABEL[g.genre]} ${g.description} ${g.timeSignature} ${g.feel}`.toLowerCase()
-const shelfName = (s: Shelf): string => (s === 'all' ? 'All grooves' : s === 'mine' ? 'My grooves' : GENRE_LABEL[s])
+const shelfName = (s: Shelf): string => (s === 'all' ? 'All grooves' : s === 'mine' ? 'My grooves' : s === 'packs' ? 'From packs' : GENRE_LABEL[s])
 const partFor = (g: Groove, level: number) => (level >= 4 && g.parts.mainB?.tracks.length ? 'mainB' : 'mainA') as 'mainA' | 'mainB'
 
 /**
@@ -79,9 +81,10 @@ export function GrooveLibrary({ onNavigate }: { onNavigate(id: RouteId): void })
   }
 
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
-  const onShelf = (g: Groove, s: Shelf): boolean => s === 'all' || (s === 'mine' ? !isBuiltInGroove(g) : g.genre === s)
-  const mine = grooves.filter((g) => !isBuiltInGroove(g)).length
-  const shelves: Shelf[] = [...GENRES.map((g) => g.id), 'all', ...(mine ? (['mine'] as const) : [])]
+  const onShelf = (g: Groove, s: Shelf): boolean => s === 'all' || (s === 'mine' ? !isBuiltInGroove(g) && !isFromPack(g.id) : s === 'packs' ? isFromPack(g.id) : g.genre === s)
+  const mine = grooves.filter((g) => onShelf(g, 'mine')).length
+  const packed = grooves.some((g) => isFromPack(g.id))
+  const shelves: Shelf[] = [...GENRES.map((g) => g.id), 'all', ...(packed ? (['packs'] as const) : []), ...(mine ? (['mine'] as const) : [])]
   const browsing = shelf === null && words.length === 0
   const shown = grooves.filter(
     (g) => onShelf(g, shelf ?? 'all') && (sig === 'all' || g.timeSignature === sig) && (feel === 'all' || g.feel === feel) && words.every((w) => haystack(g).includes(w))
@@ -92,7 +95,7 @@ export function GrooveLibrary({ onNavigate }: { onNavigate(id: RouteId): void })
     const details = open === g.id
     return (
       <li key={g.id} data-playing={playing} data-open={details}>
-        <button type="button" className="lib-play" style={styleArt(isBuiltInGroove(g) ? g.genre : 'mine')} aria-label={playing ? `Stop ${g.name}` : `Preview ${g.name}`} aria-pressed={playing} disabled={performing} onClick={() => preview(g)}>
+        <button type="button" className="lib-play" style={styleArt(isBuiltInGroove(g) || isFromPack(g.id) ? g.genre : 'mine')} aria-label={playing ? `Stop ${g.name}` : `Preview ${g.name}`} aria-pressed={playing} disabled={performing} onClick={() => preview(g)}>
           <span><Icon name={playing ? 'stop' : 'play'} size={20} /></span>
         </button>
         <button type="button" className="lib-name" aria-expanded={details} aria-label={`About ${g.name}`} onClick={() => setOpen(details ? null : g.id)}>
@@ -138,7 +141,7 @@ export function GrooveLibrary({ onNavigate }: { onNavigate(id: RouteId): void })
       {browsing ? (
         <nav className="lib-styles" aria-label="Styles">
           {shelves.map((s) => (
-            <button key={s} type="button" aria-label={shelfName(s)} title={GENRES.find((g) => g.id === s)?.blurb} style={styleArt(s)} onClick={() => reset(s)}>
+            <button key={s} type="button" aria-label={shelfName(s)} title={GENRES.find((g) => g.id === s)?.blurb} style={s === 'packs' ? coverArt(7) : styleArt(s)} onClick={() => reset(s)}>
               <strong>{shelfName(s)}</strong><small>{grooves.filter((g) => onShelf(g, s)).length}</small>
             </button>
           ))}

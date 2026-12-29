@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { CATEGORIES, GUIDES, TUTORIALS, guideText, searchGuides } from '@shared/help/content'
 import { userGuideMarkdown } from '@shared/help/markdown'
 
-const ROUTES = ['home', 'studio', 'live-stage', 'drum-studio', 'keys-studio', 'groove-library', 'pattern-editor', 'setlists', 'mixer', 'musicians', 'team-screens', 'ai-assistant', 'ai-studio', 'beat-band', 'my-library', 'settings']
+const ROUTES = ['home', 'studio', 'live-stage', 'drum-studio', 'keys-studio', 'groove-library', 'marketplace', 'pattern-editor', 'setlists', 'mixer', 'musicians', 'team-screens', 'ai-assistant', 'ai-studio', 'beat-band', 'my-library', 'settings']
 const GUIDE_FILE = join(__dirname, '../../docs/USER_GUIDE.md')
 
 describe('Help content', () => {

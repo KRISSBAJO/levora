@@ -122,7 +122,7 @@ function readLayer(input: unknown): HandLayer | null {
   }
 }
 
-function readScene(input: unknown, knob = 0.6): HandScene | null {
+export function readScene(input: unknown, knob = 0.6): HandScene | null {
   const s = obj(input)
   if (!Array.isArray(s.layers)) return null
   const rows = s.layers as unknown[]

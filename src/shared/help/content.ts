@@ -510,6 +510,50 @@ export const GUIDES: HelpGuide[] = [
     ]
   },
   {
+    id: 'marketplace',
+    title: 'The Marketplace',
+    summary: 'Hear, add and share packs of kits, grooves and keys sounds.',
+    category: 'prepare',
+    screen: 'marketplace',
+    sections: [
+      {
+        heading: 'Adding a pack',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              'Press play on a cover. The band plays through the pack, and your own kit comes back when it stops. Listening is off while the stage is playing.',
+              'Open the pack and press Add. It is free, and works without the internet.',
+              'Kits appear in Drum Studio, grooves under From packs in the Groove Library, and keys sounds on the Packs shelf in Keys Studio.',
+              'Put on stage uses its kit and grooves on the Live Stage. Undo puts back what you had.'
+            ]
+          },
+          {
+            kind: 'p',
+            text: 'Remove takes a pack away. Any kit or groove you have changed stays. The packs are kits shaped from Levora\'s own drums and grooves programmed for Levora, not recordings of other players.'
+          }
+        ]
+      },
+      {
+        heading: 'Sharing your own',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              'Press Make a pack. Choose a cover, a name, and which of your kits, grooves and saved keys sounds go in.',
+              'Press Save the pack. You get one file to send any way you like.',
+              'The other church opens Marketplace and presses Open a pack. They can listen before they add it.'
+            ]
+          },
+          {
+            kind: 'p',
+            text: 'Recordings in your kits go with the pack. Only share recordings you made or have permission to pass on.'
+          }
+        ]
+      }
+    ]
+  },
+  {
     id: 'keys-studio',
     title: 'Playing the keys',
     summary: 'Play piano, organ and strings by hand, or lead with one finger.',

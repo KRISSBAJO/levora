@@ -15,6 +15,7 @@ import type { Kit } from '@shared/kit'
 import { SampleStore } from './kits/sampleStore'
 import { KitRepository } from './kits/kitRepository'
 import { GrooveRepository } from './grooves/grooveRepository'
+import { PackRepository } from './packs/packRepository'
 import { LibraryRepository } from './library/libraryRepository'
 import { buildKitPackage, MAX_PACKAGE_BYTES, parseKitPackage } from './kits/kitPackage'
 import { IPC, type AppInfo, type AppSettings, type ErrorReport } from '@shared/types'
@@ -36,6 +37,7 @@ let errorRepo: ErrorLogRepository | null = null
 let samples: SampleStore | null = null
 let kits: KitRepository | null = null
 let grooves: GrooveRepository | null = null
+let packs: PackRepository | null = null
 let library: LibraryRepository | null = null
 let moments: MomentStore | null = null
 let remote: RemoteServer | null = null
@@ -402,6 +404,9 @@ function registerIpc(): void {
   ipcMain.handle(IPC.listGrooves, () => grooves!.list())
   ipcMain.handle(IPC.saveGroove, (_e, groove: unknown) => grooves!.save(groove))
   ipcMain.handle(IPC.deleteGroove, (_e, id: string) => grooves!.delete(id))
+  ipcMain.handle(IPC.listPacks, () => packs!.list())
+  ipcMain.handle(IPC.savePack, (_e, record: unknown) => packs!.save(record))
+  ipcMain.handle(IPC.deletePack, (_e, id: string) => packs!.delete(id))
   ipcMain.handle(IPC.listLibrary, (_e, kind: LibraryKind) => library!.list(kind))
   ipcMain.handle(IPC.saveLibrary, (_e, kind: LibraryKind, item: unknown) => library!.save(kind, item))
   ipcMain.handle(IPC.deleteLibrary, (_e, kind: LibraryKind, id: string) => library!.delete(kind, id))
@@ -496,6 +501,7 @@ if (!app.requestSingleInstanceLock()) {
     samples = new SampleStore(database, join(app.getPath('userData'), 'samples'))
     kits = new KitRepository(database)
     grooves = new GrooveRepository(database)
+    packs = new PackRepository(database)
     library = new LibraryRepository(database)
     backups = new BackupService({
       database: () => database,

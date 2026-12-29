@@ -13,6 +13,7 @@ Levora is a virtual worship drummer and band. This guide is also in the app: pre
 - [Phone remote](#phone-remote)
 - [Songs and services](#songs-and-services)
 - [Grooves and patterns](#grooves-and-patterns)
+- [The Marketplace](#the-marketplace)
 - [Studio](#studio)
 - [Playing the keys](#playing-the-keys)
 - [Drum kits and sounds](#drum-kits-and-sounds)
@@ -264,6 +265,27 @@ Sixty-four built-in grooves in twelve styles: contemporary worship, Nigerian pra
 ### Pattern Editor
 
 A step sequencer for your own grooves: each part (intro, Main A and B, fills, break, ending) with per-note velocity, swing and humanize, at soft, medium and high intensity. Built-in grooves stay safe: editing one makes a copy. MIDI files can be imported as a starting point.
+
+## The Marketplace
+
+_Hear, add and share packs of kits, grooves and keys sounds._
+
+### Adding a pack
+
+1. Press play on a cover. The band plays through the pack, and your own kit comes back when it stops. Listening is off while the stage is playing.
+2. Open the pack and press Add. It is free, and works without the internet.
+3. Kits appear in Drum Studio, grooves under From packs in the Groove Library, and keys sounds on the Packs shelf in Keys Studio.
+4. Put on stage uses its kit and grooves on the Live Stage. Undo puts back what you had.
+
+Remove takes a pack away. Any kit or groove you have changed stays. The packs are kits shaped from Levora's own drums and grooves programmed for Levora, not recordings of other players.
+
+### Sharing your own
+
+1. Press Make a pack. Choose a cover, a name, and which of your kits, grooves and saved keys sounds go in.
+2. Press Save the pack. You get one file to send any way you like.
+3. The other church opens Marketplace and presses Open a pack. They can listen before they add it.
+
+Recordings in your kits go with the pack. Only share recordings you made or have permission to pass on.
 
 ## Studio
 

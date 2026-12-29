@@ -158,8 +158,8 @@ export const NAV_ITEMS: NavItem[] = [
     icon: 'store',
     group: 'system',
     phase: 12,
-    purpose: 'Download additional kits and groove packs.',
-    planned: ['Premium drum kits', 'Premium groove packs', 'Creator marketplace']
+    purpose: 'Packs of kits, grooves and keys sounds to hear, add and share.',
+    planned: []
   },
   {
     id: 'my-library',

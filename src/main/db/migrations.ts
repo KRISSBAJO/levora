@@ -102,5 +102,16 @@ export const MIGRATIONS: Migration[] = [
     version: 6,
     name: 'phones-that-play',
     sql: `ALTER TABLE remote_devices ADD COLUMN plays INTEGER NOT NULL DEFAULT 0;`
+  },
+  {
+    version: 7,
+    name: 'packs',
+    sql: `
+      CREATE TABLE packs (
+        id   TEXT PRIMARY KEY,
+        at   TEXT NOT NULL,
+        data TEXT NOT NULL
+      );
+    `
   }
 ]

@@ -4,6 +4,7 @@ import { KEYS, LiveKeys, TYPING, chordPads, flatKey, hands, holds, majorHome, na
 import { READY } from '@shared/band/handLibrary'
 import { SCENES, bankFor, bringUpToDate, freshPanel, freshScene, hasOwn, layerLevels, ownScenes, readPanel, soundsFor, withBank, type HandPanel, type HandScene, type SceneId } from '@shared/band/handPanel'
 import { isCompound } from '@shared/groove'
+import type { PackSound } from '@shared/packs/pack'
 import type { Chord } from '@shared/band/harmony'
 import { HandPlayer } from '../audio/handPlayer'
 import { PLAIN_LAYER } from '../audio/handRig'
@@ -11,6 +12,7 @@ import { beatMs, beatsPerBar } from '../live/stageLogic'
 import { useLiveState, usePerformance } from '../audio/PerformanceContext'
 import { BandIcon } from '../band/BandIcon'
 import { Icon } from '../components/Icon'
+import { bridge } from '../bridge'
 import { useHardware } from '../hardware/HardwareContext'
 import type { RouteId } from '../navigation'
 import { PlayOnPhone } from '../remote/PlayOnPhone'
@@ -19,11 +21,11 @@ import { useSettings } from '../settings/SettingsContext'
 import { Knob, Wheel } from './controls'
 import { ART, LayerDesk, soundName } from './LayerDesk'
 import { Cover, SoundShelf } from './SoundShelf'
+import { KEYS_STORE as STORE } from './store'
 import { Piano, type PianoHandle, type Who } from './Piano'
 import '../band/musicians.css'
 import './keysStudio.css'
 
-const STORE = 'levora.keysStudio'
 function readKept(): HandPanel {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(STORE) ?? '{}')
@@ -80,6 +82,13 @@ function Room({ perf, onNavigate }: { perf: NonNullable<ReturnType<typeof usePer
   }
   const sceneKey = `${place}|${loads}`
   const [shelf, setShelf] = useState(false)
+  /** Sounds from packs added in the Marketplace. */
+  const [packed, setPacked] = useState<PackSound[]>([])
+  useEffect(() => {
+    let here = true
+    void bridge.listPacks().then((all) => { if (here) setPacked(all.flatMap((r) => (r.state === 'added' ? r.pack.sounds : []))) }).catch(() => undefined)
+    return () => { here = false }
+  }, [])
   const levels = layerLevels(scene)
   const [bend, setBend] = useState(0)
   const [mod, setMod] = useState(0)
@@ -412,7 +421,7 @@ function Room({ perf, onNavigate }: { perf: NonNullable<ReturnType<typeof usePer
             <Wheel label="Mod" title="Vibrato, or a fast organ speaker" value={mod} onChange={setMod} />
           </div>
           <Piano ref={piano} home={home} split={split} onDown={(m, v) => live.down('touch', m, v)} onUp={(m) => live.up('touch', m)} />
-          {shelf && <SoundShelf scene={scene} mine={kept.mine} canUndo={undo?.at === place} onClose={() => setShelf(false)}
+          {shelf && <SoundShelf scene={scene} mine={kept.mine} packs={packed} canUndo={undo?.at === place} onClose={() => setShelf(false)}
             onLoad={(s) => { load(s); hear() }} onUndo={() => { if (undo) load(undo.scene, true); hear() }}
             onSave={(name) => {
               change((k) => ({ ...k, mine: [{ id: crypto.randomUUID(), name, scene: { ...scene, name } }, ...k.mine] }))

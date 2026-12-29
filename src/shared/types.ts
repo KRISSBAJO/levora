@@ -130,6 +130,7 @@ export interface ErrorReport {
 
 import type { Kit, SampleInfo } from './kit'
 import type { Groove } from './groove'
+import type { PackRecord } from './packs/pack'
 import type { LibraryItem, LibraryKind, PerformanceRecord } from './setlist'
 
 export type ExportResult = { saved: true; path: string } | { saved: false }
@@ -157,6 +158,10 @@ export interface LevoraBridge {
   /** Saves a groove; one without an id, or a built-in one, is saved as a new groove. */
   saveGroove(groove: Groove): Promise<Groove>
   deleteGroove(id: string): Promise<void>
+  /** Packs added to or made on this computer, newest first. */
+  listPacks(): Promise<PackRecord[]>
+  savePack(record: PackRecord): Promise<PackRecord>
+  deletePack(id: string): Promise<void>
   /** Songs, setlists and templates (built-in templates first). */
   listLibrary<K extends LibraryKind>(kind: K): Promise<LibraryItem<K>[]>
   /** Saves one; a template with a built-in id is saved as a new one. */
@@ -260,6 +265,9 @@ export const IPC = {
   listGrooves: 'levora:grooves:list',
   saveGroove: 'levora:grooves:save',
   deleteGroove: 'levora:grooves:delete',
+  listPacks: 'levora:packs:list',
+  savePack: 'levora:packs:save',
+  deletePack: 'levora:packs:delete',
   listLibrary: 'levora:library:list',
   saveLibrary: 'levora:library:save',
   deleteLibrary: 'levora:library:delete',

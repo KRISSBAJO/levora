@@ -21,7 +21,8 @@ keyboardist, organist and percussionist, each selectable, coordinated with the d
 choir and worship leader stay live.
 
 **Phase 12 (Commercialization) is under way.** 12A, backup and disaster recovery, 12B, installers and automatic updates, and 12C, documentation and tutorials, are in place. The online parts of
-Phase 12 (accounts, subscriptions, marketplace) come with the cloud work.
+Phase 12 (accounts, subscriptions, paid and creator packs) come with the cloud work. The Marketplace itself is in place
+offline: fourteen original packs, and packs shared between churches as files.
 
 | Area | What's in place |
 |---|---|

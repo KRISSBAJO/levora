@@ -8,6 +8,7 @@ import { builtInGrooves } from '@shared/builtinGrooves'
 import { isBuiltInGroove, sanitizeGroove, type Groove } from '@shared/groove'
 import { builtInKit, isBuiltIn, kitSampleIds, sanitizeKit, type Kit, type SampleInfo } from '@shared/kit'
 import { parseWav } from '@shared/wav'
+import { sanitizeRecord, type PackRecord } from '@shared/packs/pack'
 import { sanitizeMoment } from '@shared/moment'
 import {
   SANITIZE,
@@ -51,6 +52,7 @@ export function createBrowserBridge(storage: Storage = window.localStorage): Lev
   const samples=libraryStore<SampleInfo>('samples')
   const sampleData=libraryStore<ArrayBuffer>('audio')
   const kits=libraryStore<Kit>('kits')
+  const packs=libraryStore<PackRecord>('packs')
   const grooveKey = 'levora.customGrooves'
   const readGrooves = (): Map<string,Groove> => {
     const stored: Groove[] = JSON.parse(storage.getItem(grooveKey) || '[]')
@@ -126,6 +128,17 @@ export function createBrowserBridge(storage: Storage = window.localStorage): Lev
       const grooves=readGrooves()
       grooves.delete(id)
       writeGrooves(grooves)
+    },
+    async listPacks() {
+      return (await packs.all()).sort((a, b) => b.at.localeCompare(a.at))
+    },
+    async savePack(record) {
+      const saved = sanitizeRecord(record)
+      await packs.set(saved.id, saved)
+      return saved
+    },
+    async deletePack(id) {
+      await packs.delete(id)
     },
     async listLibrary(kind) {
       const lib = readLib()
