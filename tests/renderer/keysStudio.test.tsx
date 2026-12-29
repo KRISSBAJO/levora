@@ -119,6 +119,7 @@ describe('Keys Studio', () => {
 
   it('shows eight layers, and a keyboard’s own faders move them', async () => {
     await open()
+    await userEvent.click(screen.getByRole('button', { name: 'Mix the layers' }))
     expect(screen.queryByRole('button', { name: 'Add layer 8' })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Show eight layers' }))
     expect(screen.getByRole('button', { name: 'Add layer 8' })).toBeInTheDocument()
@@ -173,10 +174,10 @@ describe('Keys Studio', () => {
 
   it('adds a layer from its picture, splits it to one hand, and remembers', async () => {
     await open()
-    await userEvent.click(screen.getByRole('button', { name: 'Add layer 2' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add a sound' }))
     await userEvent.click(screen.getByRole('button', { name: 'Soft' }))
     await userEvent.click(screen.getByRole('radio', { name: 'Strings' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Layers' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }))
     // Choosing a sound plays it, briefly.
     await waitFor(() => expect(struck).toContain('strings:67'))
     await waitFor(() => expect(sounding).toEqual([]), { timeout: 2000 })
@@ -184,6 +185,7 @@ describe('Keys Studio', () => {
     expect(sounding).toEqual(['piano:60', 'strings:60'])
     fireEvent.keyUp(window, { key: 'a', code: 'KeyA' })
     // All keys → left hand: middle C belongs to the right.
+    await userEvent.click(screen.getByRole('button', { name: 'Mix the layers' }))
     await userEvent.click(screen.getByRole('button', { name: /^Strings plays: All keys/ }))
     fireEvent.keyDown(window, { key: 'a', code: 'KeyA' })
     expect(sounding).toEqual(['piano:60'])
@@ -200,6 +202,7 @@ describe('Keys Studio', () => {
     expect(sounding).toEqual(['piano:60', 'concert:62', 'choir:62', 'brass:62'])
     await userEvent.click(screen.getByRole('button', { name: /Concert grand\. Change$/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Mix the layers' }))
     expect(screen.queryByRole('slider', { name: 'Concert grand level' })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Put Big Finish back as it came' }))
     expect(screen.getByRole('slider', { name: 'Concert grand level' })).toBeInTheDocument()
@@ -242,12 +245,67 @@ describe('Keys Studio', () => {
     expect(drums).not.toHaveBeenCalled()
   })
 
+  it('closes a layer with its scene, and keeps the faders open', async () => {
+    await open()
+    await userEvent.click(screen.getByRole('button', { name: /Grand piano\. Change$/ }))
+    expect(screen.getByRole('tab', { name: 'Shape' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('radio', { name: 'Chorus' }))
+    expect(screen.queryByRole('tab', { name: 'Shape' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Mix the layers' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Prayer' }))
+    expect(screen.getByRole('button', { name: 'Show eight layers' })).toBeInTheDocument()
+  })
+
+  it('shows every key a keyboard plays, even beyond the ones on screen', async () => {
+    const piano = await open()
+    await userEvent.click(screen.getByRole('button', { name: 'Connect a keyboard' }))
+    await waitFor(() => expect(input.onmidimessage).toBeTruthy())
+    for (const [midi, name] of [[96, 'C7'], [24, 'C1'], [60, 'C4']] as const) {
+      send(0x90, midi, 100)
+      expect(within(piano).getByRole('button', { name }).dataset.on).toBe('me')
+      send(0x80, midi, 0)
+      expect(within(piano).getByRole('button', { name }).dataset.on).toBe('')
+    }
+  })
+
+  it('keeps the tuning, moves it by key, and puts it back to A 440', async () => {
+    const bend = vi.spyOn(AudioEngine.prototype, 'setHandBend')
+    await open({ ...plain, tune: 20 })
+    const tuning = screen.getByRole('slider', { name: 'Tuning' })
+    expect(tuning).toHaveAttribute('aria-valuetext', 'A 445')
+    expect(bend).toHaveBeenLastCalledWith(0.2)
+    fireEvent.keyDown(tuning, { key: 'ArrowUp' })
+    expect(bend).toHaveBeenLastCalledWith(0.21)
+    fireEvent.doubleClick(tuning)
+    expect(bend).toHaveBeenLastCalledWith(0)
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('levora.keysStudio')!).tune).toBe(0))
+  })
+
+  it('changes the organ’s stops, and only an organ has them', async () => {
+    const layers = vi.spyOn(AudioEngine.prototype, 'setHandLayers')
+    await open()
+    await userEvent.click(screen.getByRole('button', { name: /Grand piano\. Change$/ }))
+    await userEvent.click(screen.getByRole('tab', { name: 'Shape' }))
+    expect(screen.queryByRole('group', { name: 'Stops' })).toBeNull()
+    await userEvent.click(screen.getByRole('tab', { name: 'Sound' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Pipe organ' }))
+    await userEvent.click(screen.getByRole('tab', { name: 'Shape' }))
+    const stops = screen.getByRole('group', { name: 'Stops' })
+    expect(within(stops).getByRole('button', { name: 'Main' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(within(stops).getByRole('button', { name: 'Deep' }))
+    expect(layers.mock.lastCall![0][0]).toMatchObject({ stops: 5 })
+    await userEvent.click(screen.getByRole('button', { name: 'As it was made' }))
+    expect(layers.mock.lastCall![0][0]).toMatchObject({ stops: 4 })
+  })
+
   it('loads a ready sound, undoes it, and saves one of your own', async () => {
     await open()
     await userEvent.click(screen.getByRole('button', { name: /^Sounds\. Now Verse/ }))
     const shelf = screen.getByRole('region', { name: 'Sounds' })
     await userEvent.click(within(shelf).getByRole('radio', { name: 'Big' }))
     await userEvent.click(within(shelf).getByRole('button', { name: 'Cathedral' }))
+    expect(screen.getByRole('button', { name: /Pipe organ\. Change$/ })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Mix the layers' }))
     expect(screen.getByRole('slider', { name: 'Pipe organ level' })).toBeInTheDocument()
     await waitFor(() => expect(struck).toContain('pipes:67'))
     await userEvent.click(within(shelf).getByRole('button', { name: 'Undo' }))

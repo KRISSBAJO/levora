@@ -17,6 +17,9 @@ const LOOKS: Record<SynthId, Look> = {
   pulse: { from: '#23407c', to: '#060a17', line: '#8fb6ff', wave: (x, s) => 0.72 * (Math.tanh(9 * Math.sin(T * 2.5 * x + s * 0.06)) - 0.25 * s * 0.1) }
 }
 
+/** The color a synth sound is drawn in. */
+export const synthInk = (id: SynthId): string => LOOKS[id].line
+
 export function synthArt(id: SynthId): CSSProperties {
   const { from, to, line, wave } = LOOKS[id]
   const path = (strand: number): string => Array.from({ length: 121 }, (_, i) => `${i ? 'L' : 'M'}${i * 2} ${(86 - 46 * wave(i / 120, strand)).toFixed(1)}`).join('')

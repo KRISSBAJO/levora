@@ -4,6 +4,7 @@
  * Levora's own instruments (signatureRender.ts); the pipe organ is recorded.
  */
 import type { HandSound } from '@shared/band/handKeys'
+import { MAIN, STOPS, ranksOf } from '@shared/band/stops'
 import { midiToHz } from './bassVoice'
 import type { SignatureBank } from './signatureVoice'
 import type { StudioBank } from './studioBank'
@@ -18,6 +19,8 @@ export interface MadeVoice {
   /** How quickly it fades when let go: a time constant in seconds. */
   fall: number
   nodes: AudioNode[]
+  /** Changes the organ's stops while it sounds. */
+  pull?(stops: number): void
 }
 
 let pickup: Float32Array<ArrayBuffer> | null = null
@@ -50,7 +53,7 @@ export function fold(midi: number, low: number, high: number): number {
 /** Beside the other sounds. */
 const TINES = 0.24
 
-export function makeVoice(ctx: BaseAudioContext, dest: AudioNode, sound: HandSound, midi: number, v: number, start: number, bank: StudioBank, own: SignatureBank): MadeVoice | null {
+export function makeVoice(ctx: BaseAudioContext, dest: AudioNode, sound: HandSound, midi: number, v: number, start: number, bank: StudioBank, own: SignatureBank, stops = MAIN): MadeVoice | null {
   const gain = ctx.createGain()
   const voice: MadeVoice = { gain, sources: [], tuning: [], end: start + LONG, fall: 0.1, nodes: [gain] }
   const hz = midiToHz(midi)
@@ -220,12 +223,35 @@ export function makeVoice(ctx: BaseAudioContext, dest: AudioNode, sound: HandSou
       return done()
     }
     case 'pipes': {
-      const src = sustain(ctx, bank.pipes, fold(midi, 36, 96))
-      if (!src) return null
-      voice.sources.push(src)
-      voice.tuning.push(src.detune)
-      src.connect(gain)
-      src.start(start)
+      if (!bank.pipes?.length) return null
+      // One wheel for every rank, also for those that join later.
+      const tune = ctx.createConstantSource()
+      tune.offset.value = 0
+      voice.sources.push(tune)
+      voice.tuning.push(tune.offset)
+      const ranks = new Map<number, GainNode>()
+      const rank = (i: number, level: number, at: number): void => {
+        // Past the end of the pipes a rank breaks back an octave, as on a real organ.
+        const src = sustain(ctx, bank.pipes, fold(midi + STOPS[i].at, 36, 96))
+        if (!src) return
+        const g = part(level)
+        tune.connect(src.detune)
+        src.connect(g)
+        voice.sources.push(src)
+        ranks.set(i, g)
+        src.start(at)
+      }
+      ranksOf(stops).forEach((level, i) => { if (level) rank(i, level, start) })
+      voice.pull = (to) => {
+        const t = ctx.currentTime
+        ranksOf(to).forEach((level, i) => {
+          if (level && !ranks.has(i)) {
+            rank(i, 0, t)
+            voice.sources[voice.sources.length - 1].stop(voice.end)
+          }
+          ranks.get(i)?.gain.setTargetAtTime(level, t, 0.02)
+        })
+      }
       env.setValueAtTime(0, start)
       env.linearRampToValueAtTime(0.19 * (0.6 + 0.4 * v), start + 0.03)
       voice.fall = 0.11

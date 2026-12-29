@@ -20,6 +20,9 @@ const make = (shelf: Shelf, name: string, knob: number, ...parts: Part[]): Ready
 })
 
 export const READY: ReadySound[] = [
+  // First, so the piano on its own is one tap away.
+  make('Worship', 'Just the Grand', 0.6, ['concert', 1, { space: 0.2 }]),
+
   make('Prayer', 'Still Waters', 0.35, ['pad', 0.85, { space: 0.6, width: 0.6, move: 'breathe' }], ['concert', 0.6, { space: 0.55 }], ['softChoir', 0.6, { space: 0.6, rise: true }]),
   make('Prayer', 'Upper Room', 0.4, ['softChoir', 0.9, { space: 0.7, width: 0.4 }], ['pad', 0.8, { space: 0.4 }], ['bells', 0.35, { space: 0.7, echo: 0.4, zone: 'high', rise: true }]),
   make('Prayer', 'Morning Mercy', 0.45, ['epiano', 0.8, { space: 0.45, width: 0.5, warmth: 0.3 }], ['pad', 0.6, { space: 0.5 }], ['glass', 0.4, { space: 0.6, rise: true, octave: 1 }]),

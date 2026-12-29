@@ -9,6 +9,7 @@ import type { LatencyMode } from '@shared/types'
 import { SampleBank } from './sampleBank'
 import { playBassNote, type BassNoteSpec } from './bassVoice'
 import { playKeysNote, type KeysNoteSpec, type KeysVoiceHandle } from './keysVoice'
+import { barsOf, madeStops } from '@shared/band/stops'
 import { playOrganNote, RotarySpeaker, type OrganNoteSpec } from './organVoice'
 import { HandRig, type HandBeat, type HandSettings, type LayerSetup } from './handRig'
 import { loadConcert, type ConcertBank } from './concertGrand'
@@ -95,7 +96,6 @@ interface Voice {
 type SinkContext = AudioContext & { setSinkId?(id: string): Promise<void>; sinkId?: string }
 
 /** A full, warm registration that suits both hands. */
-const HAND_DRAWBARS = [8, 6, 8, 6, 0, 3, 0, 0, 2]
 
 /**
  * Levora's audio output.
@@ -658,13 +658,14 @@ export class AudioEngine {
         room = this.room.add(costOf(sound), () => note.cut())
         return
       }
-      const v = (voice = playLiveNote(ctx, into.input, sound, midi, velocity, ctx.currentTime + delay, this.studio, this.signature, HAND_DRAWBARS, this.concert, { shape: into.shape, from: into.from, own: this.own }))
+      const v = (voice = playLiveNote(ctx, into.input, sound, midi, velocity, ctx.currentTime + delay, this.studio, this.signature, barsOf(into.stops ?? madeStops('organ')), this.concert, { shape: into.shape, from: into.from, own: this.own, stops: into.stops }))
       if (grand) {
         rig.sing()
         v.out?.connect(into.strings)
         free = rig.hold(midi)
       }
       const untune = rig.tune(v.tuning, sound === 'organ')
+      const unpull = v.pull ? into.follow(v.pull) : null
       const entry: Voice = { src: v.src, gain: v.gain, group: who === 'hand' ? 'hand-keys' : 'part-keys', end: v.end }
       room = this.room.add(costOf(sound), () => {
         const { gain } = v.gain
@@ -682,6 +683,7 @@ export class AudioEngine {
         room?.gone()
         landed()
         untune()
+        unpull?.()
         into.done()
         this.voices.delete(entry)
       })

@@ -159,3 +159,59 @@
 .ks-shelf.ks-parts li input{display:block;max-width:none;height:auto;padding:1px 4px;margin-left:-4px;border-radius:6px;text-align:left}
 @container(max-width:800px){.ks-top[data-wide=true] .ks-title{padding-top:20px}}
 .ks-parts{container-type:inline-size}.ks-parts ul{grid-template-columns:minmax(0,1fr)}
+
+/* The 3D piano. The keys on the page lie over it as clear glass; without it they are drawn here, as above. */
+.ks-top{grid-template-columns:minmax(0,1fr)}.ks-top[data-side=true]{grid-template-columns:minmax(0,1fr) clamp(290px,27cqw,370px)}.ks-top[data-wide=true]{grid-template-columns:minmax(0,1fr) clamp(430px,44cqw,640px)}
+.ks-side{animation:mus-in .18s ease-out}
+.ks-stage{background:#0b0807}.ks-stage::before{display:none}
+.kb-plane{display:contents}
+.kb[data-view=waiting],.kb[data-view='3d']{display:block;padding:0!important}
+.kb-scene{position:absolute;inset:0;width:100%!important;height:100%!important;opacity:0;transition:opacity .5s}.kb[data-view='3d'] .kb-scene{opacity:1}
+.kb:not([data-view=flat])::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(#0b0807b8,#0b080752 17%,#0b080700 34%)}
+.kb:not([data-view=flat]) .kb-plane{display:block;position:absolute;left:0;top:0;transform-origin:0 0}
+.kb:not([data-view=flat]) .kb-keys{position:absolute;inset:0;height:auto;min-height:0;background:none;box-shadow:none;border-radius:0}
+.kb:not([data-view=flat]) .kb-keys button{background:none!important;box-shadow:none!important;transform:none!important;color:#75695ecc;font-size:13px;padding-bottom:12px;border-radius:0}
+.kb:not([data-view=flat]) .kb-keys [data-black=true]{color:#cbbfb299;font-size:12px;padding-bottom:16px}
+.kb:not([data-view=flat]) .kb-keys button:not([data-on='']):is([data-on]){color:#2a1402}
+.kb:not([data-view=flat]) .kb-keys [data-hand]::before{height:7px;opacity:.85}.kb:not([data-view=flat]) .kb-keys [data-black=true]::before{display:none}
+.kb-reach{position:absolute;top:calc(100% + 13px);height:12px;border-radius:0 0 11px 11px;border:4px solid #ffb85c;filter:drop-shadow(0 0 7px #ff9a2e);border-top:0;pointer-events:none;transition:left .25s}.kb-reach span{position:absolute;left:50%;top:0;transform:translateX(-50%);padding:0 11px;background:#17110d;border-radius:9px;font-size:12.5px;line-height:17px;font-weight:700;color:#ffc67b;white-space:nowrap}
+.ks-stage .kb[data-view=flat]{padding-left:clamp(10px,1.4cqw,20px)}
+
+.ks-stage>.ks-current{position:absolute;z-index:3;left:18px;top:18px;width:66px;height:66px;flex:none;padding:0;border-radius:17px;overflow:hidden;border:1px solid #ffffff38;background:#1a1411;box-shadow:0 8px 24px #0009}.ks-stage>.ks-current:hover,.ks-stage>.ks-current[aria-expanded=true]{border-color:#ffb85c}
+.ks-stage>.ks-current span{position:absolute;right:5px;bottom:5px;width:25px;height:25px;display:grid;place-items:center;border-radius:8px;background:#000b}.ks-stage>.ks-current svg{color:#fff}
+.ks-title{gap:3px;padding:18px 0 0 100px;max-width:min(46%,560px)}.ks-title small{font-size:11.5px;white-space:nowrap}.ks-title h2{font-size:clamp(25px,2.7cqw,40px);letter-spacing:-.035em;line-height:1.08;white-space:nowrap}.ks-title p{font-size:13.5px;text-shadow:0 1px 8px #000}
+.ks-top[data-wide=true] .ks-title{padding-top:18px;max-width:60%}.ks-top[data-wide=true] .ks-title h2{font-size:clamp(24px,2.4cqw,36px)}
+.ks-tools>button,.ks-tools>.ks-song{backdrop-filter:blur(9px)}
+.ks-tools .ks-song{width:auto;grid-auto-flow:column;align-items:center;gap:7px;padding:0 14px;margin-right:8px;font-size:13px;color:#fff}.ks-tools .ks-song[aria-checked=true]{background:#ffb85c;border-color:#ffb85c;color:#251407}
+.ks-stage>.ks-knob{top:68px;right:18px;width:clamp(76px,7.6cqw,108px)}.ks-stage>.ks-knob span{bottom:-14px;text-shadow:0 1px 7px #000}
+.ks-stage>.ks-wheels{left:18px;top:100px;bottom:auto;height:clamp(84px,24%,128px);min-height:0;gap:6px;padding:5px;border-radius:13px;background:#0b0807b0;box-shadow:0 0 0 1px #ffffff1f}.ks-wheels .ks-wheel{width:29px}
+
+.ks-deck{display:flex;gap:13px}.ks-deck>.ks-layers{flex:0 1 auto;min-width:0;max-width:41cqw}.ks-deck>.ks-chords{flex:1;min-width:0}
+.ks .ks-layers{gap:8px;padding:10px 11px;justify-content:space-between}
+.ks-tiles{display:flex;gap:7px;min-width:0}
+.ks-tile{position:relative;overflow:hidden;flex:0 1 78px;min-width:0;height:56px;border-radius:13px;display:flex;align-items:flex-end;padding:0 7px 8px;text-align:left;color:#fff;background-color:var(--raised);box-shadow:inset 0 0 0 1px #ffffff24}
+.ks-tile::before{content:'';position:absolute;inset:0;background:linear-gradient(#0000 20%,#000d)}.ks-tile strong{position:relative;width:100%;font-size:11.5px;font-weight:680;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ks-tile>i{position:absolute;left:0;bottom:0;height:4px;width:calc(var(--now)*100%);background:#ffb85c}.ks-tile[data-quiet=true]{filter:grayscale(.8) brightness(.65)}
+.ks-tile:hover{box-shadow:0 0 0 2px var(--line-strong)}.ks-tile[aria-pressed=true]{box-shadow:0 0 0 2.5px var(--accent)}
+.ks-plus,.ks-mix{flex:0 0 54px;padding:0;align-items:center;justify-content:center;color:var(--muted)}.ks-plus::before,.ks-mix::before{display:none}.ks-plus{border:2px dashed var(--line-strong);background:none;box-shadow:none}.ks-mix{flex-direction:column;gap:2px;font-size:11.5px;font-weight:680}.ks-mix[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}.ks-plus:hover,.ks-mix:hover{color:var(--accent)}.ks-mix[aria-pressed=true]:hover{color:var(--accent-ink)}
+.ks-layers .ks-level input{height:20px}
+.ks-deck .ks-chords{gap:9px;padding:10px}.ks-deck .ks-key{display:grid;grid-template-rows:1fr;grid-auto-rows:auto;align-content:center;gap:5px;width:98px}.ks-deck .ks-key label{height:36px}.ks-deck .ks-key button{min-height:27px;border-radius:9px;font-size:12.5px}
+.ks-deck .ks-pads{gap:6px}.ks-deck .ks-pads button{min-height:72px;gap:2px;border-radius:13px}.ks-deck .ks-pads strong{font-size:clamp(17px,1.9cqw,26px)}
+@container(max-width:1000px){.ks-deck{flex-direction:column}.ks-deck>.ks-layers{max-width:none}.ks-tiles{flex:1}.ks .ks-layers{flex-direction:row;align-items:center}.ks-layers .ks-level{flex:0 1 230px}}
+@container(max-width:800px){.ks-stage{height:clamp(330px,56cqw,430px)}.ks-side{order:0}.ks-stage>.ks-wheels{height:84px}.ks-title{max-width:calc(100% - 20px)}.ks-tools{top:auto;bottom:auto;top:14px}.ks-tools .ks-feel,.ks-tools .ks-pedal,.ks-tools .ks-rec,.ks-tools .ks-song{padding:0 11px;font-size:0;gap:0}.ks-title h2{max-width:40cqw;overflow:hidden;text-overflow:ellipsis}}
+@container(max-width:600px){.ks .ks-layers{flex-wrap:wrap}.ks-tiles{flex:1 1 100%;flex-wrap:wrap}.ks-tile{flex:0 0 78px}.ks-layers .ks-level{flex:1 1 180px}.ks-tools{top:96px;right:12px;gap:4px}.ks-tools span,.ks-tools button[aria-label$=keyboard]{display:none}.ks-stage>.ks-knob{top:146px;width:70px}.ks-title h2{max-width:none}}
+@media(max-height:900px){.ks-deck .ks-pads button{min-height:66px}.ks-tile{height:50px}}
+
+/* Inside the grand. */
+.kb-inside{position:absolute;inset:0;touch-action:none}.kb-inside[data-over=pins]{cursor:ew-resize}.kb-inside[data-over=strings]{cursor:grab}.kb-inside[data-over=dampers]{cursor:pointer}.ks-title{pointer-events:none}
+.kb-tune{position:absolute;z-index:1;right:18px;top:48%;padding:3px 12px;border-radius:99px;background:#120c08d9;box-shadow:0 0 0 1px #ffffff2b;color:#e9d9c4;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}.kb-tune[style]{right:auto;transform:translate(-50%,-50%)}.kb-tune[data-off=true]{background:#ffb85c;color:#251407;pointer-events:auto;cursor:pointer}.kb-tune:focus-visible{outline:2.5px solid #ffb85c;outline-offset:2px}
+.kb-hint{position:absolute;z-index:1;left:50%;top:66px;transform:translateX(-50%);padding:6px 14px;border-radius:99px;background:#120c08e6;box-shadow:0 0 0 1px #ffb85c80;color:#ffd9a6;font-size:13.5px;font-weight:680;white-space:nowrap;pointer-events:none}
+
+/* The organ's tabs and the synth's knobs and buttons: names over the drawn ones. */
+.kb-panel button,.kb-dial,.kb-glass{position:absolute}.kb-stop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:9px;color:#bfae99;text-align:center;overflow:hidden}.kb-stop b{font-size:clamp(11px,1.5cqw,20px);font-weight:750;line-height:1.1}.kb-stop span{font-size:clamp(9px,1.02cqw,13.5px);font-weight:680}.kb-stop[aria-pressed=true]{color:#2a1608}.kb-stop[aria-pressed=true][data-red=true]{color:#fff}.kb-stop:hover,.kb-key:hover{box-shadow:0 0 0 2px #ffb85cb0}.kb-panel button:focus-visible{outline:2.5px solid #ffb85c}
+.kb-key{border-radius:6px;font-size:clamp(9px,1.02cqw,13px);font-weight:700;color:#d8cdc0;white-space:nowrap;overflow:hidden}.kb-key[aria-pressed=true]{color:#1b0f07}
+.kb-dial .ks-knob{position:absolute;inset:0;width:100%;height:100%;border-radius:50%}.kb-dial .ks-knob>svg,.kb-dial .ks-knob>i{display:none}.kb-dial .ks-knob>span{position:absolute;left:50%;right:auto;top:calc(100% - 3px);bottom:auto;transform:translateX(-50%);font-size:clamp(9px,1.05cqw,14px);font-weight:680;color:#efe6da;white-space:nowrap;text-shadow:0 1px 5px #000}
+.kb-glass{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:10px 16px;color:#ffe9cf;font-size:clamp(10px,1.2cqw,17px);pointer-events:none}.kb-glass span{font-weight:750;font-variant-numeric:tabular-nums}
+.ks-stops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.ks-stops button{min-height:34px;border-radius:9px;background:var(--raised);font-size:12.5px;font-weight:680}.ks-stops button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+/* The synth's knobs begin where the names would be; the tiles below have them. Who plays what moves up a line. */
+.ks-stage:has(.kb-dial) .ks-title>p:not(:has(b)){display:none}.ks-stage:has(.kb-dial) .ks-title:has(p b){display:grid;grid-template-columns:auto auto;justify-content:start;align-items:center;column-gap:16px}.ks-stage:has(.kb-dial) .ks-title:has(p b)>p{grid-area:1/2;margin:0}.ks-stage:has(.kb-dial) .ks-title:has(p b)>h2{grid-area:2/1/3/3}

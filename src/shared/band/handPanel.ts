@@ -4,6 +4,7 @@
  */
 import { HAND_SOUNDS, isOwn, type HandSound } from './handKeys'
 import { SHAPES, madeShape, type Shape } from './synthPatches'
+import { ALL_STOPS, madeStops } from './stops'
 import { MOVES, PATTERNS, type MoveId, type PatternId } from './handPlay'
 
 export const LAYERS = 8
@@ -26,6 +27,8 @@ export interface HandLayer extends Shape {
   move: MoveId
   /** Plays the held keys in time by itself. */
   pattern: PatternId
+  /** The organ's ranks that are on, a bit for each. */
+  stops: number
 }
 export const EFFECTS = ['space', 'echo', 'width', 'warmth'] as const
 export type Effect = (typeof EFFECTS)[number]
@@ -66,6 +69,9 @@ export interface MySound {
   scene: HandScene
 }
 
+/** As far as the tuning pins turn, up or down. */
+export const MOST_TUNE = 50
+
 export interface HandPanel extends SceneBank {
   /** Sounds the player has saved. */
   mine: MySound[]
@@ -84,6 +90,8 @@ export interface HandPanel extends SceneBank {
   /** How much the concert grand's strings sing along, and how much of its keys and pedal is heard, 0–1. */
   strings: number
   noise: number
+  /** The whole instrument higher or lower than A 440, in hundredths of a semitone. */
+  tune: number
   /** The keyboard's own faders and knobs, and what its knobs turn. */
   controls: Controls
   /** Which set of ready-made sounds this was last brought up to: 2 has the concert grand. */
@@ -103,7 +111,7 @@ export interface Controls {
 export type Turns = 'bright' | 'space' | 'echo'
 export const TURNS: { id: Turns; name: string }[] = [{ id: 'bright', name: 'Bright' }, { id: 'space', name: 'Space' }, { id: 'echo', name: 'Echo' }]
 
-export const newLayer = (sound: HandSound, more: Partial<HandLayer> = {}): HandLayer => ({ sound, level: 0.8, zone: 'all', octave: 0, rise: false, space: 0, echo: 0, width: 0, warmth: 0, move: 'still', pattern: 'hold', ...madeShape(sound), ...more })
+export const newLayer = (sound: HandSound, more: Partial<HandLayer> = {}): HandLayer => ({ sound, level: 0.8, zone: 'all', octave: 0, rise: false, space: 0, echo: 0, width: 0, warmth: 0, move: 'still', pattern: 'hold', stops: madeStops(sound), ...madeShape(sound), ...more })
 
 export function freshScene(id: SceneId): HandScene {
   const made = asMade(id)
@@ -129,6 +137,7 @@ export const freshPanel = (): HandPanel => ({
   songs: {},
   split: 60,
   level: 1,
+  tune: 0,
   tonic: null,
   ring: false,
   touch: 'medium',
@@ -158,6 +167,7 @@ function readLayer(input: unknown): HandLayer | null {
     warmth: within(l.warmth, 0, 1, 0),
     move: MOVES.some((m) => m.id === l.move) ? (l.move as MoveId) : 'still',
     pattern: PATTERNS.some((p) => p.id === l.pattern) ? (l.pattern as PatternId) : 'hold',
+    stops: Number.isInteger(l.stops) ? within(l.stops, 0, ALL_STOPS, madeStops(l.sound)) : madeStops(l.sound),
     ...(Object.fromEntries(SHAPES.map((s) => [s, within(l[s], 0, 1, made[s])])) as unknown as Shape)
   }
 }
@@ -221,6 +231,7 @@ export function readPanel(input: unknown): HandPanel {
   out.touch = TOUCHES.find((t) => t.id === s.touch)?.id ?? 'medium'
   out.strings = within(s.strings, 0, 1, 0.5)
   out.noise = within(s.noise, 0, 1, 0.5)
+  out.tune = Math.round(within(s.tune, -MOST_TUNE, MOST_TUNE, 0))
   out.controls = readControls(s.controls)
   out.split = Number.isInteger(s.split) ? within(s.split, 40, 84, 60) : 60
   Object.assign(out, readBank(s))

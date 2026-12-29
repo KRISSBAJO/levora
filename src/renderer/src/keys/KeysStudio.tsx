@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { detectKey } from '@shared/band/coordination'
-import { KEYS, LiveKeys, TYPING, chordPads, type OwnId, flatKey, hands, holds, majorHome, nameChord, pedalLift, sameChord } from '@shared/band/handKeys'
+import { KEYS, LiveKeys, TYPING, chordPads, type HandSound, type OwnId, flatKey, hands, holds, majorHome, nameChord, pedalLift, sameChord } from '@shared/band/handKeys'
 import { READY } from '@shared/band/handLibrary'
 import { Pickup, SCENES, bankFor, bringUpToDate, freshPanel, freshScene, hasOwn, layerLevels, newLayer, ownScenes, readPanel, soundsFor, touched, withBank, type Control, type HandPanel, type HandScene, type SceneId } from '@shared/band/handPanel'
+import { samePad } from '@shared/hardware'
+import { isSynth } from '@shared/band/synthPatches'
 import { isCompound } from '@shared/groove'
 import type { PackSound } from '@shared/packs/pack'
 import type { Chord } from '@shared/band/harmony'
@@ -28,6 +30,9 @@ import { Cover, SoundShelf } from './SoundShelf'
 import { KEYS_STORE as STORE } from './store'
 import { TouchPanel } from './TouchPanel'
 import { Piano, type PianoHandle, type Who } from './Piano'
+import type { PanelProps } from './KeysPanel'
+import type { Range } from './pianoView'
+import { synthInk } from './synthArt'
 import '../band/musicians.css'
 import './keysStudio.css'
 
@@ -38,6 +43,16 @@ function readKept(): HandPanel {
   } catch {
     return freshPanel()
   }
+}
+/** What stands behind the keys: the instrument itself for a piano or an organ, and a synth in the sound's own light for the rest. */
+const INK: Partial<Record<HandSound, string>> = { epiano: '#ffb469', tines: '#ff9a5c', pad: '#7fa8ff', strings: '#ff8f6b', choir: '#ffd9a0', softChoir: '#c9b6ff', shimmer: '#9fe8ff', glass: '#8fe0ff', dream: '#d79bff', bells: '#ffe08a', brass: '#ffb03b', lead: '#ff7fb0', kora: '#ffc25e', kalimba: '#ffb27a', sub: '#7f9bff' }
+const standing = (s: HandSound): { body: 'grand' | 'organ' | 'synth'; tint: string } =>
+  s === 'piano' || s === 'concert' ? { body: 'grand', tint: '#ffb85c' } : s === 'organ' || s === 'pipes' ? { body: 'organ', tint: '#ffb85c' } : { body: 'synth', tint: isSynth(s) ? synthInk(s) : INK[s] ?? '#ffb85c' }
+/** How many keys a connected keyboard has, as its name tells, and where they start. */
+function reachOf(name: string): Range | null {
+  const keys = /mpk ?mini|minilab|launchkey mini/i.test(name) ? 25 : Number(/(?:^|\D)(25|32|37|49|61|76|88)(?:\D|$)/.exec(name)?.[1] ?? 0)
+  const first = ({ 25: 48, 32: 41, 37: 48, 49: 36, 61: 36, 76: 28 } as Record<number, number>)[keys]
+  return first ? { first, last: first + keys - 1 } : null
 }
 const listed = (names: string[]): string => (names.length > 4 ? [...names.slice(0, 3), `${names.length - 3} more`] : names).join(' + ')
 const SCENE_KEYS = ['c', 'v', 'b', 'n']
@@ -116,7 +131,10 @@ function Room({ perf, onNavigate }: { perf: NonNullable<ReturnType<typeof usePer
     const off = controller.onClock((b) => player.bandBeat(b))
     return () => { off(); player.dispose() }
   }, [controller, player])
+  /** Keys struck since the lights were last seen to, and how hard. */
+  const hits = useRef(new Map<number, number>())
   const live = useMemo(() => new LiveKeys((m, velocity, delay, hand) => {
+    hits.current.set(m, velocity)
     const { scene, split, key } = now.current
     player.begin()
     const taped = parts.note(m, velocity, delay, hand, key, scene)
@@ -161,7 +179,7 @@ function Room({ perf, onNavigate }: { perf: NonNullable<ReturnType<typeof usePer
   const echo = isCompound(state.timeSignature) ? (beatMs(state) * 2) / 1000 : (beatMs(state) * 0.75) / 1000
   useEffect(() => engine.setHandEcho(echo), [engine, echo])
   useEffect(() => engine.setHandKnob(scene.knob), [engine, scene.knob])
-  useEffect(() => engine.setHandBend(bend * 2), [engine, bend])
+  useEffect(() => engine.setHandBend(bend * 2 + kept.tune / 100), [engine, bend, kept.tune])
   useEffect(() => engine.setHandMod(mod), [engine, mod])
   // The wheels belong to this visit.
   useEffect(() => () => { engine.setHandBend(0); engine.setHandMod(0); engine.setHandPedal(1); engine.setHandLift(0, false) }, [engine])
@@ -262,7 +280,8 @@ function Room({ perf, onNavigate }: { perf: NonNullable<ReturnType<typeof usePer
     const off = live.onChange(() => {
       const is = live.playing
       for (const m of was) if (!is.includes(m)) piano.current?.light(m, 'me', false)
-      for (const m of is) if (!was.includes(m)) piano.current?.light(m, 'me', true)
+      for (const m of is) if (!was.includes(m) || hits.current.has(m)) piano.current?.light(m, 'me', true, hits.current.get(m))
+      hits.current.clear()
       was = is
       engine.setHandLift(live.lift, grandRef.current)
       setFoot(live.lift)
@@ -343,6 +362,7 @@ function Room({ perf, onNavigate }: { perf: NonNullable<ReturnType<typeof usePer
         sceneRef.current(SCENES[SCENE_KEYS.indexOf(key)].id)
       } else if (key in TYPING) {
         const m = homeRef.current + TYPING[key]
+        piano.current?.show(m)
         live.down('type', m, e.shiftKey ? 0.95 : 0.7)
         down.set(code, () => live.up('type', m))
       } else if (/^[0-9]$/.test(key)) {
@@ -408,7 +428,11 @@ function Room({ perf, onNavigate }: { perf: NonNullable<ReturnType<typeof usePer
   }
   const { playNotes } = midi
   useEffect(() => playNotes((e, velocity) => {
-    if (e.type === 'noteon') live.down('midi', e.number, touched(velocity, touchRef.current))
+    if (e.type === 'noteon') {
+      piano.current?.show(e.number)
+      live.down('midi', e.number, touched(velocity, touchRef.current))
+      seenRef.current(e)
+    }
     else if (e.type === 'noteoff') live.up('midi', e.number)
     else if (e.type === 'bend') setBend(e.value)
     else if (e.type === 'program') {
@@ -425,6 +449,19 @@ function Room({ perf, onNavigate }: { perf: NonNullable<ReturnType<typeof usePer
     } else if (e.number === 74) knobRef.current(e.value / 127)
   }), [playNotes, live, engine])
   const plugged = midi.devices.filter((d) => d.connected)
+  // Which keys it is on: its octave buttons say nothing, so a note outside the marker moves it there.
+  const [moved, setMoved] = useState({ name: '', by: 0 })
+  const own25 = plugged.map((d) => ({ name: d.name, at: reachOf(d.name) })).find((d) => d.at)
+  const by = own25 && moved.name === own25.name ? moved.by : 0
+  const reach = own25 ? { first: own25.at!.first + by, last: own25.at!.last + by } : null
+  const seenRef = useRef((_: { channel: number; number: number }): void => {})
+  seenRef.current = (e) => {
+    if (!own25 || !reach || settings?.hardware.pads.some((p) => samePad(p, e))) return
+    let step = by
+    while (e.number < own25.at!.first + step) step -= 12
+    while (e.number > own25.at!.last + step) step += 12
+    if (step !== by) setMoved({ name: own25.name, by: step })
+  }
   // Unplugged with a key down: let it go.
   const count = plugged.length
   useEffect(() => { live.upAll('midi') }, [count, live])
@@ -435,6 +472,7 @@ function Room({ perf, onNavigate }: { perf: NonNullable<ReturnType<typeof usePer
     // The pedal is down while anyone holds it.
     const pedals = new Set<string>()
     return keysFromPhones((e, from) => {
+      if (e.kind === 'on') piano.current?.show(e.midi)
       if (e.kind === 'on') live.down(`phone-${from}`, e.midi, e.velocity)
       else if (e.kind === 'off') live.up(`phone-${from}`, e.midi)
       else if (e.kind === 'scene') {
@@ -456,6 +494,29 @@ function Room({ perf, onNavigate }: { perf: NonNullable<ReturnType<typeof usePer
 
   const [more, setMore] = useState(false)
   const wide = more || scene.layers.slice(4).some(Boolean)
+  /** What is open beside the piano: the faders, or one layer. */
+  const [side, setSide] = useState<'mix' | number | null>(null)
+  // A layer belongs to its scene, so it closes with it. The faders stay.
+  useEffect(() => setSide((x) => (x === 'mix' ? x : null)), [bank.scene, song])
+  /** A string is plucked and dies away, unless the dampers are up. */
+  const plucked = useRef(new Map<number, number>())
+  const strum = (m: number, v: number): void => {
+    clearTimeout(plucked.current.get(m))
+    live.down('strum', m, v)
+    plucked.current.set(m, window.setTimeout(() => { plucked.current.delete(m); live.up('strum', m) }, 420))
+  }
+  const closeSide = (): void => setSide(null)
+  const free = scene.layers.findIndex((l) => !l)
+  const named = scene.name ?? SCENES.find((x) => x.id === bank.scene)!.name
+  const stood = standing(lead)
+  // The controls behind the keys belong to the first sound, the one that is pictured.
+  const first = scene.layers.findIndex((l) => l)
+  const front = scene.layers[first]
+  const panel: PanelProps | undefined = front && stood.body !== 'grand' ? {
+    kind: stood.body, layer: front, name: soundName(front.sound), swirl: mod > 0.5, onSwirl: () => setMod(mod > 0.5 ? 0 : 1),
+    // From the newest state, so two quick changes both stay.
+    onLayer: (patch) => change((k) => withBank(k, songNow.current, (b) => ({ scenes: { ...b.scenes, [b.scene]: { ...b.scenes[b.scene], layers: b.scenes[b.scene].layers.map((l, n) => (l && n === first ? { ...l, ...patch } : l)) } } })))
+  } : undefined
   const [faders, setFaders] = useState(false)
   const setControls = useCallback((controls: HandPanel['controls']) => setKept((k) => ({ ...k, controls })), [])
   const split = scene.layers.some((l) => l && l.zone !== 'all') ? kept.split : null
@@ -486,15 +547,17 @@ function Room({ perf, onNavigate }: { perf: NonNullable<ReturnType<typeof usePer
         <button type="button" className="mus-toggle ks-mixer" title="Mixer" onClick={() => onNavigate('mixer')}><Icon name="sliders" size={17} />Mixer</button>
       </header>
 
-      <div className="ks-top" data-wide={wide}>
+      <div className="ks-top" data-side={side !== null} data-wide={side === 'mix' && wide}>
         <section className="ks-stage" aria-label="Keyboard">
-          <i style={artOf(lead)} aria-hidden="true" />
+          <Piano ref={piano} home={home} split={split} body={stood.body} tint={stood.tint} reach={reach} panel={panel} foot={foot} tune={kept.tune} onTune={(tune) => keep({ tune })} onDampers={() => { live.pedal = !live.pedal }} onStrum={strum} onDown={(m, v) => live.down('touch', m, v)} onUp={(m) => live.up('touch', m)} />
+          <button type="button" className="ks-current" aria-expanded={shelf} aria-label={`Sounds. Now ${named}`} title="Ready-made sounds, and your own" onClick={() => setShelf(!shelf)}><Cover scene={scene} /><span><Icon name="grid" size={16} /></span></button>
           <div className="ks-title">
             <small data-rec={!!recording}>{recording ? (recording === 'band' && !playing ? 'Counting in…' : `Recording${playing && state.sections[state.sectionIndex] ? ` · ${state.sections[state.sectionIndex].name}` : ''}`) : playing ? state.songTitle || 'Playing with the band' : 'You are playing'}</small>
-            <h2 aria-live="off">{name || scene.name || SCENES.find((x) => x.id === bank.scene)!.name}</h2>
+            <h2 aria-live="off">{name || named}</h2>
             <p>{playing ? <><b data-who="me" />You <b data-who="band" />Levora</> : listed(scene.layers.flatMap((l, i) => (l && levels[i] > 0.02 ? [soundName(l.sound)] : []))) || 'Add a sound to begin'}</p>
           </div>
           <div className="ks-tools">
+            {song && <button type="button" className="ks-song" role="switch" aria-checked={own} aria-label={`Scenes just for ${song}`} title={own ? `${song} has scenes of its own. They open with the song.` : `Give ${song} scenes of its own`} onClick={() => change((k) => ownScenes(k, song, !own))}><Icon name="flag" size={15} />This song</button>}
             {recording ? <button type="button" className="ks-rec" data-on="true" onClick={() => parts.finish({ split: kept.split, level: kept.level })}><Icon name="stop" size={16} />Finish</button>
               : <button type="button" className="ks-rec" aria-expanded={shown} title="Record your part, hear it back, give it to the band" onClick={() => setShown(!shown)}><i />Record</button>}
             <button type="button" aria-label="Lower on the keyboard" title="Letters play lower (Z)" disabled={home <= 36} onClick={() => setHome(home - 12)}><Icon name="minus" size={17} /></button>
@@ -510,7 +573,6 @@ function Room({ perf, onNavigate }: { perf: NonNullable<ReturnType<typeof usePer
             <Wheel spring label="Pitch" title="Bend the pitch" value={bend} onChange={setBend} />
             <Wheel label="Mod" title="Vibrato, or a fast organ speaker" value={mod} onChange={setMod} />
           </div>
-          <Piano ref={piano} home={home} split={split} onDown={(m, v) => live.down('touch', m, v)} onUp={(m) => live.up('touch', m)} />
           {shelf && <SoundShelf scene={scene} mine={kept.mine} packs={packed} canUndo={undo?.at === place} onClose={() => setShelf(false)}
             onLoad={(s) => { load(s); hear() }} onUndo={() => { if (undo) load(undo.scene, true); hear() }}
             onSave={(name) => {
@@ -529,17 +591,23 @@ function Room({ perf, onNavigate }: { perf: NonNullable<ReturnType<typeof usePer
             }} />}
         </section>
 
-        <div className="ks-side">
-          <div className="ks-now">
-            <button type="button" className="ks-current" aria-expanded={shelf} aria-label={`Sounds. Now ${scene.name ?? SCENES.find((x) => x.id === bank.scene)!.name}`} title="Ready-made sounds, and your own" onClick={() => setShelf(!shelf)}>
-              <span><Cover scene={scene} /></span><strong>{scene.name ?? SCENES.find((x) => x.id === bank.scene)!.name}</strong><Icon name="grid" size={18} /></button>
-            {song && <button type="button" className="ks-song" role="switch" aria-checked={own} aria-label={`Scenes just for ${song}`} title={own ? `${song} has scenes of its own. They open with the song.` : `Give ${song} scenes of its own`} onClick={() => change((k) => ownScenes(k, song, !own))}><Icon name="flag" size={16} />This song</button>}
-          </div>
-          <LayerDesk key={bank.scene} scene={scene} levels={levels} split={kept.split} grand={grand} wide={wide} onWide={setMore} waiting={waiting.key === sceneKey ? waiting.at : []} onMake={(layer, sound) => { setShelf(false); setShown(false); setMaking({ layer, sound }) }} onSplit={(split) => keep({ split })} onHear={hear}
+        {side !== null && <div className="ks-side">
+          <LayerDesk key={bank.scene} scene={scene} levels={levels} split={kept.split} grand={grand} open={side === 'mix' ? null : side} onOpen={setSide} onClose={closeSide} wide={wide} onWide={setMore} waiting={waiting.key === sceneKey ? waiting.at : []} onMake={(layer, sound) => { setShelf(false); setShown(false); setMaking({ layer, sound }) }} onSplit={(split) => keep({ split })} onHear={hear}
             onLayer={(i, layer) => inScene({ layers: scene.layers.map((l, n) => (n === i ? layer : l)) })} />
-          <label className="ks-level" title="How loud you are beside the band"><Icon name="wave" size={18} /><input type="range" aria-label="My loudness" min={0} max={1.5} step={0.05} value={kept.level} style={{ '--at': `${(kept.level / 1.5) * 100}%` } as CSSProperties} onChange={(e) => keep({ level: Number(e.target.value) })} /><span>{Math.round(kept.level * 100)}%</span></label>
-        </div>
+        </div>}
       </div>
+
+      <div className="ks-deck">
+      <section className="mus-panel ks-layers" aria-label="Your layers">
+        <div className="ks-tiles">
+          {scene.layers.map((l, i) => l && (
+            <button key={i} type="button" className="ks-tile" style={{ ...artOf(l.sound), '--now': levels[i] } as CSSProperties} aria-pressed={side === i} data-quiet={levels[i] < 0.02} aria-label={`Layer ${i + 1}: ${soundName(l.sound)}. Change`} title={`${soundName(l.sound)}: change this sound`} onClick={() => setSide(side === i ? null : i)}>
+              <strong>{soundName(l.sound)}</strong><i aria-hidden="true" /></button>))}
+          {free >= 0 && <button type="button" className="ks-tile ks-plus" aria-label="Add a sound" title="Add a sound on top" aria-pressed={side === free} onClick={() => setSide(side === free ? null : free)}><Icon name="plus" size={20} /></button>}
+          <button type="button" className="ks-tile ks-mix" aria-label="Mix the layers" aria-pressed={side === 'mix'} title="A fader for each layer" onClick={() => setSide(side === 'mix' ? null : 'mix')}><Icon name="sliders" size={20} /><span>Mix</span></button>
+        </div>
+        <label className="ks-level" title="How loud you are beside the band"><Icon name="wave" size={18} /><input type="range" aria-label="My loudness" min={0} max={1.5} step={0.05} value={kept.level} style={{ '--at': `${(kept.level / 1.5) * 100}%` } as CSSProperties} onChange={(e) => keep({ level: Number(e.target.value) })} /><span>{Math.round(kept.level * 100)}%</span></label>
+      </section>
 
       <section className="mus-panel ks-chords" aria-label="One-finger chords">
         <div className="ks-key">
@@ -555,6 +623,7 @@ function Room({ perf, onNavigate }: { perf: NonNullable<ReturnType<typeof usePer
             title={playing && songPad && sameChord(songChord, p.chord) ? 'The song is on this chord' : `Play ${p.chord.symbol}`} onPress={() => press(p.number, p.chord)} onLift={() => lift(p.number)} />)}
         </div>
       </section>
+      </div>
     </div>
   )
 }

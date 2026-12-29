@@ -23,6 +23,8 @@ export interface LayerSetup {
   shape?: Shape
   /** How bright, 0–1, for sounds that do not see to it themselves. */
   bright?: number
+  /** The organ's ranks that are on. */
+  stops?: number
 }
 export const PLAIN_LAYER: LayerSetup = { level: 1, space: 0, echo: 0, width: 0, warmth: 0, move: 'still' }
 
@@ -30,7 +32,8 @@ export const PLAIN_LAYER: LayerSetup = { level: 1, space: 0, echo: 0, width: 0, 
 export const setupOf = (l: HandLayer | null, level: number): LayerSetup => (l ? {
   level, space: l.space, echo: l.echo, width: l.width, warmth: l.warmth, move: l.move,
   shape: { bright: l.bright, attack: l.attack, release: l.release, glide: l.glide },
-  bright: isSynth(l.sound) ? 0.5 : l.bright
+  bright: isSynth(l.sound) ? 0.5 : l.bright,
+  stops: l.stops
 } : PLAIN_LAYER)
 
 export interface HandSettings {
@@ -210,7 +213,7 @@ export class HandRig {
   }
 
   /** Where a note of a layer goes in, and what to call when it has ended. */
-  open(layer: number, organ: boolean, scene = this.scene, midi?: number): { input: AudioNode; strings: AudioNode; shape?: Shape; from: number | null; synth(id: SynthId, midi: number, velocity: number, time: number, ended: () => void): SynthNote | null; done(): void } {
+  open(layer: number, organ: boolean, scene = this.scene, midi?: number): { input: AudioNode; strings: AudioNode; shape?: Shape; from: number | null; stops?: number; follow(change: (stops: number) => void): () => void; synth(id: SynthId, midi: number, velocity: number, time: number, ended: () => void): SynthNote | null; done(): void } {
     const key = `${layer}${organ ? 'o' : 'k'}/${scene}`
     let c = this.chains.get(key)
     if (!c) {
@@ -225,6 +228,11 @@ export class HandRig {
       strings: chain.strings,
       shape: chain.shape,
       from: midi === undefined ? null : chain.after(midi),
+      stops: chain.stops,
+      follow: (change) => {
+        chain.pulled.add(change)
+        return () => void chain.pulled.delete(change)
+      },
       synth: (id, ...note) => chain.synth(id, (p) => this.tune([p], false))?.on(...note) ?? null,
       done: () => {
         chain.notes--
@@ -302,6 +310,8 @@ class Chain {
   /** On to the free strings, as loud as the layer. */
   readonly strings: GainNode
   notes = 0
+  /** Notes that change with the stops while they sound. */
+  readonly pulled = new Set<(stops: number) => void>()
   private dry: GainNode
   private dark: BiquadFilterNode
   private shine: BiquadFilterNode
@@ -395,6 +405,7 @@ class Chain {
     this.wake(s)
     const was = this.setup
     this.setup = s
+    if (s.stops !== undefined && s.stops !== was.stops) for (const change of this.pulled) change(s.stops)
     if (s.shape && s.shape !== was.shape) for (const x of this.synths.values()) x.layer.shape(s.shape)
     const go = (p: AudioParam, v: number): void => { p.setTargetAtTime(v, t, 0.02) }
     go(this.input.gain, fader(s.level))
@@ -412,6 +423,9 @@ class Chain {
 
   get shape(): Shape | undefined {
     return this.setup.shape
+  }
+  get stops(): number | undefined {
+    return this.setup.stops
   }
   /** The note before this one, for a slide. */
   after(midi: number): number | null {

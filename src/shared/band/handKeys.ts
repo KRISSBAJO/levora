@@ -148,7 +148,7 @@ export interface Held {
   /** Ends a note that has not been heard yet without a sound. */
   cancel?(): void
 }
-type Source = 'touch' | 'type' | 'midi' | 'chord' | `phone-${string}`
+type Source = 'touch' | 'type' | 'midi' | 'chord' | 'strum' | `phone-${string}`
 
 /**
  * How far a sustain pedal holds the dampers off, from where the foot is (0–1).

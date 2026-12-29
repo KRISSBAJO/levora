@@ -1,7 +1,8 @@
-import { useState, type CSSProperties } from 'react'
+import { useRef, useState, type CSSProperties } from 'react'
 import { SYNTH_ID, isSynth, madeShape, type Shape } from '@shared/band/synthPatches'
 import { HAND_SOUNDS, SOUND_GROUPS, groupOf, isOwn, type OwnId, type HandSound, type SoundGroup } from '@shared/band/handKeys'
 import { EFFECTS, LAYERS, newLayer, type Effect, type HandLayer, type HandScene, type Zone } from '@shared/band/handPanel'
+import { STOPS, flipStop, hasStop, isOrgan, madeStops } from '@shared/band/stops'
 import { MOVES, PATTERNS, moveAt, patternNotes, type MoveId, type PatternId } from '@shared/band/handPlay'
 import { noteName } from '@shared/hardware'
 import players from '../assets/players.webp'
@@ -62,6 +63,10 @@ interface Props {
   grand: 'loading' | 'missing' | null
   /** Plays a note of a sound, to hear it. */
   onHear(): void
+  /** The layer that is open, or null for the faders. */
+  open: number | null
+  onOpen(at: number | 'mix'): void
+  onClose(): void
   /** All eight side by side, not only the first four. */
   wide: boolean
   onWide(wide: boolean): void
@@ -72,24 +77,33 @@ interface Props {
 }
 
 /** Four layers side by side, or all eight, each a picture and a fader. Tapping a picture opens that layer. */
-export function LayerDesk({ scene, levels, split, grand, onLayer, onSplit, onHear, wide, onWide, waiting, onMake }: Props) {
-  const [open, setOpen] = useState<number | null>(null)
+export function LayerDesk({ scene, levels, split, grand, onLayer, onSplit, onHear, open, onOpen, onClose, wide, onWide, waiting, onMake }: Props) {
   const [tab, setTab] = useState<(typeof TABS)[number]>('Sound')
   const [drawer, setDrawer] = useState<SoundGroup>('Keys')
+  // Each layer opens on its sound, in the drawer that sound came from.
+  const shows = useRef<number | null>(null)
+  if (shows.current !== open) {
+    shows.current = open
+    if (open !== null) {
+      const l = scene.layers[open]
+      setTab('Sound')
+      setDrawer(l ? groupOf(l.sound) : 'Keys')
+    }
+  }
   const own = useOwnSounds()
   if (open !== null) {
     const layer = scene.layers[open]
     const set = (patch: Partial<HandLayer>): void => { if (layer) onLayer(open, { ...layer, ...patch }) }
     const pick = (sound: HandSound): void => {
-      onLayer(open, layer ? { ...layer, sound, ...madeShape(sound) } : newLayer(sound))
+      onLayer(open, layer ? { ...layer, sound, stops: madeStops(sound), ...madeShape(sound) } : newLayer(sound))
       onHear()
     }
     return (
       <section className="mus-panel ks-desk ks-picker" aria-label={`Layer ${open + 1}`}>
         <header>
-          <button type="button" className="ks-back" onClick={() => setOpen(null)}><Icon name="chevron" size={17} />Layers</button>
+          <button type="button" className="ks-back" onClick={onClose}><Icon name="chevron" size={17} />Done</button>
           {layer && <strong>{soundName(layer.sound)}</strong>}
-          {layer && <button type="button" className="ks-remove" onClick={() => { onLayer(open, null); setOpen(null) }}>Remove</button>}
+          {layer && <button type="button" className="ks-remove" onClick={() => { onLayer(open, null); onClose() }}>Remove</button>}
         </header>
         {layer && <div className="mus-segments ks-tabs" role="tablist" aria-label="Layer settings">
           {TABS.map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t}</button>)}
@@ -97,7 +111,8 @@ export function LayerDesk({ scene, levels, split, grand, onLayer, onSplit, onHea
         {layer && tab === 'Shape' && <div className="ks-fx ks-shape">
           <i style={artOf(layer.sound)} aria-hidden="true" />
           <div className="ks-dials">{(Object.keys(DIALS) as (keyof Shape)[]).map((d) => <Knob key={d} small label={DIALS[d].name} title={DIALS[d].title} value={layer[d]} onChange={(v) => set({ [d]: v })} />)}</div>
-          <button type="button" className="ks-rise" onClick={() => { set(madeShape(layer.sound)); onHear() }}><Icon name="repeat" size={16} />As it was made</button>
+          {isOrgan(layer.sound) && <div className="ks-stops" role="group" aria-label="Stops">{STOPS.map((s, i) => <button key={s.feet} type="button" aria-pressed={hasStop(layer.stops, i)} onClick={() => set({ stops: flipStop(layer.stops, i) })}>{s.name}</button>)}</div>}
+          <button type="button" className="ks-rise" onClick={() => { set({ stops: madeStops(layer.sound), ...madeShape(layer.sound) }); onHear() }}><Icon name="repeat" size={16} />As it was made</button>
         </div>}
         {layer && tab === 'Effects' && <div className="ks-fx">
           <div className="ks-dials">{EFFECTS.map((e) => <Knob key={e} small label={EFFECT[e].name} title={EFFECT[e].title} value={layer[e]} onChange={(v) => set({ [e]: v })} />)}</div>
@@ -135,7 +150,7 @@ export function LayerDesk({ scene, levels, split, grand, onLayer, onSplit, onHea
     <section className="mus-panel ks-desk" data-wide={wide} aria-label="Layers">
       {scene.layers.slice(0, wide ? LAYERS : 4).map((l, i) => l ? (
         <div key={i} className="ks-strip" data-quiet={levels[i] < 0.02}>
-          <button type="button" className="ks-art" style={artOf(l.sound)} aria-label={`Layer ${i + 1}: ${soundName(l.sound)}. Change`} title="Change this sound" onClick={() => { setTab('Sound'); setDrawer(groupOf(l.sound)); setOpen(i) }}>
+          <button type="button" className="ks-art" style={artOf(l.sound)} aria-label={`Open ${soundName(l.sound)}`} title="Change this sound" onClick={() => onOpen(i)}>
             {l.rise && <Icon name="wave" size={16} />}
             {l.pattern !== 'hold' && <span title={`Rhythm: ${PATTERNS.find((p) => p.id === l.pattern)!.name}`}><Icon name="metronome" size={16} /></span>}
           </button>
@@ -147,7 +162,7 @@ export function LayerDesk({ scene, levels, split, grand, onLayer, onSplit, onHea
             onClick={() => onLayer(i, { ...l, zone: l.zone === 'all' ? 'low' : l.zone === 'low' ? 'high' : 'all' })}>{ZONES.find((z) => z.id === l.zone)!.short}</button>
         </div>
       ) : (
-        <button key={i} type="button" className="ks-empty" aria-label={`Add layer ${i + 1}`} onClick={() => { setTab('Sound'); setDrawer('Keys'); setOpen(i) }}><Icon name="plus" size={22} />Add</button>
+        <button key={i} type="button" className="ks-empty" aria-label={`Add layer ${i + 1}`} onClick={() => onOpen(i)}><Icon name="plus" size={22} />Add</button>
       ))}
       {!scene.layers.slice(4).some(Boolean) && <button type="button" className="ks-more" aria-expanded={wide} aria-label={wide ? 'Show four layers' : 'Show eight layers'} title={wide ? 'Show four layers' : 'Show eight layers'} onClick={() => onWide(!wide)}><Icon name="chevron" size={18} /></button>}
     </section>

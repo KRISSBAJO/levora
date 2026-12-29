@@ -315,16 +315,19 @@ To play from a phone or iPad, press "Phone or iPad" and scan the code. The keybo
 ### Layers, scenes and the big knob
 
 1. Tap a scene: Prayer, Verse, Chorus or Big Finish (keys C, V, B and N). Notes you are holding ring on, so the change is smooth.
-2. Each scene has up to eight layers: tap the arrow beside the faders to show all eight. Slide a fader to make one louder, or tap its picture to choose from 28 sounds in three drawers: Keys, Soft and Synth. A fourth drawer, Mine, holds sounds you make. Concert grand is the most lifelike piano: play softly and it is a soft recording, not a loud one turned down. Vintage electric is round when you play softly and barks when you hit it hard.
-3. The button under a fader gives that sound to all the keys, your left hand or your right hand. Blue and pink lines above the keys show which is which.
-4. Turn up Fullness to go from soft and warm to full and bright. Layers marked with a wave come in as you turn it.
-5. Pitch bends the notes and springs back. Mod adds vibrato, or spins the organ speaker faster.
+2. The pictures under the piano are the layers of the open scene, up to eight. Tap Mix for a fader for each one, tap + to add one, or tap its picture to choose from 28 sounds in three drawers: Keys, Soft and Synth. A fourth drawer, Mine, holds sounds you make. Concert grand is the most lifelike piano: play softly and it is a soft recording, not a loud one turned down. Vintage electric is round when you play softly and barks when you hit it hard.
+3. The button under a fader gives that sound to all the keys, your left hand or your right hand. Blue and pink lines on the keys show which is which, and your notes glow in the same colors.
+4. With a grand piano open, reach inside it: drag across the strings to strum them, tap the black dampers to let every note ring, and drag the tuning pins to tune your keys to another piano. Double-click the pins to go back to A 440. The band stays at A 440.
+5. With an organ open, press its tabs to add or take away pipes: Deep sounds an octave lower, Bright two octaves higher, and Swirl spins the speaker. Notes you are holding change too.
+6. With any other sound open, turn the eight knobs on the synth to shape it, from Bright to Warmth. The left buttons make it move and the right ones play your keys in a rhythm. Tap a lit button again to stop it. These controls belong to the first sound in your layers.
+7. Turn up Fullness to go from soft and warm to full and bright. Layers marked with a wave come in as you turn it.
+8. Pitch bends the notes and springs back. Mod adds vibrato, or spins the organ speaker faster.
 
 What you change is kept in that scene. The round arrow beside the scenes puts the current one back as it came.
 
 ### Ready-made sounds
 
-1. Tap the picture above the layers to see 38 sounds made for prayer, worship, praise, African, big and synth moments. Tap one to load it into the open scene and hear it.
+1. Tap the picture at the top left of the piano to see 39 sounds made for prayer, worship, praise, African, big and synth moments. Tap one to load it into the open scene and hear it. "Just the Grand", the first one, is the concert piano on its own.
 2. Undo brings back what was there before. Save keeps the sound you have now under Mine.
 3. With a song on the stage, turn on This song to give that song four scenes of its own. They open with the song, and your usual scenes stay as they were.
 
@@ -386,7 +389,7 @@ Press Play and the keys light up in green as the band plays them. Your own notes
 
 ### A real keyboard
 
-Plug in a MIDI keyboard and tap "Connect a keyboard". While Keys Studio is open it plays the keys, with its wheels, sustain pedal and expression pedal, and its first four program buttons change the scene; on other screens it goes back to playing the drums. Its drum pads stay drums all the time, as long as they send on another channel than the keys: Drum Studio › Pads finds out for you. Controls you mapped still work, and Panic silences your playing too.
+Plug in a MIDI keyboard and tap "Connect a keyboard". While Keys Studio is open it plays the keys, with its wheels, sustain pedal and expression pedal, and its first four program buttons change the scene; on other screens it goes back to playing the drums. Its drum pads stay drums all the time, as long as they send on another channel than the keys: Drum Studio › Pads finds out for you. Controls you mapped still work, and Panic silences your playing too. When the keyboard's name tells its size, as with an MPK mini, an amber line under the piano shows which keys it is on. Press its octave buttons, play a note, and the line moves there.
 
 ## Drum kits and sounds
 

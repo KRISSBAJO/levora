@@ -5,6 +5,7 @@
  */
 import { sustain } from './sustain'
 import type { StudioBank } from './studioBank'
+import { DRAWN, MAIN, barsOf, tonesOf } from '@shared/band/stops'
 import { midiToHz } from './bassVoice'
 
 export interface OrganNoteSpec {
@@ -16,6 +17,8 @@ export interface OrganNoteSpec {
   /** The nine drawbars, 0–8. */
   drawbars: number[]
   swell?: 'rise' | 'fall'
+  /** Played by hand: the stops that are on, which can change while it sounds. */
+  stops?: number
 }
 
 export interface OrganVoiceHandle {
@@ -27,6 +30,8 @@ export interface OrganVoiceHandle {
   extend(until: number): void
   /** Pitch, in cents, for the wheels. */
   tuning?: AudioParam[]
+  /** Changes its drawbars while it sounds, from the player's stops. */
+  pull?(stops: number): void
 }
 
 /**
@@ -55,6 +60,13 @@ function organWave(ctx: BaseAudioContext, drawbars: number[]): PeriodicWave {
   return w
 }
 
+/** The stops that are not drawbars, as one wave: each as loud whatever else is on. */
+function toneWave(ctx: BaseAudioContext, stops: number): PeriodicWave {
+  const imag = new Float32Array(17)
+  tonesOf(stops).forEach((t, n) => { imag[HARMONIC[n]] = t })
+  return ctx.createPeriodicWave(new Float32Array(17), imag, { disableNormalization: true })
+}
+
 export function playOrganNote(ctx: BaseAudioContext, dest: AudioNode, n: OrganNoteSpec, start: number, bank?: StudioBank): OrganVoiceHandle {
   const v = Math.max(0.05, Math.min(1, n.velocity))
   const hold = Math.max(0.03, n.duration)
@@ -73,15 +85,30 @@ export function playOrganNote(ctx: BaseAudioContext, dest: AudioNode, n: OrganNo
   } else gain.gain.linearRampToValueAtTime(peak, start + 0.006)
   // Keep drawbar harmonics and key click under the recorded pipe rank.
   const registration=Math.max(0,...n.drawbars)/8
-  const pipe=registration && sustain(ctx,bank?.pipes,n.midi)
+  const live=n.stops!==undefined
+  const pipe=live ? sustain(ctx,bank?.pipes,n.midi) : registration && sustain(ctx,bank?.pipes,n.midi)
+  const rank=ctx.createGain(),bars=ctx.createGain()
   if(pipe){
-    const rank=ctx.createGain(),bars=ctx.createGain()
-    rank.gain.value=2.25*registration
-    bars.gain.value=.38
+    // By hand the recorded rank is the Main stop, and the bars are heard clearly beside it.
+    rank.gain.value=live && !(n.stops! & MAIN) ? 0 : 2.25*registration
+    bars.gain.value=live && !(n.stops! & DRAWN) ? 0 : .38
     pipe.connect(rank).connect(gain)
     osc.connect(bars).connect(gain)
     pipe.start(start)
-  }else osc.connect(gain)
+  }else{
+    if(live && !(n.stops! & DRAWN))bars.gain.value=0
+    osc.connect(bars).connect(gain)
+  }
+  // The other stops, on a wave of their own.
+  const tones=live ? ctx.createOscillator() : null
+  if(tones){
+    tones.setPeriodicWave(toneWave(ctx,n.stops!))
+    tones.frequency.value=midiToHz(n.midi)/2
+    const beside=ctx.createGain()
+    beside.gain.value=pipe ? .45 : 1
+    tones.connect(beside).connect(gain)
+    tones.start(start)
+  }
   gain.connect(dest)
 
   // The key click of a tonewheel organ.
@@ -102,22 +129,33 @@ export function playOrganNote(ctx: BaseAudioContext, dest: AudioNode, n: OrganNo
   osc.start(start)
   osc.stop(end)
   if(pipe)pipe.stop(end)
+  tones?.stop(end)
   let ended: (() => void) | null = null
   osc.onended = () => {
     if(pipe)pipe.disconnect()
     osc.disconnect()
+    rank.disconnect()
+    bars.disconnect()
     gain.disconnect()
     cg.disconnect()
     ended?.()
   }
   const handle: OrganVoiceHandle = {
     gain,
-    tuning: pipe ? [osc.detune, pipe.detune] : [osc.detune],
+    tuning: [osc.detune, ...(pipe ? [pipe.detune] : []), ...(tones ? [tones.detune] : [])],
     end,
     releaseAt,
+    pull(stops) {
+      const t=ctx.currentTime
+      osc.setPeriodicWave(organWave(ctx,barsOf(stops)))
+      tones?.setPeriodicWave(toneWave(ctx,stops))
+      bars.gain.setTargetAtTime(stops & DRAWN ? (pipe ? .38 : 1) : 0,t,.008)
+      rank.gain.setTargetAtTime(stops & MAIN ? 2.25 : 0,t,.012)
+    },
     stop(when) {
       try {
         if(pipe)pipe.stop(when)
+        tones?.stop(when)
         osc.stop(when)
         click.stop(when)
       } catch {
@@ -135,6 +173,7 @@ export function playOrganNote(ctx: BaseAudioContext, dest: AudioNode, n: OrganNo
       gain.gain.setTargetAtTime(0, releaseAt, 0.008)
       end = releaseAt + 0.06
       if(pipe)pipe.stop(end)
+      tones?.stop(end)
       osc.stop(end)
       handle.releaseAt = releaseAt
       handle.end = end
