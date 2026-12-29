@@ -3,6 +3,11 @@ import { isBuiltIn, type InstrumentId, type SampleRef } from '@shared/kit'
 import { usePerformance } from '../audio/PerformanceContext'
 import { Icon, type IconName } from '../components/Icon'
 import { styleArt } from '../groove/styleArt'
+import { givePad } from '@shared/hardware'
+import { BandIcon } from '../band/BandIcon'
+import { useHardware } from '../hardware/HardwareContext'
+import { useSettings } from '../settings/SettingsContext'
+import { PadPanel } from './PadPanel'
 import { DrumPanel, SAMPLE_DRAG_TYPE } from './DrumPanel'
 import { PlayOnPhone } from '../remote/PlayOnPhone'
 import { drumsFromPhones } from '../remote/playing'
@@ -28,13 +33,36 @@ export function DrumStudio() {
   const { audition } = editor
   const auditionRef = useRef(audition)
   auditionRef.current = audition
-  const hit = useCallback((id: InstrumentId, velocity = 0.85) => {
+  const show = useCallback((id: InstrumentId) => {
     setSelected(id)
-    auditionRef.current(id, velocity)
     const stamp = performance.now()
     setHits((h) => ({ ...h, [id]: stamp }))
     setTimeout(() => setHits((h) => (h[id] === stamp ? { ...h, [id]: undefined } : h)), 140)
   }, [])
+  const hit = useCallback((id: InstrumentId, velocity = 0.85) => {
+    auditionRef.current(id, velocity)
+    show(id)
+  }, [show])
+
+  /* ---------- real drum pads ---------- */
+
+  const { settings, update } = useSettings()
+  const { status, devices, onPad } = useHardware()
+  const [padsOpen, setPadsOpen] = useState(false)
+  /** The real pad that the next drum tapped is for. */
+  const [padAt, setPadAt] = useState<number | null>(null)
+  // The pad has sounded already, on its way in: only its picture is left to do.
+  useEffect(() => onPad((_, drum) => { if (drum) show(drum) }), [onPad, show])
+  const openPads = (): void => {
+    if (settings && !settings.hardware.midiEnabled) void update({ hardware: { ...settings.hardware, midiEnabled: true } })
+    setPadsOpen(true)
+  }
+  const closePads = (): void => { setPadsOpen(false); setPadAt(null) }
+  const tapped = (id: InstrumentId, velocity: number): void => {
+    const pad = padsOpen && padAt !== null ? settings?.hardware.pads[padAt] : null
+    if (settings && pad) void update({ hardware: givePad(settings.hardware, pad, id) })
+    hit(id, velocity)
+  }
 
   useEffect(() => drumsFromPhones(hit), [hit])
 
@@ -102,6 +130,7 @@ export function DrumStudio() {
           </label>
         )}
         <KitMenu editor={editor} onRename={() => setRenaming(true)} />
+        <button type="button" className="mus-toggle ds-plug" aria-expanded={padsOpen} data-on={devices.some((d) => d.connected)} title="Play the drums on real pads" onClick={() => (padsOpen ? closePads() : openPads())}><BandIcon name="plug" size={18} />{status === 'off' ? 'Connect pads' : 'Pads'}<i /></button>
         <PlayOnPhone what="drums" />
         <button type="button" className="mus-toggle" onClick={() => { window.location.hash = '/beat-band' }}><Icon name="spark" size={17} />Beat &amp; Band</button>
       </header>
@@ -119,11 +148,12 @@ export function DrumStudio() {
           <i style={styleArt('mine')} aria-hidden="true" />
           {perf && <Kit3D engine={perf.engine} chosen={selected} onPlay={hit} onDrop={(id, e) => void dropOn(id, e)} fallback={<p className="ds-flat">Play the kit with the pads below.</p>} />}
           <div className="ds-title"><small>Your band plays</small><h2>{name}</h2><p>Tap a drum to hear and shape it</p></div>
+          {padsOpen && <PadPanel at={padAt} onAt={setPadAt} onHear={hit} onClose={closePads} />}
         </section>
         <DrumPanel key={selected} id={selected} editor={editor} onHit={(v) => hit(selected, v)} onDropFiles={(id, e, layer) => void dropOn(id, e, layer)} />
       </div>
 
-      <KitPads kit={kit} selected={selected} hits={hits} onHit={hit} onDrop={(id, e) => void dropOn(id, e)} />
+      <KitPads kit={kit} selected={selected} hits={hits} onHit={tapped} onDrop={(id, e) => void dropOn(id, e)} />
     </div>
   )
 }

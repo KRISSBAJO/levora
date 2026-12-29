@@ -5,6 +5,10 @@ import {
   actionFor,
   applyCurve,
   describeTrigger,
+  givePad,
+  isPadNote,
+  padsLikeKeys,
+  setPads,
   noteName,
   padFor,
   parseMidi,
@@ -83,5 +87,39 @@ describe('mappings', () => {
     expect(h.padChannel).toBeNull()
     expect(h.padMap).toEqual({ 36: 'kick' })
     expect(h.mappings).toEqual([fill])
+  })
+})
+
+describe('pads beside piano keys', () => {
+  const at = (channel: number, number: number) => parseMidi([0x90 + channel - 1, number, 100])!
+  // An Akai MPK mini Mk II: program 2 has its pads on channel 10, its first program on the keys' own.
+  const drums = [37, 36, 42, 82, 40, 38, 46, 44].map((number) => ({ channel: 10, number }))
+  const mixed = [44, 45, 46, 47, 48, 49, 50, 51].map((number) => ({ channel: 1, number }))
+
+  it('keeps pads as drums and keys as keys', () => {
+    const h = setPads(DEFAULT_HARDWARE, 0, drums, 1)
+    expect(padFor(h, at(10, 37))).toBe('kick')
+    expect(padFor(h, at(10, 36))).toBe('snare')
+    expect(isPadNote(h, at(10, 37))).toBe(true)
+    expect(isPadNote(h, at(1, 37))).toBe(false)
+    expect(padsLikeKeys(h)).toBe(false)
+  })
+
+  it('never takes a piano key for a pad when both send on one channel', () => {
+    const h = setPads(DEFAULT_HARDWARE, 0, mixed, 1)
+    expect(padsLikeKeys(h)).toBe(true)
+    expect(isPadNote(h, at(1, 48))).toBe(false)
+    expect(padFor(h, at(1, 44))).toBe('kick')
+  })
+
+  it('sets the banks one at a time, and frees a pad from its old job', () => {
+    const both = setPads(setPads(DEFAULT_HARDWARE, 0, drums, 1), 1, [{ channel: 10, number: 48 }], 1)
+    expect(both.pads[0]).toEqual(drums[0])
+    expect(both.pads[8]).toEqual({ channel: 10, number: 48 })
+    expect(padFor(both, at(10, 48))).toBe('rim')
+    const given = givePad({ ...both, mappings: [{ id: 's', action: 'stop', trigger: { source: 'midi', type: 'note', channel: 10, number: 37 } }] }, drums[0], 'cowbell')
+    expect(padFor(given, at(10, 37))).toBe('cowbell')
+    expect(sanitizeHardware(JSON.parse(JSON.stringify(given)))).toEqual(given)
+    expect(sanitizeHardware({ pads: [{ channel: 99, number: 1 }, 'x', { channel: 10, number: 36 }] }).pads).toEqual([null, null, { channel: 10, number: 36 }])
   })
 })

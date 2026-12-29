@@ -4,12 +4,15 @@ import {
   actionFor,
   applyCurve,
   describeTrigger,
+  isPadNote,
   padFor,
   parseMidi,
   type HardwareAction,
   type MidiEvent,
+  type PadSpot,
   type Trigger
 } from '@shared/hardware'
+import type { InstrumentId } from '@shared/kit'
 import { usePerformance } from '../audio/PerformanceContext'
 import { useLibrary } from '../setlist/LibraryContext'
 import { ClockOut } from './clockOut'
@@ -29,6 +32,8 @@ export interface Activity {
   at: number
 }
 
+export type PadListener = (pad: PadSpot, drum: InstrumentId | null, velocity: number) => void
+
 interface HardwareValue {
   status: MidiStatus
   devices: MidiDevice[]
@@ -43,10 +48,12 @@ interface HardwareValue {
   perform(action: HardwareAction): void
   /**
    * Sends notes, pedals, wheels, faders and knobs to a page being played, in place of the
-   * drums. Mapped controls still act, and a channel set aside for pads still
-   * plays the drums. Returns a function that ends it.
+   * drums. Mapped controls still act, and drum pads that can be told apart from
+   * the keys still play the drums. Returns a function that ends it.
    */
   playNotes(listener: (e: MidiEvent, velocity: number) => void): () => void
+  /** Hears every pad hit, with the drum it played. Returns a function that ends it. */
+  onPad(listener: PadListener): () => void
   /** For the stage's key handler: true if a key mapping handled the key. */
   handleKey(e: KeyboardEvent): boolean
 }
@@ -74,6 +81,7 @@ export function HardwareProvider({ children }: { children: ReactNode }) {
   const [learning, setLearning] = useState<string | null>(null)
   const learnResolve = useRef<((t: Trigger | null) => void) | null>(null)
   const matcher = useRef(new MidiMatcher())
+  const padListeners = useRef(new Set<PadListener>())
   const player = useRef<((e: MidiEvent, velocity: number) => void) | null>(null)
 
   // Everything a message handler needs, read at the moment the message arrives.
@@ -154,12 +162,14 @@ export function HardwareProvider({ children }: { children: ReactNode }) {
       if (!h) return
       const action = fired ? actionFor(h.mappings, fired) : null
       if (action) return perform(action)
-      if (player.current && (h.padChannel === null || e.channel !== h.padChannel)) {
+      if (player.current && !isPadNote(h, e)) {
         return player.current(e, applyCurve(e.value, h.velocityCurve))
       }
       const pad = padFor(h, e)
       const engine = live.current.perf?.engine
-      if (pad && engine) engine.trigger(pad, engine.now() + 0.002, { velocity: applyCurve(e.value, h.velocityCurve), bus: 'drums' })
+      const velocity = applyCurve(e.value, h.velocityCurve)
+      if (pad && engine) engine.trigger(pad, engine.now() + 0.002, { velocity, bus: 'drums' })
+      if (e.type === 'noteon') for (const l of padListeners.current) l({ channel: e.channel, number: e.number }, pad, velocity)
     },
     [finishLearn, perform]
   )
@@ -285,9 +295,14 @@ export function HardwareProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  const onPad = useCallback((listener: PadListener) => {
+    padListeners.current.add(listener)
+    return () => void padListeners.current.delete(listener)
+  }, [])
+
   const value = useMemo<HardwareValue>(
-    () => ({ status, devices, outputs, activity, learning, learn, cancelLearn: () => finishLearn(null), perform, handleKey, playNotes }),
-    [status, devices, outputs, activity, learning, learn, finishLearn, perform, handleKey, playNotes]
+    () => ({ status, devices, outputs, activity, learning, learn, cancelLearn: () => finishLearn(null), perform, handleKey, playNotes, onPad }),
+    [status, devices, outputs, activity, learning, learn, finishLearn, perform, handleKey, playNotes, onPad]
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

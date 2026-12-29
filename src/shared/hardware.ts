@@ -52,6 +52,21 @@ export interface Mapping {
 export type VelocityCurve = 'soft' | 'linear' | 'hard'
 export const VELOCITY_CURVES: readonly VelocityCurve[] = ['soft', 'linear', 'hard']
 
+/** What one real pad sends. */
+export interface PadSpot {
+  channel: number
+  number: number
+}
+export const PAD_BANK = 8
+export const MOST_PADS = PAD_BANK * 2
+/** The channel every drum machine and pad uses, unless told otherwise. */
+const DRUM_CHANNEL = 10
+/** What pads play when they are first set up: a whole kit under eight fingers, and the rest on the second bank. */
+export const PAD_LAYOUT: readonly InstrumentId[] = [
+  'kick', 'snare', 'hatClosed', 'hatOpen', 'tomHigh', 'tomMid', 'tomFloor', 'crash',
+  'rim', 'hatPedal', 'ride', 'crash2', 'splash', 'cowbell', 'tambourine', 'shaker'
+]
+
 export interface HardwareSettings {
   /** Listen to MIDI devices at all. */
   midiEnabled: boolean
@@ -61,6 +76,10 @@ export interface HardwareSettings {
   padChannel: number | null
   /** MIDI note → drum. */
   padMap: Record<string, InstrumentId>
+  /** The player's own pads in the order they sit, two banks of eight, found by hitting them. */
+  pads: (PadSpot | null)[]
+  /** The channel the piano keys beside those pads send on, or null if there are none. */
+  keysChannel: number | null
   velocityCurve: VelocityCurve
   mappings: Mapping[]
   /** MIDI outputs that get Levora's tempo, by name. */
@@ -99,6 +118,8 @@ export const DEFAULT_HARDWARE: HardwareSettings = {
   padsEnabled: true,
   padChannel: null,
   padMap: GM_PAD_MAP,
+  pads: [],
+  keysChannel: null,
   velocityCurve: 'linear',
   mappings: [],
   clockTo: []
@@ -185,6 +206,35 @@ export function padFor(h: HardwareSettings, e: MidiEvent): InstrumentId | null {
   return h.padMap[String(e.number)] ?? null
 }
 
+export const samePad = (a: PadSpot | null | undefined, b: PadSpot): boolean => !!a && a.channel === b.channel && a.number === b.number
+
+/**
+ * Whether a note comes from a drum pad and not a piano key, so pads can stay drums while the keys
+ * are played. Pads that send exactly what the keys send cannot be told apart, and count as keys.
+ */
+export function isPadNote(h: HardwareSettings, e: MidiEvent): boolean {
+  if (!h.padsEnabled || (e.type !== 'noteon' && e.type !== 'noteoff')) return false
+  if (h.padChannel !== null) return e.channel === h.padChannel
+  if (h.keysChannel === e.channel) return false
+  return e.channel === DRUM_CHANNEL || h.pads.some((p) => samePad(p, e))
+}
+/** Whether any of the player's pads send what the keys send. */
+export const padsLikeKeys = (h: HardwareSettings): boolean => h.keysChannel !== null && h.pads.some((p) => p?.channel === h.keysChannel)
+
+/** Keeps the pads found for one bank, in order, and gives each its drum. */
+export function setPads(h: HardwareSettings, bank: number, found: readonly PadSpot[], keysChannel: number | null): HardwareSettings {
+  const from = bank * PAD_BANK
+  const pads = Array.from({ length: MOST_PADS }, (_, i) => (i >= from && i < from + PAD_BANK ? found[i - from] ?? null : h.pads[i] ?? null))
+  const padMap = { ...h.padMap }
+  found.forEach((p, i) => { padMap[String(p.number)] = PAD_LAYOUT[from + i] })
+  return { ...h, padsEnabled: true, pads, padMap, keysChannel }
+}
+/** Gives a pad a drum, in place of whatever it did. */
+export function givePad(h: HardwareSettings, pad: PadSpot, drum: InstrumentId): HardwareSettings {
+  const trigger: MidiTrigger = { source: 'midi', type: 'note', ...pad }
+  return { ...h, padsEnabled: true, padMap: { ...h.padMap, [String(pad.number)]: drum }, mappings: h.mappings.filter((m) => !sameTrigger(m.trigger, trigger)) }
+}
+
 /** MIDI velocity (1–127) to 0–1 through the chosen curve. */
 export function applyCurve(value: number, curve: VelocityCurve): number {
   const v = Math.min(1, Math.max(0, value / 127))
@@ -225,6 +275,13 @@ export function sanitizeHardware(input: unknown, base: HardwareSettings = DEFAUL
   if (typeof s.midiEnabled === 'boolean') out.midiEnabled = s.midiEnabled
   if (typeof s.padsEnabled === 'boolean') out.padsEnabled = s.padsEnabled
   if ('padChannel' in s) out.padChannel = channelOrAny(s.padChannel, base.padChannel)
+  if ('keysChannel' in s) out.keysChannel = channelOrAny(s.keysChannel, base.keysChannel)
+  if (Array.isArray(s.pads)) {
+    out.pads = s.pads.slice(0, MOST_PADS).map((p) => {
+      const { channel, number } = obj(p)
+      return midiNumber(number) && typeof channel === 'number' && channelOrAny(channel, null) !== null ? { channel, number } : null
+    })
+  }
   if (VELOCITY_CURVES.includes(s.velocityCurve as VelocityCurve)) out.velocityCurve = s.velocityCurve as VelocityCurve
   if (s.padMap && typeof s.padMap === 'object') {
     const map: Record<string, InstrumentId> = {}

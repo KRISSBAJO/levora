@@ -57,3 +57,20 @@
 @media(max-height:900px){.ds{padding-block:12px;gap:10px}.ds-main{min-height:370px}.ds-pads{gap:7px}.ds-pads button{min-height:74px;padding-block:5px;gap:2px}.ds-pads .drum-picture{width:54px}}
 @media(max-height:800px){.ds-panel.mus-panel{gap:8px;padding:11px 14px}.ds-panel>header .drum-picture{width:54px;padding:4px}.ds-panel h2{font-size:18px}.ds-hits button{min-height:40px}.ds-panel .mus-tabs button{min-height:34px}.ds-slide{gap:0}.ds-slide>div{min-height:22px}.ds input[type=range]{height:23px}}
 @container(max-width:900px){.ds-title p{display:none}}
+
+/* The player's own pads, over the stage. Always dark, like it. */
+.ds-plug i{width:9px;height:9px;border-radius:50%;background:var(--line-strong)}.ds-plug[data-on=true] i{background:var(--ok);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 25%,transparent)}.ds-plug[aria-expanded=true]{border-color:var(--accent);color:var(--accent)}
+.pp{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;gap:13px;padding:clamp(14px,1.8cqw,24px);background:linear-gradient(160deg,#1c130dfa,#0e0a08fa);color:#fff;outline:none;animation:mus-in .2s ease-out}
+.pp header{display:flex;align-items:center;gap:14px}.pp header>div:first-child{flex:1;min-width:0}.pp small{font-size:13px;font-weight:650;color:#ffc67b}.pp h2{font-size:clamp(21px,2.5cqw,32px);line-height:1.15;font-weight:730;letter-spacing:-.03em}
+.pp .mus-segments{background:#ffffff14}.pp .mus-segments button{min-width:44px;color:#ffffffb8}.pp .mus-segments [aria-checked=true]{background:#ffbb69;color:#251407}
+.pp-close{width:44px;height:44px;flex:none;border-radius:50%;font-size:23px;background:#ffffff14}.pp-close:hover{background:#ffffff2b}
+.pp-pads{flex:1;min-height:0;display:grid;grid-template:1fr 1fr/repeat(4,minmax(0,1fr));gap:clamp(8px,1.1cqw,14px)}.pp-pads[data-waiting=true]{opacity:.4}
+.pp-pads button{position:relative;min-width:0;min-height:84px;display:grid;grid-template-rows:minmax(0,1fr) auto;justify-items:center;align-items:center;gap:3px;padding:10px 6px 9px;border-radius:15px;background:linear-gradient(170deg,#3b3634,#292423);box-shadow:inset 0 1px #ffffff26,inset 0 0 0 1px #ffffff1a,0 4px 10px #0007;transition:transform .07s,box-shadow .12s}
+.pp-pads button:hover:enabled{box-shadow:inset 0 0 0 2px #ffffff52}.ds .pp-pads button:disabled{opacity:1}
+.pp-pads b{position:absolute;top:8px;left:11px;font-size:13px;color:#ffffffa6}.pp-pads span{max-width:100%;min-height:19px;font-size:14px;font-weight:680;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pp-pads .drum-picture{width:auto;height:100%;max-width:100%;max-height:96px}
+.pp-pads [aria-pressed=true]{box-shadow:inset 0 0 0 3px #ffbb69,0 0 24px #ff9d4a47}.pp-pads button[data-lit=true]{transform:scale(.965);background:linear-gradient(170deg,#ffc67b,#f09a48);color:#251407;box-shadow:0 0 34px #ff9d4a8c}.pp-pads [data-lit=true] b{color:#251407}
+.pp-pads [data-next=true]{animation:pp-next 1s ease-in-out infinite alternate}@keyframes pp-next{from{box-shadow:inset 0 0 0 2px #ffbb6980}to{box-shadow:inset 0 0 0 4px #ffbb69,0 0 34px #ff9d4a80}}
+.pp footer{display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-height:46px}.pp footer p{flex:1 1 260px;font-size:14px;line-height:1.45;color:#ffffffcf}.pp footer button{min-height:46px;padding:0 20px;border-radius:999px;font-size:14.5px;font-weight:700;background:#ffffff17}.pp footer button:hover{background:#ffffff2b}
+.pp footer .pp-go{display:inline-flex;align-items:center;gap:10px;color:#241307;background:linear-gradient(105deg,#ffc478,#ffab55)}.pp footer .pp-go:hover{background:#ffd193}
+@container(max-width:760px){.ds-stage:has(.pp){height:440px}}
+@media(prefers-reduced-motion:reduce){.pp-pads [data-next=true]{animation:none;box-shadow:inset 0 0 0 4px #ffbb69}}

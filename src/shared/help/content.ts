@@ -718,7 +718,7 @@ export const GUIDES: HelpGuide[] = [
         blocks: [
           {
             kind: 'p',
-            text: 'Plug in a MIDI keyboard and tap "Connect a keyboard". While Keys Studio is open it plays the keys, with its wheels, sustain pedal and expression pedal, and its first four program buttons change the scene; on other screens it goes back to playing the drums. Controls you mapped still work, and Panic silences your playing too.'
+            text: 'Plug in a MIDI keyboard and tap "Connect a keyboard". While Keys Studio is open it plays the keys, with its wheels, sustain pedal and expression pedal, and its first four program buttons change the scene; on other screens it goes back to playing the drums. Its drum pads stay drums all the time, as long as they send on another channel than the keys: Drum Studio › Pads finds out for you. Controls you mapped still work, and Panic silences your playing too.'
           }
         ]
       }
@@ -737,6 +737,23 @@ export const GUIDES: HelpGuide[] = [
           {
             kind: 'p',
             text: 'Tap a drum on the kit, or one of the 16 pictures under it, to hear it and choose it. The letter on each picture plays it from the keyboard. Soft, Medium and Hard let you hear the drum at each strength. Under Shape, set its pitch, loudness, side (left or right) and ring. The arrow beside a setting puts it back. The kit you choose here is the one your band plays.'
+          }
+        ]
+      },
+      {
+        heading: 'Real drum pads',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              'Plug in your pads, or a keyboard that has them. In Drum Studio press "Connect pads", then "Set up my pads".',
+              'Hit each pad once as its picture lights up, then press any piano key. Pad 1 becomes the kick, pad 2 the snare, and so on.',
+              'To change one, hit the pad, then tap the drum you want in the row below.'
+            ]
+          },
+          {
+            kind: 'tip',
+            text: 'If a pad does nothing, it may be sending controls instead of notes: press the CC button beside the pads. If Levora says your pads send the same notes as your keys, choose another program on the keyboard. On an Akai MPK mini, hold PROG SELECT and hit pad 2, then set up again.'
           }
         ]
       },
