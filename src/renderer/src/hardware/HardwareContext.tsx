@@ -42,7 +42,7 @@ interface HardwareValue {
   cancelLearn(): void
   perform(action: HardwareAction): void
   /**
-   * Sends notes and the sustain pedal to a page being played, in place of the
+   * Sends notes, pedals, wheels, faders and knobs to a page being played, in place of the
    * drums. Mapped controls still act, and a channel set aside for pads still
    * plays the drums. Returns a function that ends it.
    */
@@ -61,9 +61,6 @@ const RESERVED_KEYS = new Set(['Escape', 'Tab', 'Shift', 'Control', 'Alt', 'Meta
  * pedals type keys). Panic and Stop act at once, like the on-screen buttons;
  * everything else goes through the stage, so the lock still protects it.
  */
-/** Controllers that belong to whoever is playing: vibrato, expression, sustain, brightness. */
-const PLAYED = [1, 11, 64, 74]
-
 export function HardwareProvider({ children }: { children: ReactNode }) {
   const perf = usePerformance()
   const lib = useLibrary()
@@ -158,7 +155,7 @@ export function HardwareProvider({ children }: { children: ReactNode }) {
       const action = fired ? actionFor(h.mappings, fired) : null
       if (action) return perform(action)
       if (player.current && (h.padChannel === null || e.channel !== h.padChannel)) {
-        if (e.type !== 'cc' || PLAYED.includes(e.number)) return player.current(e, applyCurve(e.value, h.velocityCurve))
+        return player.current(e, applyCurve(e.value, h.velocityCurve))
       }
       const pad = padFor(h, e)
       const engine = live.current.perf?.engine

@@ -43,7 +43,7 @@ export function loudnessAt(key: ConcertKey, velocity: number): number {
 }
 
 /** Beside the other sounds: as loud as the other piano at a medium touch. */
-const LEVEL = 0.335
+export const CONCERT_LEVEL = 0.335
 
 export function playConcert(ctx: BaseAudioContext, bank: ConcertBank, dest: AudioNode, midi: number, velocity: number, start: number,
   letGo: (gain: GainNode, src: AudioBufferSourceNode, fall: number, delay?: number) => void): LiveVoice | null {
@@ -58,7 +58,7 @@ export function playConcert(ctx: BaseAudioContext, bank: ConcertBank, dest: Audi
   src.loopStart = at + tail
   src.loopEnd = at + end
   const gain = ctx.createGain()
-  gain.gain.setValueAtTime(LEVEL * 10 ** ((loudnessAt(key, velocity) - stored) / 20), start)
+  gain.gain.setValueAtTime(CONCERT_LEVEL * 10 ** ((loudnessAt(key, velocity) - stored) / 20), start)
   // Once it goes round, it dies away at the speed the string did.
   gain.gain.setTargetAtTime(0, start + tail / rate, 1 / (fade * rate))
   src.connect(gain).connect(dest)

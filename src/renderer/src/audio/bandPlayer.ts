@@ -79,6 +79,14 @@ export class BandPlayer {
     for (const l of this.muteListeners) l()
   }
 
+  private keysTaken = false
+  /** Someone else has the keys part: the band's own keyboardist rests. */
+  takeKeys(taken: boolean): void {
+    if (taken === this.keysTaken) return
+    this.keysTaken = taken
+    if (taken) this.onSilence?.('keys')
+  }
+
   subscribeMutes = (l: () => void): (() => void) => {
     this.muteListeners.add(l)
     return () => this.muteListeners.delete(l)
@@ -144,7 +152,7 @@ export class BandPlayer {
     }
     const from = state.beat - 1
     return this.bar
-      .filter((n) => n.at >= from - 1e-9 && n.at < from + 1 - 1e-9 && !this.muted.has(n.instrument === 'hand' ? 'percussion' : n.instrument))
+      .filter((n) => n.at >= from - 1e-9 && n.at < from + 1 - 1e-9 && !(this.keysTaken && n.instrument === 'keys') && !this.muted.has(n.instrument === 'hand' ? 'percussion' : n.instrument))
       .map((n) => ({ ...n, at: n.at - from }))
   }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { LiveKeys, chordPads, hands, majorHome, nameChord, sameChord } from '../../src/shared/band/handKeys'
+import { LiveKeys, chordPads, hands, majorHome, nameChord, pedalLift, sameChord } from '../../src/shared/band/handKeys'
 import { parseChord } from '../../src/shared/band/harmony'
 
 describe('One-finger chords', () => {
@@ -72,6 +72,29 @@ describe('Held keys', () => {
     expect(sounding.size).toBe(1)
     keys.up('midi', 64)
     expect(sounding.size).toBe(0)
+  })
+
+  it('half a pedal rests the dampers on strings, and stops or holds other sounds', () => {
+    const damped: number[] = []
+    const ended: string[] = []
+    const keys = new LiveKeys((midi) => midi < 70 ? { release: () => ended.push('piano'), damp: (l) => damped.push(l) } : { release: () => ended.push('organ') })
+    keys.lift = 0.7
+    for (const m of [60, 72]) { keys.down('midi', m, 0.7); keys.up('midi', m) }
+    expect([damped, ended]).toEqual([[0.7], []])
+    keys.lift = 0.3
+    expect([damped, ended]).toEqual([[0.7, 0.3], ['organ']])
+    // Pressed again before it has gone: the string is caught.
+    keys.lift = 1
+    expect(damped.at(-1)).toBe(1)
+    keys.down('midi', 64, 0.7)
+    keys.lift = 0
+    expect(ended).toEqual(['organ', 'piano'])
+    expect(keys.playing).toEqual([64])
+  })
+
+  it('an on-off pedal is always fully up or fully down', () => {
+    expect([0, 0.2, 1, 127 / 127].map(pedalLift)).toEqual([0, 0, 1, 1])
+    expect(pedalLift(0.475)).toBeCloseTo(0.5)
   })
 
   it('striking a ringing key again does not pile notes up', () => {

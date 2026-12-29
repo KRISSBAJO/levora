@@ -52,10 +52,10 @@ describe('movement', () => {
 })
 
 describe('sounds', () => {
-  it('has 30 ready to play, all different, on every shelf', () => {
-    expect(READY).toHaveLength(30)
-    for (const key of ['id', 'name'] as const) expect(new Set(READY.map((s) => s[key])).size).toBe(30)
-    expect(new Set(READY.map((s) => JSON.stringify(s.scene.layers))).size).toBe(30)
+  it('has 38 ready to play, all different, on every shelf', () => {
+    expect(READY).toHaveLength(38)
+    for (const key of ['id', 'name'] as const) expect(new Set(READY.map((s) => s[key])).size).toBe(38)
+    expect(new Set(READY.map((s) => JSON.stringify(s.scene.layers))).size).toBe(38)
     for (const s of SHELVES) expect(READY.filter((r) => r.shelf === s).length).toBeGreaterThanOrEqual(4)
     // Something sounds in both hands even with the knob down.
     for (const r of READY) for (const hand of ['low', 'high']) expect(r.scene.layers.some((l) => l && !l.rise && (l.zone === 'all' || l.zone === hand)), r.name).toBe(true)

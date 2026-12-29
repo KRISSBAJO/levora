@@ -4,9 +4,13 @@
  * knob's tone; the organ's rotary speaker; and the two wheels that bend and
  * shake every note at once.
  */
+import type { HandLayer } from '@shared/band/handPanel'
 import { moveAt, type MoveId } from '@shared/band/handPlay'
 import { reverbImpulse } from './mixerGraph'
 import { RotarySpeaker } from './organVoice'
+import { isSynth, madeShape, type Shape, type SynthId } from '@shared/band/synthPatches'
+import { SynthLayer, synthReady, type SynthNote } from './synthVoice'
+import { StringRing, stringsReady } from './concertTouch'
 
 export interface LayerSetup {
   level: number
@@ -15,15 +19,32 @@ export interface LayerSetup {
   width: number
   warmth: number
   move: MoveId
+  /** The dials that shape the sound itself. */
+  shape?: Shape
+  /** How bright, 0–1, for sounds that do not see to it themselves. */
+  bright?: number
 }
 export const PLAIN_LAYER: LayerSetup = { level: 1, space: 0, echo: 0, width: 0, warmth: 0, move: 'still' }
+
+/** A layer of a scene, as the rig needs it. */
+export const setupOf = (l: HandLayer | null, level: number): LayerSetup => (l ? {
+  level, space: l.space, echo: l.echo, width: l.width, warmth: l.warmth, move: l.move,
+  shape: { bright: l.bright, attack: l.attack, release: l.release, glide: l.glide },
+  bright: isSynth(l.sound) ? 0.5 : l.bright
+} : PLAIN_LAYER)
 
 export interface HandSettings {
   level: number
   knob: number
   bend: number
   mod: number
+  /** The expression pedal. */
   pedal: number
+  /** The sustain pedal: how far it holds the dampers off, 0–1. */
+  lift: number
+  /** How much the grand's free strings sing along, and how much of its keys and pedal is heard; 0.5 as recorded. */
+  strings: number
+  noise: number
   /** Seconds between echoes. */
   echo: number
   scene: string
@@ -68,8 +89,13 @@ export class HandRig {
   private echoes: DelayNode[]
   private drift: OscillatorNode
   private lfo: OscillatorNode
+  /** What the concert grand plays, for its other strings to answer. */
+  private struck: GainNode
+  private ring: StringRing | null = null
+  private asked = false
+  private closed = false
 
-  constructor(private ctx: BaseAudioContext, keys: AudioNode, organ: AudioNode, s: HandSettings) {
+  constructor(private ctx: BaseAudioContext, keys: AudioNode, organ: AudioNode, private s: HandSettings) {
     this.scene = s.scene
     this.setups.set(s.scene, s.layers)
     const filter = (): BiquadFilterNode => {
@@ -84,6 +110,7 @@ export class HandRig {
       if (to) g.connect(to)
       return g
     }
+    this.struck = gain(1)
     this.tone = { keys: filter(), organ: filter() }
     this.out = [gain(loudness(s), keys), gain(loudness(s), organ)]
     this.tone.keys.connect(this.out[0])
@@ -134,10 +161,35 @@ export class HandRig {
     this.drift.frequency.value = 0.55
     this.drift.start()
     this.apply(s)
+    void synthReady(ctx)
+  }
+
+  /** Lets the grand's free strings sound, once the model for them is there. */
+  sing(): void {
+    if (this.asked) return
+    this.asked = true
+    void stringsReady(this.ctx).then((ok) => {
+      if (ok && !this.closed) this.ring = new StringRing(this.ctx, this.struck, this.tone.keys, this.s.strings, this.s.lift)
+    })
+  }
+  /** Frees the string of a key until the returned function is called. */
+  hold(midi: number): () => void {
+    const ring = this.ring
+    ring?.key(midi, true)
+    return () => ring?.key(midi, false)
+  }
+  /** Past the layers: for sounds of the piano itself, not of a note. */
+  get body(): AudioNode {
+    return this.tone.keys
+  }
+  lift(lift: number): void {
+    this.ring?.lift(lift)
   }
 
   apply(s: HandSettings): void {
     const t = this.ctx.currentTime
+    this.s = s
+    this.ring?.level(s.strings, t)
     for (const g of this.out) g.gain.setTargetAtTime(loudness(s), t, 0.02)
     for (const f of [this.tone.keys, this.tone.organ]) f.frequency.setTargetAtTime(cutoff(s.knob), t, 0.03)
     for (const d of this.echoes) d.delayTime.setTargetAtTime(s.echo, t, 0.05)
@@ -158,18 +210,22 @@ export class HandRig {
   }
 
   /** Where a note of a layer goes in, and what to call when it has ended. */
-  open(layer: number, organ: boolean, scene = this.scene): { input: AudioNode; done(): void } {
+  open(layer: number, organ: boolean, scene = this.scene, midi?: number): { input: AudioNode; strings: AudioNode; shape?: Shape; from: number | null; synth(id: SynthId, midi: number, velocity: number, time: number, ended: () => void): SynthNote | null; done(): void } {
     const key = `${layer}${organ ? 'o' : 'k'}/${scene}`
     let c = this.chains.get(key)
     if (!c) {
       const setup = this.setups.get(scene)?.[layer] ?? this.setups.get(this.scene)?.[layer] ?? PLAIN_LAYER
-      c = new Chain(this.ctx, setup, organ ? this.tone.organ : this.tone.keys, this.space, this.echo, this.drift)
+      c = new Chain(this.ctx, setup, organ ? this.tone.organ : this.tone.keys, this.space, this.echo, this.drift, this.struck)
       this.chains.set(key, c)
     }
     const chain = c
     chain.notes++
     return {
       input: chain.input,
+      strings: chain.strings,
+      shape: chain.shape,
+      from: midi === undefined ? null : chain.after(midi),
+      synth: (id, ...note) => chain.synth(id, (p) => this.tune([p], false))?.on(...note) ?? null,
       done: () => {
         chain.notes--
         if (!chain.notes && scene !== this.scene && this.chains.get(key) === chain) this.drop(key, chain)
@@ -208,8 +264,9 @@ export class HandRig {
   }
 
   /** Stop: reverb and echoes end here too, not some seconds later. */
-  close(fade = 0.012): void {
-    const t = this.ctx.currentTime
+  close(fade = 0.012, at = 0): void {
+    const t = Math.max(at, this.ctx.currentTime)
+    this.closed = true
     for (const g of this.out) {
       g.gain.cancelScheduledValues(t)
       g.gain.setValueAtTime(g.gain.value, t)
@@ -220,8 +277,9 @@ export class HandRig {
       for (const c of this.chains.values()) c.close()
       this.chains.clear()
       this.rotary.close()
+      this.ring?.close()
       for (const n of [...this.out, ...this.echoes, this.space, this.echo]) n.disconnect()
-    }, fade * 1000 + 120)
+    }, (t - this.ctx.currentTime + fade) * 1000 + 120)
   }
 }
 
@@ -241,19 +299,28 @@ function saturation(): Float32Array<ArrayBuffer> {
 /** One layer of one scene. */
 class Chain {
   readonly input: GainNode
+  /** On to the free strings, as loud as the layer. */
+  readonly strings: GainNode
   notes = 0
   private dry: GainNode
+  private dark: BiquadFilterNode
+  private shine: BiquadFilterNode
+  private last: number | null = null
   private warm: GainNode
   private sweep: BiquadFilterNode
   private mover: GainNode
   private pan: StereoPannerNode
   private sends: { space: GainNode; echo: GainNode; width: GainNode }
   private depth: GainNode[]
+  private synths = new Map<SynthId, { layer: SynthLayer; untune(): void }>()
   private nodes: AudioNode[]
+  private warmth: WaveShaperNode
+  private warmOn = false
+  private wideOn = false
   private setup: LayerSetup
   private moving = false
 
-  constructor(private ctx: BaseAudioContext, s: LayerSetup, out: AudioNode, space: AudioNode, echo: AudioNode, private drift: OscillatorNode) {
+  constructor(private ctx: BaseAudioContext, s: LayerSetup, out: AudioNode, space: AudioNode, echo: AudioNode, private drift: OscillatorNode, struck: AudioNode) {
     this.setup = s
     const gain = (v: number): GainNode => {
       const g = ctx.createGain()
@@ -261,6 +328,8 @@ class Chain {
       return g
     }
     this.input = gain(fader(s.level))
+    this.strings = gain(fader(s.level))
+    this.strings.connect(struck)
     this.dry = gain(1 - s.warmth)
     this.warm = gain(s.warmth)
     const shaper = ctx.createWaveShaper()
@@ -278,14 +347,22 @@ class Chain {
     this.sweep.frequency.value = 20000
     this.mover = gain(1)
     this.pan = ctx.createStereoPanner()
-    this.input.connect(this.dry).connect(this.sweep)
-    this.input.connect(shaper).connect(body).connect(soft).connect(this.warm).connect(this.sweep)
+    this.dark = ctx.createBiquadFilter()
+    this.dark.Q.value = 0
+    this.dark.frequency.value = darkness(s.bright)
+    this.shine = ctx.createBiquadFilter()
+    this.shine.type = 'highshelf'
+    this.shine.frequency.value = 2400
+    this.shine.gain.value = shininess(s.bright)
+    this.input.connect(this.dark).connect(this.shine)
+    this.shine.connect(this.dry).connect(this.sweep)
+    shaper.connect(body).connect(soft).connect(this.warm).connect(this.sweep)
+    this.warmth = shaper
     this.sweep.connect(this.mover).connect(this.pan).connect(out)
     this.sends = { space: gain(send(s.space)), echo: gain(send(s.echo)), width: gain(s.width * 0.75) }
     this.pan.connect(this.sends.space).connect(space)
     this.pan.connect(this.sends.echo).connect(echo)
     // Two slowly wandering copies, one on each side.
-    this.pan.connect(this.sends.width)
     this.depth = []
     const sides = [-1, 1].flatMap((side) => {
       const d = ctx.createDelay(0.06)
@@ -298,21 +375,58 @@ class Chain {
       this.sends.width.connect(d).connect(p).connect(out)
       return [d, p]
     })
-    this.nodes = [this.input, this.dry, this.warm, shaper, body, soft, this.sweep, this.mover, this.pan, ...Object.values(this.sends), ...this.depth, ...sides]
+    this.nodes = [this.input, this.dark, this.shine, this.strings, this.dry, this.warm, shaper, body, soft, this.sweep, this.mover, this.pan, ...Object.values(this.sends), ...this.depth, ...sides]
+    this.wake(s)
+  }
+
+  /** Warmth and width run from when they are first turned up: with eight layers it adds up. */
+  private wake(s: LayerSetup): void {
+    if (s.warmth > 0 && !this.warmOn) {
+      this.warmOn = true
+      this.shine.connect(this.warmth)
+    }
+    if (s.width > 0 && !this.wideOn) {
+      this.wideOn = true
+      this.pan.connect(this.sends.width)
+    }
   }
 
   set(s: LayerSetup, t: number): void {
+    this.wake(s)
     const was = this.setup
     this.setup = s
+    if (s.shape && s.shape !== was.shape) for (const x of this.synths.values()) x.layer.shape(s.shape)
     const go = (p: AudioParam, v: number): void => { p.setTargetAtTime(v, t, 0.02) }
     go(this.input.gain, fader(s.level))
+    go(this.strings.gain, fader(s.level))
     if (s === was) return
+    go(this.dark.frequency, darkness(s.bright))
+    go(this.shine.gain, shininess(s.bright))
     go(this.dry.gain, 1 - s.warmth)
     go(this.warm.gain, s.warmth)
     go(this.sends.space.gain, send(s.space))
     go(this.sends.echo.gain, send(s.echo))
     go(this.sends.width.gain, s.width * 0.75)
     if (s.move !== was.move) this.rest()
+  }
+
+  get shape(): Shape | undefined {
+    return this.setup.shape
+  }
+  /** The note before this one, for a slide. */
+  after(midi: number): number | null {
+    const was = this.last
+    this.last = midi
+    return was
+  }
+
+  /** The synth playing one sound in this layer, or null until the engine for it is there. */
+  synth(id: SynthId, tune: (p: AudioParam) => () => void): SynthLayer | null {
+    const known = this.synths.get(id)
+    if (known) return known.layer
+    const layer = SynthLayer.at(this.ctx, id, this.setup.shape ?? madeShape(id), this.input)
+    if (layer) this.synths.set(id, { layer, untune: tune(layer.cents) })
+    return layer
   }
 
   move(b: HandBeat): void {
@@ -344,6 +458,11 @@ class Chain {
   }
 
   close(): void {
+    for (const x of this.synths.values()) {
+      x.untune()
+      x.layer.close()
+    }
+    this.synths.clear()
     for (const d of this.depth) {
       try {
         this.drift.disconnect(d)
@@ -357,6 +476,9 @@ class Chain {
 
 /** A fader that sounds even along its length. */
 const fader = (level = 0): number => level ** 1.6
+/** Half way round, both let everything through. */
+const darkness = (bright = 0.5): number => (bright >= 0.5 ? 20000 : 20000 * 2 ** ((bright - 0.5) * 11.4))
+const shininess = (bright = 0.5): number => Math.max(0, bright - 0.5) * 22
 const send = (v: number): number => v ** 1.5
 /** Open from about two thirds up; closing to something heard through a wall. */
 export const cutoff = (knob: number): number => Math.min(20000, 650 * 2 ** (knob * 7.2))

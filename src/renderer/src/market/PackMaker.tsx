@@ -1,3 +1,4 @@
+import { hasOwnSounds } from '@shared/band/handPart'
 import { useMemo, useState, type ReactNode } from 'react'
 import { readPanel, type MySound } from '@shared/band/handPanel'
 import { kitSampleIds } from '@shared/kit'
@@ -13,7 +14,7 @@ const MAKER = 'levora.packMaker'
 const tail = (id: string): string => id.split(':').pop()!
 function mySounds(): MySound[] {
   try {
-    return readPanel(JSON.parse(localStorage.getItem(KEYS_STORE) ?? '{}')).mine
+    return readPanel(JSON.parse(localStorage.getItem(KEYS_STORE) ?? '{}')).mine.filter((m) => !hasOwnSounds(m.scene))
   } catch {
     return []
   }

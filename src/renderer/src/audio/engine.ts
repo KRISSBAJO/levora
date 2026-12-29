@@ -1,3 +1,4 @@
+import { VoiceRoom, costOf } from './voiceRoom'
 import {loadStudio,layerFor,drumIndex,sampleNote,type StudioBank} from './studioBank'
 
 import {isSustained,isUnpitched} from '@shared/band/signature'
@@ -11,10 +12,14 @@ import { playKeysNote, type KeysNoteSpec, type KeysVoiceHandle } from './keysVoi
 import { playOrganNote, RotarySpeaker, type OrganNoteSpec } from './organVoice'
 import { HandRig, type HandBeat, type HandSettings, type LayerSetup } from './handRig'
 import { loadConcert, type ConcertBank } from './concertGrand'
+import { readyTake, type OwnSound, type ReadyTake } from './ownSound'
+import { isSynth } from '@shared/band/synthPatches'
+import { synthReady, type SynthNote } from './synthVoice'
+import { amount, keyUp, loadTouch, pedalNoise, stringUp, type Noise } from './concertTouch'
 import { HoldPad } from './holdPad'
 import type { SongKey } from '@shared/band/flow'
 import { playLiveNote, ring, type LiveVoice } from './liveVoice'
-import type { HandSound, Held } from '@shared/band/handKeys'
+import { holds, type HandSound, type Held } from '@shared/band/handKeys'
 import { playPercHit, prepareTalkingDrum, type PercHitSpec } from './percVoice'
 import { MixerGraph, type MixerLevels } from './mixerGraph'
 import { channelOf, defaultMixer, DEFAULT_ROUTING, type MixerSettings, type OutputPlan, type RoutingSettings } from '@shared/mixer'
@@ -65,6 +70,10 @@ export interface OutputDevice {
   deviceId: string
   label: string
 }
+
+/** Whose rig: the player's own hands, or a part recorded before. */
+type HandPlace = 'hand' | 'part'
+const AT_REST: HandSettings = { level: 1, knob: 0.7, bend: 0, mod: 0, pedal: 1, lift: 0, strings: 0.5, noise: 0.5, echo: 0.375, scene: '', layers: [] }
 
 /** A note the band's keys are about to play, for showing on a keyboard. */
 export interface KeyNote {
@@ -307,7 +316,7 @@ export class AudioEngine {
     this.sessionMix.clear()
     this.rotary = null
     this.pad = null
-    this.hand = null
+    this.rigs = {}
     this.lastClock = { audio: -1, wall: performance.now() }
 
     if (!this.bank.has(synthKey('kick'))) {
@@ -427,26 +436,36 @@ export class AudioEngine {
     for (const l of this.keyWatchers) l({ midi, delay, length: duration * 1000, melody })
   }
   private keysStopped(): void {
+    // Keys let go by Stop or Panic make no sound of their own.
+    this.hushed = true
     for (const l of this.keyWatchers) l(null)
+    this.hushed = false
   }
+  private hushed = false
 
   /* ---------- keys played by hand ---------- */
 
-  private hand: HandRig | null = null
+  private rigs: Partial<Record<HandPlace, HandRig>> = {}
   /** As last set, so a new audio device starts the same. */
-  private handSet: HandSettings = { level: 1, knob: 0.7, bend: 0, mod: 0, pedal: 1, echo: 0.375, scene: '', layers: [] }
+  private sets: Record<HandPlace, HandSettings> = { hand: { ...AT_REST }, part: { ...AT_REST } }
 
-  private handRig(ctx: AudioContext, graph: MixerGraph): HandRig {
-    return (this.hand ??= new HandRig(ctx, graph.strips.keys.input, graph.strips.organ.input, this.handSet))
+  /** Both players at the keys share it. */
+  private room = new VoiceRoom()
+  private handRig(ctx: AudioContext, graph: MixerGraph, who: HandPlace = 'hand'): HandRig {
+    return (this.rigs[who] ??= new HandRig(ctx, graph.strips.keys.input, graph.strips.organ.input, this.sets[who]))
   }
   /** Ends the reverb and echoes with the notes. The next key builds them again. */
   private endHand(fade?: number): void {
-    this.hand?.close(fade)
-    this.hand = null
+    this.endRig('hand', fade)
+    this.endRig('part', fade)
   }
-  private tuneHand(patch: Partial<HandSettings>): void {
-    Object.assign(this.handSet, patch)
-    this.hand?.apply(this.handSet)
+  private endRig(who: HandPlace, fade?: number, at?: number): void {
+    this.rigs[who]?.close(fade, at)
+    delete this.rigs[who]
+  }
+  private tuneHand(patch: Partial<HandSettings>, who: HandPlace = 'hand'): void {
+    Object.assign(this.sets[who], patch)
+    this.rigs[who]?.apply(this.sets[who])
   }
 
   /** Loudness of what is played by hand, 0–1.5, apart from the band. */
@@ -474,15 +493,74 @@ export class AudioEngine {
     this.tuneHand({ echo: Math.max(0.08, Math.min(1.5, echo)) })
   }
   moveHand(beat: HandBeat): void {
-    this.hand?.move(beat)
+    this.rigs.hand?.move(beat)
   }
   restHand(): void {
-    this.hand?.rest()
+    this.rigs.hand?.rest()
   }
   /** An expression pedal, 0–1. */
   setHandPedal(pedal: number): void {
     this.tuneHand({ pedal })
   }
+  /** How much the concert grand's strings answer each other, and how much of its keys and pedal is heard, 0–1. */
+  setHandTouch(strings: number, noise: number): void {
+    this.tuneHand({ strings, noise })
+  }
+  private pedals = 0
+  /** The sustain pedal, 0–1. With the concert grand in hand its own sound is heard too. */
+  setHandLift(lift: number, grand: boolean): void {
+    const was = this.sets.hand.lift
+    if (lift === was) return
+    this.sets.hand.lift = lift
+    this.rigs.hand?.lift(lift)
+    if (grand && this.rigs.hand && this.ctx?.state === 'running' && !was !== !lift) this.noise(pedalNoise(lift > 0, this.pedals++ >> 1), this.rigs.hand.body, this.sets.hand.noise)
+  }
+  /** One of the piano's small sounds. Stop and Panic end it like a note. */
+  private noise(n: Noise | null, dest: AudioNode, loud: number, delay = 0, done?: () => void): void {
+    const ctx = this.ctx
+    const gain = n ? n.gain * amount(loud) : 0
+    if (!n || !ctx || !this.touch || this.hushed || gain < 1e-5) return done?.()
+    const src = ctx.createBufferSource()
+    src.buffer = this.touch
+    src.playbackRate.value = n.rate
+    const g = ctx.createGain()
+    g.gain.value = gain
+    src.connect(g).connect(dest)
+    const at = ctx.currentTime + delay
+    src.start(at, n.clip[0], n.clip[1])
+    const entry: Voice = { src, gain: g, group: 'hand-keys', end: at + n.clip[1] / n.rate }
+    this.voices.add(entry)
+    src.onended = () => {
+      src.disconnect()
+      g.disconnect()
+      this.voices.delete(entry)
+      done?.()
+    }
+  }
+
+  /** A part played before, beside whoever is playing now, with sounds and wheels of its own. */
+  readonly part = {
+    now: (): number => this.now(),
+    playHand: (sound: HandSound, midi: number, velocity: number, delay?: number, layer?: number, scene?: string): Held => this.playHand(sound, midi, velocity, delay, layer, scene, 'part'),
+    moveHand: (beat: HandBeat): void => this.rigs.part?.move(beat),
+    restHand: (): void => this.rigs.part?.rest(),
+    tune: (patch: Partial<HandSettings>): void => this.tuneHand(patch, 'part')
+  }
+
+  private own: Map<string, ReadyTake[]> = new Map()
+  /** The player's own recordings, by sound. */
+  setOwnSounds(sounds: readonly OwnSound[]): void {
+    if (typeof OfflineAudioContext === 'undefined') return
+    const ctx = new OfflineAudioContext(1, 1, 48000)
+    const kept = this.ownMade
+    this.ownMade = new Map()
+    this.own = new Map(sounds.map((s) => {
+      const ready = kept.get(s) ?? s.takes.map((t) => readyTake(ctx, t, s.id.startsWith('own:h')))
+      this.ownMade.set(s, ready)
+      return [s.id, ready]
+    }))
+  }
+  private ownMade = new Map<OwnSound, ReadyTake[]>()
 
   private pad: HoldPad | null = null
   /** The soft chord held between songs, on the Keys channel; null lets it go. Stop and Panic end it like everything else. */
@@ -494,11 +572,16 @@ export class AudioEngine {
 
   private concert: ConcertBank = []
   private concertReady: Promise<boolean> | null = null
+  private touch: AudioBuffer | null = null
   /** Fetches the concert grand, once. False when it could not be read; asking again tries again. */
   prepareConcert(): Promise<boolean> {
     return (this.concertReady ??= loadConcert().then(
-      (bank) => {
+      async (bank) => {
         this.concert = bank
+        // The piano plays without these if they cannot be read.
+        this.touch ??= await loadTouch().catch(() => null)
+        this.rigs.hand?.sing()
+        this.rigs.part?.sing()
         return true
       },
       () => {
@@ -512,7 +595,10 @@ export class AudioEngine {
   async prepareHand(): Promise<void> {
     await this.ensureRunning(false)
     // The reverb and echo too, so the first key does not have to wait for them.
-    if (this.ctx && this.graph) this.handRig(this.ctx, this.graph)
+    if (this.ctx && this.graph) {
+      this.handRig(this.ctx, this.graph)
+      await synthReady(this.ctx)
+    }
     for (const name of ['piano', 'epiano']) {
       for (const take of this.studio[name] ?? []) {
         if (!this.ctx) return
@@ -526,19 +612,75 @@ export class AudioEngine {
    * Plays a key now and keeps it sounding until `release`, through the Keys
    * or Organ channel. The operator's Panic and Stop silence it like the rest.
    */
-  playHand(sound: HandSound, midi: number, velocity: number, delay = 0, layer = 0, scene?: string): Held {
+  playHand(sound: HandSound, midi: number, velocity: number, delay = 0, layer = 0, scene?: string, who: HandPlace = 'hand'): Held {
     let voice: LiveVoice | null = null
+    let made: SynthNote | null = null
     let up = false
+    const grand = sound === 'concert'
+    let from = 0
+    let free: (() => void) | null = null
+    let room: ReturnType<VoiceRoom['add']> | null = null
+    /** The key has come up, and its damper has come down: each is heard once. */
+    let keyWas = !grand
+    let damperWas = !grand
+    const sounds = (landed: boolean, delay = 0): void => {
+      const ctx = this.ctx
+      if (!voice || !ctx || !this.rigs[who] || (keyWas && (damperWas || !landed))) return
+      const held = Math.max(0, ctx.currentTime + delay - from)
+      const play = (n: Noise | null, loud: number): void => {
+        const into = this.rigs[who]!.open(layer, false, scene)
+        this.noise(n, into.input, loud, delay, into.done)
+      }
+      if (!keyWas) play(keyUp(midi, velocity, held), this.sets[who].noise)
+      keyWas = true
+      if (landed && !damperWas) {
+        play(stringUp(midi, velocity, held), this.sets[who].strings)
+        damperWas = true
+      }
+    }
+    const landed = (): void => {
+      free?.()
+      free = null
+    }
     const go = (): void => {
       const ctx = this.ctx
       const graph = this.graph
       if (up || !ctx || !graph || ctx.state === 'closed') return
-      const rig = this.handRig(ctx, graph)
-      const into = rig.open(layer, sound === 'organ', scene)
-      const v = (voice = playLiveNote(ctx, into.input, sound, midi, velocity, ctx.currentTime + delay, this.studio, this.signature, HAND_DRAWBARS, this.concert))
+      const rig = this.handRig(ctx, graph, who)
+      const into = rig.open(layer, sound === 'organ', scene, midi)
+      from = ctx.currentTime + delay
+      // Stop and Panic close the rig, and the synth with it.
+      if (isSynth(sound) && (made = into.synth(sound, midi, Math.max(0.05, Math.min(1, velocity)), from, () => {
+        room?.gone()
+        into.done()
+      }))) {
+        const note = made
+        room = this.room.add(costOf(sound), () => note.cut())
+        return
+      }
+      const v = (voice = playLiveNote(ctx, into.input, sound, midi, velocity, ctx.currentTime + delay, this.studio, this.signature, HAND_DRAWBARS, this.concert, { shape: into.shape, from: into.from, own: this.own }))
+      if (grand) {
+        rig.sing()
+        v.out?.connect(into.strings)
+        free = rig.hold(midi)
+      }
       const untune = rig.tune(v.tuning, sound === 'organ')
-      const entry: Voice = { src: v.src, gain: v.gain, group: 'hand-keys', end: v.end }
+      const entry: Voice = { src: v.src, gain: v.gain, group: who === 'hand' ? 'hand-keys' : 'part-keys', end: v.end }
+      room = this.room.add(costOf(sound), () => {
+        const { gain } = v.gain
+        const t = ctx.currentTime
+        try {
+          if (gain.cancelAndHoldAtTime) gain.cancelAndHoldAtTime(t)
+          else gain.cancelScheduledValues(t)
+          gain.setTargetAtTime(0, t, 0.012)
+          v.src.stop(t + 0.08)
+        } catch {
+          /* already ended */
+        }
+      })
       v.onEnded(() => {
+        room?.gone()
+        landed()
         untune()
         into.done()
         this.voices.delete(entry)
@@ -550,10 +692,22 @@ export class AudioEngine {
     return {
       release: (delay) => {
         up = true
+        room?.free()
+        sounds(true, delay)
+        landed()
         voice?.release(delay)
+        made?.off((this.ctx?.currentTime ?? 0) + (delay ?? 0))
+      },
+      damp: holds(sound) ? undefined : (lift) => {
+        sounds(false)
+        // From here the pedal alone holds the damper off.
+        landed()
+        voice?.damp?.(lift)
+        made?.damp(lift)
       },
       cancel: () => {
-        up = true
+        up = keyWas = damperWas = true
+        made?.cut()
         if (!voice || !this.ctx) return
         try {
           voice.gain.gain.cancelScheduledValues(0)
@@ -732,7 +886,8 @@ export class AudioEngine {
     }
     this.voices.clear()
     for (const v of byHand) this.voices.add(v)
-    if (!cue) {
+    if (cue) this.endRig('part', fadeSeconds, at)
+    else {
       this.endHand(fadeSeconds)
       this.pad?.close(0.25)
       this.pad = null
@@ -920,6 +1075,7 @@ export class AudioEngine {
     this.endHand()
     this.pad?.close()
     this.pad = null
+    this.graph!.emptyRoom()
     // Bring the master back once everything has gone, ready for the next Play.
     gate.setValueAtTime(0, now + 0.05)
     gate.linearRampToValueAtTime(1, now + 0.08)

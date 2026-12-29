@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { HAND_SOUNDS } from '../../src/shared/band/handKeys'
-import { SCENES, bringUpToDate, freshPanel, freshScene, layerLevels, newLayer, readPanel, soundsFor, type HandPanel, type HandScene } from '../../src/shared/band/handPanel'
+import { SCENES, bringUpToDate, freshPanel, freshScene, layerLevels, newLayer, readPanel, soundsFor, type HandPanel, type HandScene, touched } from '../../src/shared/band/handPanel'
 import { READY } from '../../src/shared/band/handLibrary'
 import { parseMidi } from '../../src/shared/hardware'
 
-const scene = (...layers: HandScene['layers']): HandScene => ({ knob: 1, layers })
+const scene = (...layers: HandScene['layers']): HandScene => ({ knob: 1, layers: Array.from({ length: 8 }, (_, i) => layers[i] ?? null) })
 
 describe('Keys Studio panel', () => {
-  it('has 18 different sounds and four scenes of four layers', () => {
-    expect(new Set(HAND_SOUNDS.map((s) => s.id)).size).toBe(18)
-    for (const { id } of SCENES) expect(freshScene(id).layers).toHaveLength(4)
+  it('has 28 different sounds and four scenes of eight layers', () => {
+    expect(new Set(HAND_SOUNDS.map((s) => s.id)).size).toBe(28)
+    for (const { id } of SCENES) expect(freshScene(id).layers).toHaveLength(8)
   })
 
   it('gives each hand its own sounds', () => {
@@ -37,12 +37,12 @@ describe('Keys Studio panel', () => {
 
   it('survives damaged data', () => {
     for (const bad of [null, 3, 'x', [], { scenes: { verse: { layers: 'no' } } }, { scenes: 5, level: NaN, split: 2, scene: 'nope' }]) expect(readPanel(bad)).toEqual(freshPanel())
-    expect(readPanel({ scenes: { verse: { knob: 9, layers: [{ sound: 'nothing' }, { sound: 'pad', level: 7 }] } } }).scenes.verse.layers).toEqual([null, newLayer('pad'), null, null])
+    expect(readPanel({ scenes: { verse: { knob: 9, layers: [{ sound: 'nothing' }, { sound: 'pad', level: 7 }] } } }).scenes.verse.layers).toEqual([null, newLayer('pad'), null, null, null, null, null, null])
   })
 
   it('keeps the sound chosen before there were layers', () => {
     const p = readPanel({ sound: 'epiano', under: 'strings', level: 1.2, tonic: 3, ring: true })
-    expect(p.scenes.verse.layers.map((l) => l?.sound)).toEqual(['epiano', 'strings', undefined, undefined])
+    expect(p.scenes.verse.layers.map((l) => l?.sound)).toEqual(['epiano', 'strings', ...Array(6).fill(undefined)])
     expect([p.level, p.tonic, p.ring]).toEqual([1.2, 3, true])
   })
 
@@ -76,5 +76,14 @@ describe('Keys Studio panel', () => {
     // Choosing the old piano afterwards is kept.
     now.scenes.verse.layers[0] = { ...now.scenes.verse.layers[0]!, sound: 'piano' }
     expect(read(JSON.parse(JSON.stringify(now))).scenes.verse.layers[0]?.sound).toBe('piano')
+  })
+
+  it('keeps how the keys respond, and mends what is damaged', () => {
+    expect(readPanel({ touch: 'firm', strings: 0, noise: 1 })).toMatchObject({ touch: 'firm', strings: 0, noise: 1 })
+    expect(readPanel({ touch: 'x', strings: 7, noise: null })).toMatchObject({ touch: 'medium', strings: 0.5, noise: 0.5 })
+    expect(touched(0.5, 'medium')).toBe(0.5)
+    expect(touched(0.5, 'light')).toBeGreaterThan(0.6)
+    expect(touched(0.5, 'firm')).toBeLessThan(0.4)
+    for (const t of ['light', 'medium', 'firm'] as const) expect(touched(1, t)).toBe(1)
   })
 })

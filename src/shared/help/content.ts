@@ -580,7 +580,7 @@ export const GUIDES: HelpGuide[] = [
             kind: 'steps',
             items: [
               'Tap a scene: Prayer, Verse, Chorus or Big Finish (keys C, V, B and N). Notes you are holding ring on, so the change is smooth.',
-              'Each scene has up to four layers. Slide a fader to make one louder, or tap its picture to choose from 18 sounds. Concert grand is the most lifelike piano: play softly and it is a soft recording, not a loud one turned down.',
+              'Each scene has up to eight layers: tap the arrow beside the faders to show all eight. Slide a fader to make one louder, or tap its picture to choose from 28 sounds in three drawers: Keys, Soft and Synth. A fourth drawer, Mine, holds sounds you make. Concert grand is the most lifelike piano: play softly and it is a soft recording, not a loud one turned down. Vintage electric is round when you play softly and barks when you hit it hard.',
               'The button under a fader gives that sound to all the keys, your left hand or your right hand. Blue and pink lines above the keys show which is which.',
               'Turn up Fullness to go from soft and warm to full and bright. Layers marked with a wave come in as you turn it.',
               'Pitch bends the notes and springs back. Mod adds vibrato, or spins the organ speaker faster.'
@@ -598,11 +598,69 @@ export const GUIDES: HelpGuide[] = [
           {
             kind: 'steps',
             items: [
-              'Tap the picture above the layers to see 30 sounds made for prayer, worship, praise, African and big moments. Tap one to load it into the open scene and hear it.',
+              'Tap the picture above the layers to see 38 sounds made for prayer, worship, praise, African, big and synth moments. Tap one to load it into the open scene and hear it.',
               'Undo brings back what was there before. Save keeps the sound you have now under Mine.',
               'With a song on the stage, turn on This song to give that song four scenes of its own. They open with the song, and your usual scenes stay as they were.'
             ]
           }
+        ]
+      },
+      {
+        heading: 'Synth sounds',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              'Open a layer and tap Synth. The nine sounds with glowing lines are made live as you play: 80s and 90s electric pianos, glassy bells, wide pads, brass, strings, a gliding lead and a bass.',
+              'Tap Shape, which every sound has. Bright opens the sound, Soft start lets it swell in, Ring on keeps it going after you let go, and Glide slides from note to note.',
+              'Glide lead and Synth bass play one note at a time. Hold one key and press another to slide between them.',
+              'As it was made puts all four dials back.'
+            ]
+          }
+        ]
+      },
+      {
+        heading: 'Your keyboard\'s own faders and knobs',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              'Connect your keyboard, tap Touch, then Faders.',
+              'Press "Set up" beside Faders and move each fader on your keyboard, one after another, from the left. Do the same for Knobs.',
+              'Faders set how loud each layer is. Knobs turn Bright, Space or Echo: you choose which.',
+              'When a fader is not where the screen says, a green line shows where it is. Move it to the screen\'s fader and it takes over, so the sound never jumps.'
+            ]
+          }
+        ]
+      },
+      {
+        heading: 'Record your part',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              'Press Record, then "Record with the band". The band counts in and plays, and its own keys rest. Or choose "On my own": it starts with your first note.',
+              'Press Finish. Your take appears in the list. Press play to hear it back.',
+              'Turn on "Give to band". From then on the band plays your part in that song, on the Live Stage too. It follows the sections, the tempo and the key.',
+              'A part you recorded on your own goes round and round in the song on the stage.'
+            ]
+          },
+          { kind: 'p', text: 'A song has one part at a time. Turn it off and the band\'s own keys come back. To quieten the part, turn down Keys in the Mixer (Organ, for organ sounds). Panic stops everything.' }
+        ]
+      },
+      {
+        heading: 'Make a sound of your own',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              'Tap a layer picture, then Mine, then "Make a sound".',
+              'Record one note with a microphone, or choose a sound file. Levora trims it and finds its note. If the note is wrong, change it with − and +.',
+              'Choose "Rings out" for a bell or guitar, or "Keeps going" for a voice or flute.',
+              'Add more notes, high and low, to keep it natural across the keyboard. Name it and press Save.'
+            ]
+          },
+          { kind: 'p', text: 'Use recordings you made or have the right to use. Your parts and your own sounds stay on this computer: they are not in Levora\'s backups or in packs you share.' }
         ]
       },
       {
@@ -639,6 +697,19 @@ export const GUIDES: HelpGuide[] = [
           {
             kind: 'p',
             text: 'Press Play and the keys light up in green as the band plays them. Your own notes are gold, so you can see when your hands match.'
+          }
+        ]
+      },
+      {
+        heading: 'Touch',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              'Press Touch above the keys. Light, Medium or Firm sets how hard your MIDI keyboard has to be played.',
+              'The pedal picture follows your foot. If your pedal and keyboard send the whole travel, rest it half way and piano notes fade sooner instead of stopping. An on-off pedal works as before.',
+              'With the Concert grand, Ringing sets how much its other strings sing along while the pedal is down or keys are held, and Key noise sets how much you hear of the keys and the pedal. Turn either down to nothing for a cleaner sound.'
+            ]
           }
         ]
       },

@@ -13,7 +13,7 @@ import type { Pack, PackSound } from '@shared/packs/pack'
 import type { AudioEngine } from '../audio/engine'
 import { builtInSource, partHits } from '../audio/grooveEngine'
 import { HandPlayer } from '../audio/handPlayer'
-import { PLAIN_LAYER } from '../audio/handRig'
+import { setupOf } from '../audio/handRig'
 import { BeatScheduler } from '../audio/scheduler'
 import { createTickSource, type TickSource } from '../audio/timer'
 import { beatMs } from '../live/stageLogic'
@@ -152,7 +152,7 @@ export class PackDemo {
     if (this.scene) {
       this.sceneKey = `demo|${this.at.count}`
       const levels = layerLevels(this.scene)
-      this.out.setHandLayers(this.scene.layers.map((l, i) => (l ? { level: levels[i], space: l.space, echo: l.echo, width: l.width, warmth: l.warmth, move: l.move } : PLAIN_LAYER)), this.sceneKey)
+      this.out.setHandLayers(this.scene.layers.map((l, i) => setupOf(l, levels[i])), this.sceneKey)
       this.out.setHandKnob(this.scene.knob)
       this.out.setHandEcho((60 / step.bpm) * 0.75)
       this.player.need(this.scene.layers.some((l) => l && (l.pattern !== 'hold' || l.move !== 'still')))

@@ -16,6 +16,10 @@ import { BUILT_IN_KIT_ID, builtInKit, type Kit } from '@shared/kit'
 import { bridge } from '../bridge'
 import { PerformanceController } from './performance'
 import { PatternPreview } from './patternPreview'
+import { PartDesk } from './partDesk'
+import { loadOwnSounds } from '../keys/ownSounds'
+import { libraryStore } from '../drum/libraryStore'
+import type { HandPart } from '@shared/band/handPart'
 import { builtInSource } from './grooveEngine'
 import { SmartHumanizer } from './humanize'
 import type { Groove } from '@shared/groove'
@@ -30,6 +34,8 @@ interface PerformanceValue {
   loadKit(kit: Kit): Promise<KitLoadResult>
   /** Loops one groove part for editing. Stops when the stage starts playing. */
   preview: PatternPreview
+  /** Parts recorded in the Keys Studio, and the one the band plays. */
+  parts: PartDesk
 }
 
 interface GrooveValue {
@@ -73,7 +79,8 @@ export function PerformanceProvider({ children }: { children: ReactNode }) {
         void bridge.setPerforming(on).catch(() => undefined)
       }
     })
-    setValue({ engine, controller, loadKit, preview })
+    void loadOwnSounds(engine)
+    setValue({ engine, controller, loadKit, preview, parts: new PartDesk(engine, controller, libraryStore<HandPart>('parts')) })
     // Development builds only: lets the engine be inspected from devtools.
     if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__levora = { engine, controller }
   }, [settings, value])
@@ -81,6 +88,7 @@ export function PerformanceProvider({ children }: { children: ReactNode }) {
   useEffect(
     () => () => {
       value?.preview.dispose()
+      value?.parts.dispose()
       value?.controller.dispose()
     },
     [value]

@@ -1,5 +1,5 @@
 // Packs have a database of their own: a new store in the first one would wait for every other open tab to close.
-const databases={'levora-drum-library':['kits','samples','audio'],'levora-packs':['packs']}
+const databases={'levora-drum-library':['kits','samples','audio'],'levora-packs':['packs'],'levora-keys':['parts','sounds']}
 const opened=new Map<string,Promise<IDBDatabase>>()
 function openLibrary(store:string){
   const [file,stores]=Object.entries(databases).find(([,names])=>names.includes(store))!

@@ -1,18 +1,19 @@
 import { useState, type CSSProperties } from 'react'
-import type { HandSound } from '@shared/band/handKeys'
+import { isOwn, type HandSound } from '@shared/band/handKeys'
+import { SYNTH_ID } from '@shared/band/synthPatches'
 import { READY, SHELVES } from '@shared/band/handLibrary'
 import { MOST_MINE, type HandScene, type MySound } from '@shared/band/handPanel'
 import { Icon } from '../components/Icon'
-import { ART, soundName } from './LayerDesk'
+import { artOf, soundName } from './LayerDesk'
 
-const PHOTOS = new Set<HandSound>(['piano', 'concert', 'organ', 'sub'])
+const PHOTOS = new Set<HandSound>(['piano', 'concert', 'organ', 'sub', ...SYNTH_ID])
 
 /** A cover made from the first two sounds inside. */
 export function Cover({ scene }: { scene: HandScene }) {
   const [a, b] = scene.layers.flatMap((l) => (l ? [l.sound] : []))
   // Each name tints the skies its own way. Instruments keep their colours.
   const hue = [...(scene.name ?? '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0)
-  const look = (s: HandSound): CSSProperties => ({ ...ART[s], filter: scene.name && !PHOTOS.has(s) ? `hue-rotate(${hue}deg)` : undefined })
+  const look = (s: HandSound): CSSProperties => ({ ...artOf(s), filter: scene.name && !PHOTOS.has(s) && !isOwn(s) ? `hue-rotate(${hue}deg)` : undefined })
   return <><i style={look(a ?? 'piano')} aria-hidden="true" />{b && <i className="ks-slice" style={look(b)} aria-hidden="true" />}</>
 }
 

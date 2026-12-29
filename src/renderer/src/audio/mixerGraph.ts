@@ -107,6 +107,24 @@ export class MixerGraph {
   private mixer: MixerSettings = defaultMixer()
   private routing: RoutingSettings = DEFAULT_ROUTING
   private reverbSize = 0
+
+  /** Panic: what is still going round in the room and the echo is thrown away, so none of it is heard when the sound comes back. */
+  emptyRoom(): void {
+    const room = this.ctx.createConvolver()
+    room.buffer = this.convolver.buffer
+    this.reverbIn.disconnect()
+    this.convolver.disconnect()
+    this.reverbIn.connect(room).connect(this.reverbTone)
+    this.convolver = room
+    const echo = this.ctx.createDelay(2.5)
+    echo.delayTime.value = delaySeconds(this.mixer.delay, this.bpm)
+    this.delayIn.disconnect()
+    this.delayFeedback.disconnect()
+    this.delay.disconnect()
+    this.delayIn.connect(echo).connect(this.delayTone)
+    this.delayFeedback.connect(echo)
+    this.delay = echo
+  }
   private bpm = 72
   private buf = new Float32Array(2048)
   plan: OutputPlan

@@ -20,6 +20,23 @@ export interface MadeVoice {
   nodes: AudioNode[]
 }
 
+let pickup: Float32Array<ArrayBuffer> | null = null
+/**
+ * An electric piano's pickup: the nearer the swinging tine comes, the stronger
+ * it hears it, and past the middle weaker again. A small swing stays round; a
+ * wide one folds over, and that is the bark.
+ */
+export function pickupCurve(): Float32Array<ArrayBuffer> {
+  if (!pickup) {
+    const hears = (x: number): number => 1 / (1 + ((x - 0.25) / 0.6) ** 2)
+    const slope = (hears(0.01) - hears(-0.01)) / 0.02
+    pickup = new Float32Array(4097)
+    // The same loudness as what goes in, while the swing is small.
+    for (let i = 0; i < 4097; i++) pickup[i] = (hears(i / 2048 - 1) - hears(0)) / slope
+  }
+  return pickup
+}
+
 /** Longer than anyone holds a chord. */
 export const LONG = 900
 
@@ -29,6 +46,9 @@ export function fold(midi: number, low: number, high: number): number {
   while (midi > high + 9) midi -= 12
   return midi
 }
+
+/** Beside the other sounds. */
+const TINES = 0.24
 
 export function makeVoice(ctx: BaseAudioContext, dest: AudioNode, sound: HandSound, midi: number, v: number, start: number, bank: StudioBank, own: SignatureBank): MadeVoice | null {
   const gain = ctx.createGain()
@@ -111,6 +131,41 @@ export function makeVoice(ctx: BaseAudioContext, dest: AudioNode, sound: HandSou
       env.setTargetAtTime(0, start + 0.01, 1.5 * ring)
       voice.end = start + 10 * Math.max(1, ring)
       voice.fall = 0.09
+      return done()
+    }
+    case 'tines': {
+      // A struck tine swinging past a pickup, as wide as it was hit; it settles from a bark to a bell to a hum.
+      const swing = Math.min(0.72, 0.03 + 0.69 * v ** 1.7) * (midi > 72 ? 2 ** ((72 - midi) / 20) : 1)
+      const ring = 2 ** ((60 - midi) / 24)
+      const near = node(ctx.createWaveShaper())
+      near.curve = pickupCurve()
+      const low = node(ctx.createBiquadFilter())
+      low.type = 'highpass'
+      low.frequency.value = Math.min(120, hz * 0.6)
+      low.Q.value = 0.5
+      near.connect(low).connect(lowpass(Math.min(15000, 2600 + 7500 * v))).connect(gain)
+      const body = part(0, near)
+      body.gain.setValueAtTime(0, start)
+      body.gain.linearRampToValueAtTime(swing, start + 0.0025)
+      body.gain.setTargetAtTime(swing * 0.42, start + 0.004, 0.32 * ring)
+      body.gain.setTargetAtTime(0, start + 0.5 * ring, 2.6 * ring)
+      osc('sine', hz).connect(body)
+      // The tine's own overtone, far above and out of tune with it.
+      if (hz * 6.27 < 14000) {
+        const bell = part(0, near)
+        bell.gain.setValueAtTime(0.03 + 0.1 * v * v, start)
+        bell.gain.setTargetAtTime(0, start, 0.11 * ring ** 0.5)
+        osc('sine', hz * 6.27).connect(bell)
+      }
+      // The hammer's knock on the bar.
+      const knock = part(0.16 * v * v, gain)
+      knock.gain.setTargetAtTime(0, start + 0.002, 0.012)
+      osc('triangle', 190 + hz * 0.4).connect(knock)
+      const top = TINES * (0.55 + 0.6 * v)
+      env.setValueAtTime(top, start)
+      env.setTargetAtTime(top * 0.5, start + 0.01, 0.4 * ring)
+      voice.end = start + 12 * Math.max(0.5, ring)
+      voice.fall = 0.055
       return done()
     }
     case 'brass': {

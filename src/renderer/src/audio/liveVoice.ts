@@ -3,7 +3,9 @@
  * will be held, so it sounds until it is let go.
  */
 import { playConcert, type ConcertBank } from './concertGrand'
-import { holds, type HandSound } from '@shared/band/handKeys'
+import { holds, isOwn, type HandSound } from '@shared/band/handKeys'
+import { swellIn, fallOf, type Shape } from '@shared/band/synthPatches'
+import { playOwn, type OwnBank } from './ownSound'
 import { LONG, makeVoice } from './handVoices'
 import type { SignatureBank } from './signatureVoice'
 import { playKeysNote } from './keysVoice'
@@ -18,6 +20,10 @@ export interface LiveVoice {
   /** Pitch, in cents, for the wheels. */
   tuning: AudioParam[]
   release(delay?: number): void
+  /** The pedal part of the way: 1 leaves the note ringing, less lets the felt rest on it. Only for sounds that die away. */
+  damp?(lift: number): void
+  /** Where a sound that dies away comes out, for the strings around it. */
+  out?: AudioNode
   onEnded(cb: () => void): void
 }
 
@@ -68,7 +74,7 @@ export function ring(ctx: BaseAudioContext, take: AudioBuffer): Ringing {
 
 const VOLUME = { piano: 0.45, epiano: 0.23 }
 
-function playStruck(ctx: BaseAudioContext, bank: StudioBank, dest: AudioNode, sound: 'piano' | 'epiano', midi: number, velocity: number, start: number): LiveVoice | null {
+function playStruck(ctx: BaseAudioContext, bank: StudioBank, dest: AudioNode, sound: 'piano' | 'epiano', midi: number, velocity: number, start: number, long: (fall: number) => number): LiveVoice | null {
   const takes = bank[sound]
   if (!takes?.length) return null
   const near = takes.reduce((a, b) => (Math.abs(b.midi - midi) < Math.abs(a.midi - midi) ? b : a))
@@ -100,7 +106,7 @@ function playStruck(ctx: BaseAudioContext, bank: StudioBank, dest: AudioNode, so
     gain,
     end,
     tuning: [src.detune],
-    release: (delay) => letGo(ctx, gain, src, 0.075, start, delay),
+    release: (delay) => letGo(ctx, gain, src, long(0.075), start, delay),
     onEnded: (cb) => {
       src.onended = () => {
         for (const n of [src, tone, gain, pan]) n.disconnect()
@@ -129,16 +135,95 @@ function letGo(ctx: BaseAudioContext, gain: GainNode, src: { stop(when?: number)
 
 const FALL: Partial<Record<HandSound, number>> = { piano: 0.075, epiano: 0.06, organ: 0.012, pad: 0.28, strings: 0.12 }
 
-export function playLiveNote(ctx: BaseAudioContext, dest: AudioNode, sound: HandSound, midi: number, velocity: number, start: number, bank: StudioBank, own: SignatureBank, drawbars: number[], concert: ConcertBank = []): LiveVoice {
+/** How quickly a note goes with the felt just touching it: a time constant in seconds. */
+export const halfFall = (lift: number, midi: number): number => 0.085 * 60 ** Math.max(0, Math.min(1, lift)) * (midi < 45 ? 1.5 : 1)
+
+/** What the player has made of a sound, and where it slides from. */
+export interface Shaped {
+  shape?: Shape
+  /** The note before it in the same layer. */
+  from?: number | null
+  own?: OwnBank
+}
+
+/** A note as its layer shapes it: how it starts, how long it goes on, and a slide from the note before. */
+export function playLiveNote(ctx: BaseAudioContext, dest: AudioNode, sound: HandSound, midi: number, velocity: number, start: number, bank: StudioBank, own: SignatureBank, drawbars: number[], concert: ConcertBank = [], more: Shaped = {}): LiveVoice {
+  const { shape, from } = more
+  const attack = shape?.attack ?? 0.5
+  const long = (fall: number): number => fallOf(fall, shape?.release ?? 0.5)
+  let v: LiveVoice
+  if (Math.abs(attack - 0.5) < 0.01) v = dampedNote(ctx, dest, sound, midi, velocity, start, bank, own, drawbars, concert, long, more.own)
+  else {
+    const swell = ctx.createGain()
+    if (attack > 0.5) {
+      swell.gain.setValueAtTime(0, start)
+      swell.gain.linearRampToValueAtTime(1, start + swellIn(attack))
+    } else {
+      // More bite: louder as it is struck, back to itself at once.
+      swell.gain.setValueAtTime(1 + (0.5 - attack) * 2.2, start)
+      swell.gain.setTargetAtTime(1, start + 0.012, 0.045)
+    }
+    swell.connect(dest)
+    v = dampedNote(ctx, swell, sound, midi, velocity, start, bank, own, drawbars, concert, long, more.own)
+    const ended = v.onEnded
+    v = { ...v, out: swell, onEnded: (cb) => ended(() => { swell.disconnect(); cb() }) }
+  }
+  const glide = shape?.glide ?? 0
+  if (glide > 0.01 && from !== null && from !== undefined && from !== midi && v.tuning.length) {
+    const slide = ctx.createConstantSource()
+    slide.offset.setValueAtTime((from - midi) * 100, start)
+    slide.offset.setTargetAtTime(0, start, 0.32 * glide * glide)
+    for (const p of v.tuning) slide.connect(p)
+    slide.start(start)
+    slide.stop(start + 0.32 * glide * glide * 9 + 0.05)
+    slide.onended = () => slide.disconnect()
+  }
+  return v
+}
+
+/** For sounds that die away, the damper over the note. */
+function dampedNote(ctx: BaseAudioContext, dest: AudioNode, sound: HandSound, midi: number, velocity: number, start: number, bank: StudioBank, own: SignatureBank, drawbars: number[], concert: ConcertBank, long: (fall: number) => number, mine?: OwnBank): LiveVoice {
+  if (holds(sound)) return soundNote(ctx, dest, sound, midi, velocity, start, bank, own, drawbars, concert, long, mine)
+  const felt = ctx.createGain()
+  felt.connect(dest)
+  const v = soundNote(ctx, felt, sound, midi, velocity, start, bank, own, drawbars, concert, long, mine)
+  return {
+    ...v,
+    out: felt,
+    damp: (lift) => {
+      // The top strings of a grand have no dampers.
+      if (sound === 'concert' && midi > 88) return
+      const t = Math.max(ctx.currentTime, start + 0.03)
+      if (felt.gain.cancelAndHoldAtTime) felt.gain.cancelAndHoldAtTime(t)
+      else {
+        felt.gain.cancelScheduledValues(t)
+        felt.gain.setValueAtTime(felt.gain.value, t)
+      }
+      if (lift < 1) felt.gain.setTargetAtTime(0, t, halfFall(lift, midi))
+    },
+    onEnded: (cb) => v.onEnded(() => {
+      felt.disconnect()
+      cb()
+    })
+  }
+}
+
+function soundNote(ctx: BaseAudioContext, dest: AudioNode, sound: HandSound, midi: number, velocity: number, start: number, bank: StudioBank, own: SignatureBank, drawbars: number[], concert: ConcertBank, long: (fall: number) => number, mine?: OwnBank): LiveVoice {
   const v = Math.max(0.05, Math.min(1, velocity))
+  if (isOwn(sound)) {
+    const takes = mine?.get(sound)
+    if (takes?.length) return playOwn(ctx, dest, takes, midi, v, start, (gain, src, fall, delay) => letGo(ctx, gain, src, long(fall), start, delay))
+    // Its recording is not on this computer.
+    sound = holds(sound) ? 'pad' : 'epiano'
+  }
   if (sound === 'concert') {
-    const grand = playConcert(ctx, concert, dest, midi, v, start, (gain, src, fall, delay) => letGo(ctx, gain, src, fall, start, delay))
+    const grand = playConcert(ctx, concert, dest, midi, v, start, (gain, src, fall, delay) => letGo(ctx, gain, src, long(fall), start, delay))
     if (grand) return grand
     // Not here yet: the other piano stands in.
     sound = 'piano'
   }
   if (sound === 'piano' || sound === 'epiano') {
-    const struck = playStruck(ctx, bank, dest, sound, midi, v, start)
+    const struck = playStruck(ctx, bank, dest, sound, midi, v, start, long)
     if (struck) return struck
   }
   const made = makeVoice(ctx, dest, sound, midi, v, start, bank, own)
@@ -149,7 +234,7 @@ export function playLiveNote(ctx: BaseAudioContext, dest: AudioNode, sound: Hand
       gain: made.gain,
       end: made.end,
       tuning: made.tuning,
-      release: (delay) => letGo(ctx, made.gain, src, made.fall, start, delay),
+      release: (delay) => letGo(ctx, made.gain, src, long(made.fall), start, delay),
       onEnded: (cb) => {
         made.sources[0].onended = () => {
           for (const n of [...made.sources, ...made.nodes]) n.disconnect()
@@ -165,5 +250,5 @@ export function playLiveNote(ctx: BaseAudioContext, dest: AudioNode, sound: Hand
     // An instrument that is not ready yet borrows the nearest one that is.
     : playKeysNote(ctx, dest, { midi, duration: LONG, velocity: soft, voice: sound === 'piano' || sound === 'epiano' || sound === 'strings' ? sound : holds(sound) ? 'pad' : 'epiano' }, start, bank)
   const src = { stop: (when?: number) => h.stop(when ?? ctx.currentTime) }
-  return { src, gain: h.gain, end: h.end, tuning: h.tuning ?? [], release: (delay) => letGo(ctx, h.gain, src, FALL[sound] ?? 0.1, start, delay), onEnded: (cb) => h.onEnded(cb) }
+  return { src, gain: h.gain, end: h.end, tuning: h.tuning ?? [], release: (delay) => letGo(ctx, h.gain, src, long(FALL[sound] ?? 0.1), start, delay), onEnded: (cb) => h.onEnded(cb) }
 }

@@ -2,7 +2,7 @@
 import type { HandSound } from './handKeys'
 import { LAYERS, newLayer, type HandLayer, type HandScene } from './handPanel'
 
-export const SHELVES = ['Prayer', 'Worship', 'Praise', 'African', 'Big'] as const
+export const SHELVES = ['Prayer', 'Worship', 'Praise', 'African', 'Big', 'Synth'] as const
 export type Shelf = (typeof SHELVES)[number]
 export interface ReadySound {
   id: string
@@ -53,5 +53,14 @@ export const READY: ReadySound[] = [
   make('Big', 'King of Glory', 0.9, ['concert', 1, { space: 0.3 }], ['brass', 0.6, { space: 0.35, rise: true }], ['choir', 0.65, { space: 0.45 }], ['sub', 0.65, { zone: 'low' }]),
   make('Big', 'Cathedral', 0.8, ['pipes', 1, { space: 0.65 }], ['choir', 0.7, { space: 0.6, rise: true }]),
   make('Big', 'Wall of Praise', 0.9, ['pad', 1, { width: 0.8, warmth: 0.4, space: 0.35, move: 'pulse' }], ['strings', 0.8, { space: 0.4 }], ['lead', 0.55, { pattern: 'ripple', echo: 0.4, space: 0.3, zone: 'high', rise: true }], ['sub', 0.85, { zone: 'low' }]),
-  make('Big', 'Final Amen', 0.85, ['pipes', 0.7, { space: 0.55 }], ['concert', 0.8, { space: 0.35 }], ['strings', 0.6, { space: 0.45 }], ['bells', 0.4, { space: 0.55, zone: 'high', rise: true }])
+  make('Big', 'Final Amen', 0.85, ['pipes', 0.7, { space: 0.55 }], ['concert', 0.8, { space: 0.35 }], ['strings', 0.6, { space: 0.45 }], ['bells', 0.4, { space: 0.55, zone: 'high', rise: true }]),
+
+  make('Synth', 'Eighties Ballad', 0.6, ['ballad', 1, { space: 0.35, width: 0.2 }], ['analog', 0.5, { space: 0.4 }], ['velvet', 0.4, { space: 0.4, rise: true }]),
+  make('Synth', 'Nineties Worship', 0.6, ['bright', 0.95, { space: 0.35 }], ['concert', 0.55, { space: 0.3 }], ['air', 0.6, { space: 0.45, rise: true }]),
+  make('Synth', 'Crystal River', 0.55, ['crystal', 0.8, { space: 0.55, echo: 0.4 }], ['air', 0.8, { space: 0.5 }], ['pulse', 0.35, { zone: 'low', octave: -1, bright: 0.35 }]),
+  make('Synth', 'Slow Sunrise', 0.5, ['analog', 1, { space: 0.45, attack: 0.72, release: 0.7 }], ['air', 0.6, { space: 0.5, octave: 1, rise: true }], ['sub', 0.45, { zone: 'low' }]),
+  make('Synth', 'Trumpet Call', 0.75, ['fanfare', 0.95, { space: 0.3 }], ['analog', 0.5, { space: 0.3 }], ['pulse', 0.55, { zone: 'low' }]),
+  make('Synth', 'Soaring', 0.7, ['glide', 0.8, { zone: 'high', space: 0.35, echo: 0.4 }], ['velvet', 0.75, { space: 0.4 }], ['pulse', 0.5, { zone: 'low' }]),
+  make('Synth', 'Velvet Night', 0.5, ['velvet', 0.95, { space: 0.5, move: 'breathe' }], ['ballad', 0.7, { space: 0.45 }]),
+  make('Synth', 'Neon Praise', 0.75, ['bright', 0.8, { space: 0.2, pattern: 'bounce' }], ['analog', 0.7, { space: 0.25, move: 'pulse' }], ['pulse', 0.75, { zone: 'low', pattern: 'octaves' }], ['fanfare', 0.45, { zone: 'high', space: 0.25, rise: true }])
 ]

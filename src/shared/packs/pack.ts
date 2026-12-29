@@ -6,6 +6,7 @@
  * which pack they came from. Anything the church has changed since is theirs:
  * it is never overwritten and never removed.
  */
+import { isOwn } from '../band/handKeys'
 import { readScene, type HandScene } from '../band/handPanel'
 import { sanitizeGroove, type Groove } from '../groove'
 import { isBuiltIn, sanitizeKit, type Kit } from '../kit'
@@ -101,7 +102,9 @@ export function sanitizePack(input: unknown): Pack {
     pack.grooves.push(groove)
   })
   list(s.sounds, MOST.sounds).forEach((x, n) => {
-    const scene = readScene(obj(x).scene)
+    const read = readScene(obj(x).scene)
+    // A recording of someone's own does not travel with the pack.
+    const scene = read && { ...read, layers: read.layers.map((l) => (l && isOwn(l.sound) ? null : l)) }
     if (!scene || !scene.layers.some(Boolean)) return
     const title = text(obj(x).name, 40, `Sound ${n + 1}`)
     pack.sounds.push({ id: name(obj(x).id, 'sound', n), name: title, scene: { ...scene, name: title } })

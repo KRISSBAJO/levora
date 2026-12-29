@@ -6,14 +6,19 @@
 import { keyName } from './coordination'
 import { noteName, parseChord, type Chord } from './harmony'
 import { voicing } from './keys'
+import { SYNTHS, isSynth, type SynthId } from './synthPatches'
 
 export type HandSound =
-  | 'piano' | 'concert' | 'epiano' | 'organ' | 'pad' | 'strings' | 'dream' | 'bells' | 'choir' | 'softChoir' | 'shimmer'
-  | 'glass' | 'pipes' | 'brass' | 'lead' | 'kora' | 'kalimba' | 'sub'
+  | 'piano' | 'concert' | 'epiano' | 'tines' | 'organ' | 'pad' | 'strings' | 'dream' | 'bells' | 'choir' | 'softChoir' | 'shimmer'
+  | 'glass' | 'pipes' | 'brass' | 'lead' | 'kora' | 'kalimba' | 'sub' | SynthId | OwnId
+/** A recording of the player's own: `h` holds while the key is down, `d` dies away. */
+export type OwnId = `own:${'h' | 'd'}-${string}`
+export const isOwn = (s: unknown): s is OwnId => typeof s === 'string' && /^own:[hd]-[a-z0-9-]{1,40}$/i.test(s)
 export const HAND_SOUNDS: { id: HandSound; name: string }[] = [
   { id: 'piano', name: 'Grand piano' },
   { id: 'concert', name: 'Concert grand' },
   { id: 'epiano', name: 'Electric piano' },
+  { id: 'tines', name: 'Vintage electric' },
   { id: 'organ', name: 'Organ' },
   { id: 'pad', name: 'Warm pad' },
   { id: 'strings', name: 'Strings' },
@@ -28,11 +33,25 @@ export const HAND_SOUNDS: { id: HandSound; name: string }[] = [
   { id: 'lead', name: 'Soft lead' },
   { id: 'kora', name: 'Kora' },
   { id: 'kalimba', name: 'Kalimba' },
-  { id: 'sub', name: 'Low bass' }
+  { id: 'sub', name: 'Low bass' },
+  { id: 'ballad', name: 'Ballad electric' },
+  { id: 'bright', name: 'Bright electric' },
+  { id: 'crystal', name: 'Crystal bells' },
+  { id: 'air', name: 'Crystal air' },
+  { id: 'analog', name: 'Analog pad' },
+  { id: 'fanfare', name: 'Analog brass' },
+  { id: 'velvet', name: 'Synth strings' },
+  { id: 'glide', name: 'Glide lead' },
+  { id: 'pulse', name: 'Synth bass' }
 ]
+/** The picker's drawers. */
+export const SOUND_GROUPS = ['Keys', 'Soft', 'Synth', 'Mine'] as const
+export type SoundGroup = (typeof SOUND_GROUPS)[number]
+const SOFT: HandSound[] = ['pad', 'strings', 'choir', 'softChoir', 'shimmer', 'glass']
+export const groupOf = (s: HandSound): SoundGroup => (isOwn(s) ? 'Mine' : isSynth(s) || s === 'brass' || s === 'lead' || s === 'sub' ? 'Synth' : SOFT.includes(s) ? 'Soft' : 'Keys')
 /** Sounds that stay as long as the key is down. */
-const DIES: HandSound[] = ['piano', 'concert', 'epiano', 'dream', 'bells', 'kora', 'kalimba']
-export const holds = (s: HandSound): boolean => !DIES.includes(s)
+const DIES: HandSound[] = ['piano', 'concert', 'epiano', 'tines', 'dream', 'bells', 'kora', 'kalimba']
+export const holds = (s: HandSound): boolean => (isOwn(s) ? s[4] === 'h' : isSynth(s) ? SYNTHS[s].holds : !DIES.includes(s))
 
 export interface ChordPad {
   /** The number church musicians call it by. */
@@ -124,15 +143,24 @@ export const TYPING: Record<string, number> = { a: 0, w: 1, s: 2, e: 3, d: 4, f:
 export interface Held {
   /** Lets go, now or in `delay` seconds. */
   release(delay?: number): void
+  /** The key is up and the pedal is part of the way down: 1 lets it ring, less lets it die sooner. Sounds without this simply hold or stop. */
+  damp?(lift: number): void
   /** Ends a note that has not been heard yet without a sound. */
   cancel?(): void
 }
 type Source = 'touch' | 'type' | 'midi' | 'chord' | `phone-${string}`
 
+/**
+ * How far a sustain pedal holds the dampers off, from where the foot is (0–1).
+ * The first and last parts of its travel do nothing, as on a piano, so an
+ * ordinary on-off pedal is always one or the other.
+ */
+export const pedalLift = (foot: number): number => Math.max(0, Math.min(1, (foot - 0.25) / 0.45))
+
 /** Which keys are down, from every source at once, and the sustain pedal. */
 export class LiveKeys {
   private notes = new Map<string, { midi: number; held: Held; down: boolean }>()
-  private pedalDown = false
+  private held = 0
   private listeners = new Set<() => void>()
   /** Most notes at once; the oldest let go first. Fewer when each note is several sounds. */
   most = 40
@@ -171,8 +199,10 @@ export class LiveKeys {
     const id = `${source}:${midi}`
     const n = this.notes.get(id)
     if (!n?.down) return
-    if (this.pedalDown) n.down = false
-    else {
+    if (this.held) {
+      n.down = false
+      this.rest(id, n.held)
+    } else {
       n.held.release(delay)
       this.notes.delete(id)
     }
@@ -183,15 +213,32 @@ export class LiveKeys {
     for (const [k, n] of [...this.notes]) if (n.down && k.startsWith(source + ':')) this.up(source, n.midi, delay)
   }
 
+  /** The pedal rests on a note part of the way: strings die sooner, and sounds that cannot hold or stop. */
+  private rest(id: string, held: Held): void {
+    if (held.damp) held.damp(this.held)
+    else if (this.held < 0.5) {
+      held.release()
+      this.notes.delete(id)
+    }
+  }
+
   get pedal(): boolean {
-    return this.pedalDown
+    return this.held >= 0.5
   }
   set pedal(on: boolean) {
-    if (on === this.pedalDown) return
-    this.pedalDown = on
-    if (!on) {
-      for (const [k, n] of this.notes) {
-        if (n.down) continue
+    this.lift = on ? 1 : 0
+  }
+  /** How far the pedal holds the dampers off, 0–1. */
+  get lift(): number {
+    return this.held
+  }
+  set lift(to: number) {
+    if (to === this.held) return
+    this.held = to
+    for (const [k, n] of [...this.notes]) {
+      if (n.down) continue
+      if (to) this.rest(k, n.held)
+      else {
         n.held.release()
         this.notes.delete(k)
       }
