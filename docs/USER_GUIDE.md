@@ -32,7 +32,7 @@ Levora is a virtual worship drummer and band. This guide is also in the app: pre
 
 _Get sound out, play a groove and learn the controls you need on a Sunday. About 10 minutes._
 
-1. **Check the sound.** In Settings › Audio, choose the output (speakers, headphones or the church desk). Start with the master volume low and raise it at the desk.
+1. **Check the sound.** In Settings › Sound, choose the output (speakers, headphones or the church desk). Start with the master volume low and raise it at the desk.
 2. **Press Play.** On the Live Stage, press Play (or Space). Levora plays the Worship groove at the tempo shown. Press Stop (S) to finish at the end of the bar.
 3. **Set the tempo.** Use − and + beside the tempo, or tap T four times with the worship leader. The change lands on the beat; the band never jumps.
 4. **Change the feel and the energy.** Press Praise (P) for an up-tempo song and Worship (W) to come back. Build (↑) and Bring Down (↓) move the intensity from 1 to 5 one step at a time.
@@ -224,7 +224,7 @@ _Control the stage, or just watch it, from phones on the church Wi-Fi._
 
 ### Pair a phone
 
-1. Settings › Phone remote: turn it on.
+1. Settings › Phones: turn on the phone remote.
 2. Press "Pair a phone". On the phone (on the same Wi-Fi), open the address shown and enter the pairing code.
 3. Choose what it can do: control the stage (play, stop, build…), or watch only (the song, section and beat; good for musicians).
 
@@ -264,7 +264,7 @@ Sixty-four built-in grooves in twelve styles: contemporary worship, Nigerian pra
 
 ### Pattern Editor
 
-A step sequencer for your own grooves: each part (intro, Main A and B, fills, break, ending) with per-note velocity, swing and humanize, at soft, medium and high intensity. Built-in grooves stay safe: editing one makes a copy. MIDI files can be imported as a starting point.
+Press play and paint: drag across a drum to add notes, or over notes to take them off. Each picture along the top is a part (intro, Main A and B, fills, break, ending). The five bars under a drum say how full the band must be before it joins in, and the tall bars at the top let you hear that. Levora's own grooves stay safe: your first change makes a copy. The folder button starts a new groove or brings in a MIDI file.
 
 ## The Marketplace
 
@@ -285,7 +285,7 @@ Remove takes a pack away. Any kit or groove you have changed stays. The packs ar
 2. Press Save the pack. You get one file to send any way you like.
 3. The other church opens Marketplace and presses Open a pack. They can listen before they add it.
 
-Recordings in your kits go with the pack. Only share recordings you made or have permission to pass on.
+Recordings in your kits and keys sounds go with the pack; a sound with a microphone on it holds one. Only share recordings you made or have permission to pass on.
 
 ## Studio
 
@@ -358,7 +358,7 @@ A song has one part at a time. Turn it off and the band's own keys come back. To
 3. Choose "Rings out" for a bell or guitar, or "Keeps going" for a voice or flute.
 4. Add more notes, high and low, to keep it natural across the keyboard. Name it and press Save.
 
-Use recordings you made or have the right to use. Your parts and your own sounds stay on this computer: they are not in Levora's backups or in packs you share.
+Use recordings you made or have the right to use. Your parts and your own sounds are in Levora's backups. A sound goes to another church only if you put it in a pack.
 
 ### Effects and rhythm
 
@@ -537,17 +537,17 @@ _Keep the church's library safe and get it back after a disaster._
 
 ### Automatic backups
 
-Levora backs up the whole library once a day when it has changed, never while playing, into the backups folder (Settings › Backup and recovery). It keeps the number you choose; backups you save yourself are never removed.
+Levora backs up everything once a day when it has changed, never while playing, into the backups folder (Settings › Backup): songs, services, kits, grooves, keys scenes, recorded parts, your own sounds and settings. It keeps the number you choose; backups you save yourself are never removed.
 
 > **Tip:** Once a month, use "Save a backup…" to put a copy on a USB stick or in a cloud folder. A backup on the same computer does not help if the computer is lost.
 
 ### Restore
 
 1. Install Levora on the new or repaired computer.
-2. Settings › Backup and recovery › "Restore from a file…", and choose the .levorabackup file.
-3. Check what it holds (kits, sounds, songs, services) and press "Restore and restart".
+2. Settings › Backup › "Restore from a file…", and choose the .levorabackup file.
+3. Check what it holds and press "Restore and restart". Your parts, keys scenes and sounds come back with the rest.
 
-The whole file is checked before anything changes, and the current library is saved first, so a restore can be undone from the backups folder.
+The whole file is checked before anything changes, and the current library is saved first, so a restore can be undone from the backups folder. A backup made by an older Levora has no recorded parts, keys scenes or sounds of your own: the ones on the computer stay as they are.
 
 ## Installing and updating
 
@@ -559,7 +559,7 @@ Run the installer for your computer. On Windows you can choose the folder, and u
 
 ### Updates
 
-When online, Levora checks every few hours (Settings › Updates). A new version downloads only when nothing is playing, and installs when Levora closes or when you press "Restart and update". It never restarts by itself, and never during a performance.
+When online, Levora checks every few hours (Settings › Updates & help). A new version downloads only when nothing is playing, and installs when Levora closes or when you press "Restart and update". It never restarts by itself, and never during a performance.
 
 > **Tip:** Keep the church computer on Stable. Use Beta on a rehearsal computer to try new versions first.
 
@@ -570,21 +570,21 @@ _No sound, delays, crackles, and getting help._
 ### No sound
 
 - Check the status bar shows "Audio running". If not, click anywhere in Levora: the system needs a first click before it allows sound.
-- Settings › Audio: check the output device and the master volume.
+- Settings › Sound: check the output device and the master volume.
 - Mixer: check the master and channel faders, and that nothing is muted.
 - Check the cable, the desk channel and the computer's own volume.
 
 ### Sound is late, or crackles
 
-- Late (you press and hear it a moment after): choose the lowest latency mode in Settings › Audio, and use a USB audio interface.
-- Crackles: choose a safer latency mode, close other programs, plug the laptop in and set its power mode to best performance.
+- Late (you press and hear it a moment after): choose Fast in Settings › Sound, and use a USB audio interface.
+- Crackles: choose Safe in Settings › Sound, close other programs, plug the laptop in and set its power mode to best performance.
 - Bluetooth speakers and headphones always add a delay; use a cable.
 
 ### Something went wrong
 
 - Press Panic, then Play. If the audio froze, Levora rebuilds it and keeps the musical position.
-- If the library could not be opened, Levora uses its last good copy and says so in Settings › Storage.
-- For help, use "Save a support report…" in Settings › Backup and recovery and send the file. It holds the version, setup and recent errors, not your songs or names.
+- If the library could not be opened, Levora uses its last good copy and says so in Settings › Updates & help.
+- For help, use "Save a support report…" in Settings › Updates & help and send the file. It holds the version, setup and recent errors, not your songs or names.
 
 ### Before every service
 

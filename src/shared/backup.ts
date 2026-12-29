@@ -3,10 +3,12 @@
  *
  * A .levorabackup file is one JSON document holding the whole library: the
  * database (kits, grooves, songs, services, history, settings) and every
- * imported WAV. Each part carries its SHA-256, so a damaged file is refused
+ * imported WAV, with what the window keeps for itself (see desk.ts): recorded
+ * parts, the player's own sounds, scenes and edited words. Each part carries its SHA-256, so a damaged file is refused
  * before anything is restored.
  */
 
+import type { DeskCounts } from './desk'
 import type { AppSettings } from './types'
 
 export const BACKUP_FORMAT = 'levora-backup'
@@ -23,6 +25,8 @@ export interface BackupFile {
   reason: BackupReason
   database: { sha256: string; data: string }
   samples: { id: string; name: string; data: string }[]
+  /** Missing in backups made before Levora saved it. */
+  desk?: { sha256: string; data: string }
 }
 
 export type BackupReason = 'manual' | 'automatic' | 'before-restore'
@@ -42,6 +46,8 @@ export interface BackupSummary {
     setlists: number
     performances: number
   }
+  /** Null in an older backup: what is on this computer then stays as it is. */
+  desk: DeskCounts | null
 }
 
 /** One automatic (or safety) backup in the backups folder. */
@@ -115,11 +121,11 @@ export function backupsToPrune(names: string[], keep: number): string[] {
 }
 
 /** True when an automatic backup is due: none yet, or the newest is a day old. */
-export function autoBackupDue(newest: Date | null, now: Date, libraryChangedAt: Date | null): boolean {
+export function autoBackupDue(newest: Date | null, now: Date, libraryChangedAt: Date | null, deskChanged = false): boolean {
   if (!newest) return true
   if (now.getTime() - newest.getTime() < AUTO_INTERVAL_MS) return false
   // Nothing changed since the last one: another copy would add nothing.
-  return !libraryChangedAt || libraryChangedAt.getTime() > newest.getTime()
+  return deskChanged || !libraryChangedAt || libraryChangedAt.getTime() > newest.getTime()
 }
 
 /** Checks the outer shape of a backup file. Hashes are checked where the bytes are decoded. */
@@ -136,6 +142,7 @@ export function readBackupHeader(text: string): BackupFile {
     throw new Error('The backup file is damaged.')
   }
   if (!Array.isArray(raw.samples)) throw new Error('The backup file is damaged.')
+  if (raw.desk && (typeof raw.desk.data !== 'string' || typeof raw.desk.sha256 !== 'string')) throw new Error('The backup file is damaged.')
   return {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
@@ -144,7 +151,8 @@ export function readBackupHeader(text: string): BackupFile {
     schemaVersion: typeof raw.schemaVersion === 'number' ? raw.schemaVersion : 0,
     reason: raw.reason === 'automatic' || raw.reason === 'before-restore' ? raw.reason : 'manual',
     database: raw.database,
-    samples: raw.samples
+    samples: raw.samples,
+    ...(raw.desk ? { desk: raw.desk } : {})
   }
 }
 

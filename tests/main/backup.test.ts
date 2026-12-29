@@ -17,7 +17,7 @@ let dir: string
 let db: LevoraDatabase | null
 let clock: Date
 
-const paths = () => ({ databasePath: join(dir, 'levora.db'), samplesDir: join(dir, 'samples'), folder: join(dir, 'backups') })
+const paths = () => ({ databasePath: join(dir, 'levora.db'), samplesDir: join(dir, 'samples'), folder: join(dir, 'backups'), deskPath: join(dir, 'desk.restore') })
 const service = () => new BackupService({ ...paths(), database: () => db, appVersion: '1.2.3', now: () => clock })
 
 beforeEach(async () => {
@@ -62,6 +62,36 @@ describe('Backups', () => {
     expect(new LibraryRepository(db).list('song').map((s) => s.title).sort()).toEqual(['Holy Forever', 'Way Maker'])
     expect(new SettingsRepository(db).get().defaultTempo).toBe(99)
     expect(existsSync(join(paths().samplesDir, `${sampleId}.wav`))).toBe(true)
+  })
+
+  it('carries parts, own sounds and scenes, and leaves them waiting for the window', async () => {
+    await fillLibrary()
+    const backups = service()
+    const desk = JSON.stringify({
+      local: { 'levora.keysStudio': JSON.stringify({ mine: [{}, {}] }), 'levora.operator.someone': 'secret' },
+      parts: [{ id: 'p1' }],
+      sounds: []
+    })
+    const text = backups.build('manual', desk)
+    const { token, summary } = await backups.check(text, SCHEMA)
+    expect(summary.desk).toEqual({ parts: 1, sounds: 0, scenes: 2 })
+    db!.close()
+    db = null
+    expect(backups.waitingDesk()).toBeNull()
+    backups.install(backups.take(token))
+    expect(backups.waitingDesk()).toBe(desk)
+    backups.clearWaitingDesk()
+    expect(backups.waitingDesk()).toBeNull()
+
+    const bad = JSON.parse(text)
+    bad.desk.data = bad.desk.data.replace('p1', 'p2')
+    await expect(backups.check(JSON.stringify(bad), SCHEMA)).rejects.toThrow('parts and sounds in this backup are damaged')
+    // One from before Levora saved them still restores, and touches nothing here.
+    delete bad.desk
+    const old = await backups.check(JSON.stringify(bad), SCHEMA)
+    expect(old.summary.desk).toBeNull()
+    backups.install(backups.take(old.token))
+    expect(backups.waitingDesk()).toBeNull()
   })
 
   it('refuses a damaged or foreign file before anything changes', async () => {

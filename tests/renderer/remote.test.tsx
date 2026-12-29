@@ -44,7 +44,7 @@ describe('Phone remote settings', () => {
         </PerformanceProvider>
       </SettingsProvider>
     )
+    await userEvent.click(await screen.findByRole('tab', { name: /^Phones/ }))
     expect(await screen.findByText(/works in the Levora desktop app/)).toBeInTheDocument()
-    await userEvent.click(screen.getAllByRole('switch')[0]) // no crash from other switches
   })
 })

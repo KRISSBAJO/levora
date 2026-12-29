@@ -817,6 +817,25 @@ export class AudioEngine {
     this.trigger(sound, this.now() + 0.005, { velocity, bus: 'drums' })
   }
 
+  /** Plays one recording as it is, to hear what it is. Panic and Stop silence it like the rest. */
+  async hearTake(data: ArrayBuffer): Promise<void> {
+    await this.ensureRunning(false)
+    const { ctx, graph } = this
+    if (!ctx || !graph || ctx.state === 'closed') return
+    const src = ctx.createBufferSource()
+    src.buffer = await ctx.decodeAudioData(data)
+    const gain = ctx.createGain()
+    gain.gain.value = 0.8
+    src.connect(gain).connect(graph.master)
+    src.start()
+    const voice: Voice = { src, gain, end: ctx.currentTime + src.buffer.duration }
+    src.onended = () => {
+      gain.disconnect()
+      this.voices.delete(voice)
+    }
+    this.voices.add(voice)
+  }
+
   /* ---------- kits ---------- */
 
   getKit(): Kit {

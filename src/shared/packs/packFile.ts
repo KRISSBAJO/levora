@@ -1,7 +1,8 @@
 /**
  * The .levorapack file: one JSON document with the pack and every recording
- * its kits use, so it can be carried to another church and needs no internet.
+ * its kits and keys sounds use, so it can be carried to another church and needs no internet.
  */
+import { fromBase64, packSound, toBase64, unpackSound, type OwnSound, type PackedSound } from '../band/ownSounds'
 import { isSampleId, kitSampleIds } from '../kit'
 import { STORE_PREFIX, sanitizePack, type Pack } from './pack'
 
@@ -17,35 +18,38 @@ export interface PackSample {
 const hash = async (bytes: ArrayBuffer): Promise<string> =>
   Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(bytes))), (b) => b.toString(16).padStart(2, '0')).join('')
 
-function toBase64(bytes: ArrayBuffer): string {
-  const all = new Uint8Array(bytes)
-  let out = ''
-  // Whole groups of three, so the pieces join up.
-  for (let i = 0; i < all.length; i += 24576) out += btoa(String.fromCharCode(...all.subarray(i, i + 24576)))
-  return out
-}
-const fromBase64 = (s: string): ArrayBuffer => {
-  const raw = atob(s)
-  const out = new Uint8Array(raw.length)
-  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i)
-  return out.buffer
+const soundHash = (s: PackedSound): Promise<string> => hash(new TextEncoder().encode(JSON.stringify(s)).buffer as ArrayBuffer)
+export interface PackFile {
+  pack: Pack
+  samples: PackSample[]
+  /** The maker's own keys sounds. */
+  voices: OwnSound[]
 }
 
-export async function writePackFile(pack: Pack, read: (id: string) => Promise<{ name: string; bytes: ArrayBuffer }>): Promise<string> {
+export async function writePackFile(pack: Pack, read: (id: string) => Promise<{ name: string; bytes: ArrayBuffer }>, own: readonly OwnSound[] = []): Promise<string> {
   const samples: { id: string; name: string; data: string }[] = []
   let size = 0
   for (const id of new Set(pack.kits.flatMap(kitSampleIds))) {
     const { name, bytes } = await read(id)
     size += bytes.byteLength
-    if (size > MAX_RECORDINGS) throw new Error('These kits have more than 150 MB of recordings. Leave one out and try again.')
+    if (size > MAX_RECORDINGS) throw new Error('This pack has more than 150 MB of recordings. Leave one out and try again.')
     samples.push({ id, name, data: toBase64(bytes) })
   }
-  return JSON.stringify({ format: 'levora-pack', version: 1, pack: sanitizePack(pack), samples })
+  const voices: { sha256: string; sound: PackedSound }[] = []
+  for (const v of pack.voices ?? []) {
+    const s = own.find((o) => o.id === v.id)
+    if (!s) throw new Error(`Your sound “${v.name}” is no longer on this computer. Change the pack and try again.`)
+    const { pack: _, ...sound } = packSound(s)
+    size += s.takes.reduce((n, t) => n + t.data.reduce((m, d) => m + d.length * 2, 0), 0)
+    if (size > MAX_RECORDINGS) throw new Error('This pack has more than 150 MB of recordings. Leave one out and try again.')
+    voices.push({ sha256: await soundHash(sound), sound })
+  }
+  return JSON.stringify({ format: 'levora-pack', version: 1, pack: sanitizePack(pack), samples, ...(voices.length ? { voices } : {}) })
 }
 
 /** Reads and checks a pack file completely. Nothing is added. */
-export async function readPackFile(file: string): Promise<{ pack: Pack; samples: PackSample[] }> {
-  let raw: { format?: unknown; version?: unknown; pack?: unknown; samples?: unknown }
+export async function readPackFile(file: string): Promise<PackFile> {
+  let raw: { format?: unknown; version?: unknown; pack?: unknown; samples?: unknown; voices?: unknown }
   try {
     raw = JSON.parse(file)
   } catch {
@@ -70,5 +74,12 @@ export async function readPackFile(file: string): Promise<{ pack: Pack; samples:
   }
   const have = new Set(samples.map((s) => s.id))
   if (pack.kits.flatMap(kitSampleIds).some((id) => !have.has(id))) throw new Error('This pack is missing some of its recordings.')
-  return { pack, samples }
+  const voices: OwnSound[] = []
+  for (const v of Array.isArray(raw.voices) ? (raw.voices as { sha256?: unknown; sound?: PackedSound }[]) : []) {
+    const sound = unpackSound(v?.sound)
+    if (!sound || (await soundHash(v.sound!)) !== v.sha256) throw new Error('A recording in this pack is damaged.')
+    voices.push({ ...sound, pack: pack.id })
+  }
+  if (pack.voices?.some((v) => !voices.some((x) => x.id === v.id))) throw new Error('This pack is missing some of its recordings.')
+  return { pack, samples, voices: voices.filter((v) => pack.voices?.some((x) => x.id === v.id)) }
 }

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { DEFAULT_REMOTE_PORT, MAX_REMOTE_PORT, MIN_REMOTE_PORT, type RemoteRole } from '@shared/remote'
+import { More } from '../band/parts'
 import { bridge } from '../bridge'
+import { Icon } from '../components/Icon'
 import { useSettings } from '../settings/SettingsContext'
 import { useRemote } from './RemoteContext'
 
@@ -53,154 +55,63 @@ export function RemoteSettings() {
     setPort(null)
   }
 
+  const running = r.enabled && status?.running
   return (
-    <div className="flex flex-col divide-y divide-line">
-      <div className="flex flex-wrap items-center justify-between gap-4 py-4">
-        <div className="min-w-0">
-          <div className="font-semibold">Phone remote</div>
-          <p className="mt-0.5 max-w-xl text-sm text-muted">
-            The worship leader can start, stop, change the feel or trigger a fill from a phone on the same Wi-Fi. No app and no internet:
-            phones open a page Levora serves. If the connection drops, the drummer keeps playing.
-          </p>
-        </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={r.enabled}
-          aria-label="Phone remote"
-          onClick={() => void set({ enabled: !r.enabled })}
-          className={`h-8 w-14 rounded-full p-1 transition-colors ${r.enabled ? 'bg-accent' : 'bg-raised'}`}
-        >
-          <span className={`block size-6 rounded-full bg-white transition-transform ${r.enabled ? 'translate-x-6' : ''}`} />
-        </button>
+    <div className="set-phones">
+      <div className="set-switch">
+        <span aria-hidden="true"><Icon name="phone" /></span>
+        <p><strong>Phone remote</strong><small>Phones on the same Wi-Fi run the stage, watch it, or play an instrument. If one drops off, the band plays on.</small></p>
+        <button type="button" role="switch" aria-checked={r.enabled} aria-label="Phone remote" onClick={() => void set({ enabled: !r.enabled })}><i /></button>
       </div>
 
       {r.enabled && (
         <>
-          <div className="flex flex-col gap-2 py-4" aria-live="polite">
-            {status?.error ? (
-              <p role="alert" className="text-sm text-danger">
-                {status.error}
-              </p>
-            ) : status?.running ? (
-              <>
-                <span className="text-sm text-muted">On each phone, connect to the same Wi-Fi and open:</span>
-                {status.urls.length ? (
-                  status.urls.map((u) => (
-                    <span key={u} className="select-all font-mono text-2xl font-semibold tracking-tight text-accent">
-                      {u}
-                    </span>
-                  ))
-                ) : (
-                  <span className="text-sm text-danger">This computer is not on a network. Connect it to the church Wi-Fi.</span>
-                )}
-                <span className="text-xs text-muted">
-                  The first time, Windows may ask whether Levora can use private networks: allow it, or phones cannot connect.
-                </span>
-              </>
-            ) : (
-              <span className="text-sm text-muted">Starting…</span>
-            )}
+          <div className="set-address" aria-live="polite">
+            {status?.error ? <p role="alert" className="set-note" data-bad>{status.error}</p>
+              : !running ? <p>Starting…</p>
+              : status.urls.length === 0 ? <p className="set-note" data-bad>This computer is not on a network. Connect it to the church Wi-Fi.</p>
+              : <><small>Open on the phone</small>{status.urls.map((u) => <strong key={u}>{u}</strong>)}<small>If Windows asks, let Levora use private networks.</small></>}
           </div>
 
-          {status?.running && (
-            <div className="flex flex-wrap items-center gap-4 py-4">
-              {status.pairing ? (
-                <>
-                  <div>
-                    <div className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">Pairing code</div>
-                    <div aria-label="Pairing code" className="font-mono text-5xl font-bold tracking-[0.2em] tabular-nums">
-                      {status.pairing.code}
-                    </div>
-                    <div className="text-xs text-muted">
-                      Several phones can use it · <Countdown until={status.pairing.expiresAt} />
-                    </div>
-                  </div>
-                  <button type="button" onClick={() => void run(() => bridge.closeRemotePairing())} className="min-h-11 rounded-xl border border-line px-4 text-sm font-semibold hover:bg-raised">
-                    Done pairing
-                  </button>
-                </>
-              ) : (
-                <button type="button" onClick={() => void run(() => bridge.openRemotePairing())} className="min-h-11 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink">
-                  Pair a phone
-                </button>
-              )}
-              <label className="ml-auto flex items-center gap-2 text-sm">
-                <span className="text-muted">New phones can</span>
-                <select
-                  aria-label="What new phones can do"
-                  value={r.newDeviceRole}
-                  onChange={(e) => void set({ newDeviceRole: e.target.value as RemoteRole })}
-                  className="h-10 rounded-xl border border-line bg-raised px-3 font-semibold"
-                >
-                  <option value="control">Control the stage</option>
-                  <option value="view">Only watch</option>
-                </select>
-              </label>
+          {running && (status.pairing ? (
+            <div className="set-code">
+              <div><small>Pairing code</small><strong aria-label="Pairing code">{status.pairing.code}</strong><small>Any number of phones · <Countdown until={status.pairing.expiresAt} /></small></div>
+              <button type="button" className="set-soft" onClick={() => void run(() => bridge.closeRemotePairing())}>Done pairing</button>
             </div>
+          ) : (
+            <button type="button" className="set-go" onClick={() => void run(() => bridge.openRemotePairing())}><Icon name="plus" size={20} />Pair a phone</button>
+          ))}
+          {error && <p role="alert" className="set-note" data-bad>{error}</p>}
+
+          <h2>Paired phones</h2>
+          {status && status.devices.length === 0 ? <p className="set-fine">None yet.</p> : (
+            <ul aria-label="Paired phones" className="set-list">
+              {status?.devices.map((d) => (
+                <li key={d.id}>
+                  <i data-on={d.connected} title={d.connected ? 'Connected' : 'Not connected'} />
+                  <p><strong>{d.name}</strong><small>{d.connected ? 'Here now' : `Last seen ${ago(d.lastSeen)}`}</small></p>
+                  <select aria-label={`What ${d.name} can do`} value={d.role} onChange={(e) => void run(() => bridge.setRemoteRole(d.id, e.target.value as RemoteRole))}>
+                    <option value="control">Runs the stage</option>
+                    <option value="view">Only watches</option>
+                  </select>
+                  {confirm === d.id ? <>
+                    <button type="button" className="set-danger" onClick={() => void run(() => bridge.forgetRemoteDevice(d.id)).then(() => setConfirm(null))}>Forget {d.name}</button>
+                    <button type="button" onClick={() => setConfirm(null)}>Keep</button>
+                  </> : <button type="button" onClick={() => setConfirm(d.id)}>Forget</button>}
+                </li>
+              ))}
+            </ul>
           )}
 
-          {error && (
-            <p role="alert" className="py-2 text-sm text-danger">
-              {error}
-            </p>
-          )}
-
-          <div className="py-4">
-            <div className="text-sm font-semibold">Paired phones</div>
-            {status && status.devices.length === 0 ? (
-              <p className="mt-1 text-sm text-muted">None yet.</p>
-            ) : (
-              <ul aria-label="Paired phones" className="mt-2 flex flex-col gap-1.5">
-                {status?.devices.map((d) => (
-                  <li key={d.id} className="flex flex-wrap items-center gap-3 rounded-xl bg-raised px-3 py-2 text-sm">
-                    <span className={`size-2 rounded-full ${d.connected ? 'bg-ok' : 'bg-line'}`} title={d.connected ? 'Connected' : 'Not connected'} />
-                    <span className="font-semibold">{d.name}</span>
-                    <span className="text-xs text-muted">{d.connected ? 'connected now' : `last seen ${ago(d.lastSeen)}`}</span>
-                    <select
-                      aria-label={`What ${d.name} can do`}
-                      value={d.role}
-                      onChange={(e) => void run(() => bridge.setRemoteRole(d.id, e.target.value as RemoteRole))}
-                      className="ml-auto h-9 rounded-lg border border-line bg-surface px-2 text-sm"
-                    >
-                      <option value="control">Control</option>
-                      <option value="view">Watch only</option>
-                    </select>
-                    {confirm === d.id ? (
-                      <span className="flex items-center gap-1">
-                        <button type="button" onClick={() => void run(() => bridge.forgetRemoteDevice(d.id)).then(() => setConfirm(null))} className="rounded-lg px-2 py-1 font-semibold text-danger hover:bg-surface">
-                          Forget {d.name}
-                        </button>
-                        <button type="button" onClick={() => setConfirm(null)} className="rounded-lg px-2 py-1 text-muted hover:bg-surface">
-                          Keep
-                        </button>
-                      </span>
-                    ) : (
-                      <button type="button" onClick={() => setConfirm(d.id)} className="rounded-lg px-2 py-1 text-muted hover:bg-surface hover:text-danger">
-                        Forget
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-4 py-4">
-            <div>
-              <div className="font-semibold">Port</div>
-              <p className="mt-0.5 text-sm text-muted">Change only if another program uses {DEFAULT_REMOTE_PORT}.</p>
-            </div>
-            <input
-              aria-label="Remote port"
-              inputMode="numeric"
-              value={port ?? String(r.port)}
-              onChange={(e) => setPort(e.target.value)}
-              onBlur={commitPort}
-              onKeyDown={(e) => e.key === 'Enter' && commitPort()}
-              className="h-11 w-24 rounded-xl border border-line bg-raised px-3 text-center font-semibold tabular-nums"
-            />
-          </div>
+          <More label="More">
+            <div className="set-row"><strong>New phones can</strong>
+              <select aria-label="What new phones can do" value={r.newDeviceRole} onChange={(e) => void set({ newDeviceRole: e.target.value as RemoteRole })}>
+                <option value="control">Run the stage</option>
+                <option value="view">Only watch</option>
+              </select></div>
+            <div className="set-row" title={`Change it only if another program uses ${DEFAULT_REMOTE_PORT}`}><strong>Port</strong>
+              <input aria-label="Remote port" inputMode="numeric" value={port ?? String(r.port)} onChange={(e) => setPort(e.target.value)} onBlur={commitPort} onKeyDown={(e) => e.key === 'Enter' && commitPort()} /></div>
+          </More>
         </>
       )}
     </div>

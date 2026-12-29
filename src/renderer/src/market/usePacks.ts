@@ -6,7 +6,9 @@ import { missingParts, planAdd, planRemove, type Pack, type PackRecord } from '@
 import type { PackSample } from '@shared/packs/packFile'
 import { TIME_SIGNATURES } from '@shared/types'
 import { useGrooves, usePerformance } from '../audio/PerformanceContext'
+import type { OwnSound } from '@shared/band/ownSounds'
 import { bridge } from '../bridge'
+import { dropPackSounds, keepPackSounds, removeOwnSound, soundInUse } from '../keys/ownSounds'
 import { useSettings } from '../settings/SettingsContext'
 
 export type Standing = 'new' | 'added' | 'partly' | 'update'
@@ -39,7 +41,7 @@ export function usePacks() {
   }
 
   /** Adds a pack, all of it or none of it. */
-  const add = async (pack: Pack, samples: PackSample[] = []): Promise<{ kept: number }> => {
+  const add = async (pack: Pack, samples: PackSample[] = [], voices: OwnSound[] = []): Promise<{ kept: number }> => {
     const { records, have } = await refresh()
     const old = records.find((r) => r.id === pack.id)
     if (old?.state === 'made') throw new Error('You made this pack, so everything in it is already here.')
@@ -48,6 +50,7 @@ export function usePacks() {
     const undo: (() => Promise<unknown>)[] = []
     const brought: string[] = []
     try {
+      for (const id of await keepPackSounds(voices)) undo.unshift(() => removeOwnSound(id))
       for (const s of samples) {
         if (here.has(s.id)) continue
         const { id } = await bridge.importSample(s.name, s.bytes)
@@ -104,6 +107,9 @@ export function usePacks() {
     for (const g of plan.grooves) await bridge.deleteGroove(g.id)
     // A recording another kit has come to use is refused, and stays.
     for (const s of record.brought) await bridge.deleteSample(s).catch(() => undefined)
+    // So do the maker's sounds, where a scene or a recorded part here plays them.
+    const recorded = perf?.parts.getState().parts ?? []
+    await dropPackSounds(id, (sound) => soundInUse(sound, recorded)).catch(() => undefined)
     await bridge.deletePack(id)
     await Promise.all([refresh(), refreshGrooves()])
     return { kept: plan.kept.length }

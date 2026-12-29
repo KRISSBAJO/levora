@@ -13,16 +13,19 @@ import {
   type BackupReason,
   type BackupSummary
 } from '@shared/backup'
+import { countDesk, readDesk } from '@shared/desk'
 import { isSampleId } from '@shared/kit'
 import { loadSql, type LevoraDatabase } from '../db/database'
 
 const sha256 = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex')
+export const textHash = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex')
 
 /** A backup that has been read and checked, waiting for the operator to confirm the restore. */
 export interface CheckedBackup {
   summary: BackupSummary
   database: Uint8Array
   samples: { id: string; bytes: Uint8Array }[]
+  desk: string | null
 }
 
 export interface BackupServiceOptions {
@@ -30,6 +33,8 @@ export interface BackupServiceOptions {
   database: () => LevoraDatabase | null
   databasePath: string
   samplesDir: string
+  /** Where a restored desk waits for the window to take it. */
+  deskPath: string
   /** Where automatic and safety backups go. */
   folder: string
   appVersion: string
@@ -84,7 +89,7 @@ export class BackupService {
   }
 
   /** The whole library as a .levorabackup document. */
-  build(reason: BackupReason): string {
+  build(reason: BackupReason, desk: string | null = null): string {
     const db = this.opts.database()
     if (!db) throw new Error('The library is not open.')
     const data = db.snapshot()
@@ -103,23 +108,24 @@ export class BackupService {
       schemaVersion: db.schemaVersion,
       reason,
       database: { sha256: sha256(data), data: Buffer.from(data).toString('base64') },
-      samples
+      samples,
+      ...(desk === null ? {} : { desk: { sha256: textHash(desk), data: desk } })
     }
     return JSON.stringify(doc)
   }
 
   /** Writes a backup to a chosen path (atomically). */
-  writeTo(path: string, reason: BackupReason = 'manual'): number {
-    const text = this.build(reason)
+  writeTo(path: string, reason: BackupReason = 'manual', desk: string | null = null): number {
+    const text = this.build(reason, desk)
     writeAtomic(path, Buffer.from(text, 'utf8'))
     return Buffer.byteLength(text)
   }
 
   /** Makes a backup in the backups folder and removes the oldest beyond `keep`. */
-  writeToFolder(reason: Exclude<BackupReason, 'manual'>, keep: number): BackupEntry {
+  writeToFolder(reason: Exclude<BackupReason, 'manual'>, keep: number, desk: string | null = null): BackupEntry {
     mkdirSync(this.opts.folder, { recursive: true })
     const name = backupFileName(this.now(), reason)
-    const bytes = this.writeTo(join(this.opts.folder, name), reason)
+    const bytes = this.writeTo(join(this.opts.folder, name), reason, desk)
     for (const old of backupsToPrune(readdirSync(this.opts.folder), keep)) {
       try {
         unlinkSync(join(this.opts.folder, old))
@@ -176,18 +182,21 @@ export class BackupService {
       if (sha256(bytes) !== s.id) throw new Error('A sound in this backup is damaged.')
       return { id: s.id, bytes }
     })
+    const desk = file.desk?.data ?? null
+    if (desk !== null && textHash(desk) !== file.desk!.sha256) throw new Error('The parts and sounds in this backup are damaged.')
     const summary: BackupSummary = {
       createdAt: file.createdAt,
       appVersion: file.appVersion,
       schemaVersion: inside.schemaVersion,
       reason: file.reason,
       bytes: Buffer.byteLength(text),
-      counts: inside.counts
+      counts: inside.counts,
+      desk: desk === null ? null : countDesk(readDesk(desk))
     }
     const token = randomUUID()
     // Only the latest checked backup is kept in memory.
     this.pending.clear()
-    this.pending.set(token, { summary, database, samples })
+    this.pending.set(token, { summary, database, samples, desk })
     return { token, summary }
   }
 
@@ -210,6 +219,16 @@ export class BackupService {
       if (!existsSync(file)) writeAtomic(file, s.bytes)
     }
     writeAtomic(this.opts.databasePath, b.database)
+    // The window puts this part back itself when Levora starts again.
+    if (b.desk !== null) writeAtomic(this.opts.deskPath, Buffer.from(b.desk, 'utf8'))
+  }
+
+  /** A restored desk the window has not finished putting back. */
+  waitingDesk(): string | null {
+    return existsSync(this.opts.deskPath) ? readFileSync(this.opts.deskPath, 'utf8') : null
+  }
+  clearWaitingDesk(): void {
+    if (existsSync(this.opts.deskPath)) unlinkSync(this.opts.deskPath)
   }
 }
 

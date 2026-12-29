@@ -14,6 +14,7 @@ import { toChart } from '../remote/remoteState'
 import players from '../assets/players.webp'
 import { useSettings } from '../settings/SettingsContext'
 import { TeamMessages } from './TeamMessages'
+import { openSettingsAt } from '../pages/Settings'
 import './team.css'
 
 /** A verse and a chorus going round, so the page shows what it does before anything is connected. */
@@ -175,7 +176,7 @@ export function TeamPage({ onNavigate }: { onNavigate(id: RouteId): void }) {
         <li>The first time, Windows may ask about the network. Allow private networks.</li>
         <li>Set each tablet’s screen to stay on.</li>
         <li>Guest Wi-Fi often keeps devices apart. Use the main network.</li>
-        <li><button type="button" onClick={() => onNavigate('settings')}>Phone remote settings</button></li>
+        <li><button type="button" onClick={() => { openSettingsAt('phones'); onNavigate('settings') }}>Phone remote settings</button></li>
       </ul></More>}
     </div>
   )

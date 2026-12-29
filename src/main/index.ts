@@ -3,14 +3,14 @@ import {parseEnv} from 'node:util'
 import {assembly} from './assembly'
 import {aceClient} from '../shared/aceClient'
 import { app, BrowserWindow, screen, dialog, ipcMain, nativeTheme, powerSaveBlocker, shell } from 'electron'
-import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
-import { BackupService } from './backup/backupService'
+import { BackupService, textHash } from './backup/backupService'
 import { autoUpdater } from 'electron-updater'
 import { UpdateManager } from './updates/updateManager'
 import { CHECK_INTERVAL_MS, FIRST_CHECK_DELAY_MS } from '@shared/updates'
-import { autoBackupDue, BACKUP_EXTENSION, buildSupportReport, supportSettings } from '@shared/backup'
+import { AUTO_INTERVAL_MS, autoBackupDue, BACKUP_EXTENSION, buildSupportReport, supportSettings } from '@shared/backup'
 import type { Kit } from '@shared/kit'
 import { SampleStore } from './kits/sampleStore'
 import { KitRepository } from './kits/kitRepository'
@@ -162,19 +162,49 @@ function createWindow(settings: AppSettings): void {
  * Makes an automatic backup when one is due. Never while a performance is
  * running: the next check (hourly) catches up.
  */
-function maybeAutoBackup(): void {
+async function maybeAutoBackup(): Promise<void> {
   const settings = settingsRepo?.get()
   if (!backups || !settings?.backup.auto || performing) return
   const newest = backups.list().find((b) => b.reason === 'automatic')
-  if (!autoBackupDue(newest ? new Date(newest.createdAt) : null, new Date(), backups.libraryChangedAt())) return
+  const last = newest ? new Date(newest.createdAt) : null
+  if (last && Date.now() - last.getTime() < AUTO_INTERVAL_MS) return
   try {
-    backups.writeToFolder('automatic', settings.backup.keep)
+    const desk = await askDesk()
+    if (!database || performing || !autoBackupDue(last, new Date(), backups.libraryChangedAt(), textHash(desk) !== lastDesk())) return
+    backups.writeToFolder('automatic', settings.backup.keep, desk)
+    backedUp(desk)
     backups.lastError = null
   } catch (err) {
     backups.lastError = (err as Error).message
     logError({ source: 'main', message: `Automatic backup failed: ${(err as Error).message}` })
   }
 }
+
+/* What the window keeps for itself goes into every backup: it is asked for it each time. */
+let deskNo = 0
+function askDesk(): Promise<string> {
+  const window = mainWindow
+  if (!window || window.isDestroyed()) return Promise.reject(new Error('Levora’s window is not open.'))
+  const id = ++deskNo
+  return new Promise((resolve, reject) => {
+    const done = (work: () => void): void => {
+      clearTimeout(timer)
+      ipcMain.removeListener(IPC.deskGiven, given)
+      work()
+    }
+    const given = (e: Electron.IpcMainEvent, forId: unknown, data: unknown, problem: unknown): void => {
+      if (forId !== id || e.sender !== window.webContents) return
+      done(() => (typeof data === 'string' ? resolve(data) : reject(new Error(`Your parts and sounds could not be read: ${String(problem)}`))))
+    }
+    const timer = setTimeout(() => done(() => reject(new Error('Your parts and sounds could not be read in time. Try again.'))), 60_000)
+    ipcMain.on(IPC.deskGiven, given)
+    window.webContents.send(IPC.deskWanted, id)
+  })
+}
+/** Marks what the newest automatic backup holds, so an unchanged desk is not backed up again. */
+const deskMark = (): string => join(app.getPath('userData'), 'desk.last')
+const lastDesk = (): string => (existsSync(deskMark()) ? readFileSync(deskMark(), 'utf8') : '')
+const backedUp = (desk: string): void => writeFileSync(deskMark(), textHash(desk))
 
 function registerBackupIpc(): void {
   const status = () => ({ supported: true, folder: backups!.folder, entries: backups!.list(), lastError: backups!.lastError })
@@ -187,10 +217,23 @@ function registerBackupIpc(): void {
       filters: [{ name: 'Levora backup', extensions: [BACKUP_EXTENSION] }]
     })
     if (result.canceled || !result.filePath) return { saved: false }
-    backups!.writeTo(result.filePath, 'manual')
+    backups!.writeTo(result.filePath, 'manual', await askDesk())
     return { saved: true, path: result.filePath }
   })
-  ipcMain.handle(IPC.backupToFolder, () => backups!.writeToFolder('automatic', settingsRepo!.get().backup.keep))
+  ipcMain.handle(IPC.backupToFolder, async () => {
+    const desk = await askDesk()
+    const entry = backups!.writeToFolder('automatic', settingsRepo!.get().backup.keep, desk)
+    backedUp(desk)
+    return entry
+  })
+  ipcMain.handle(IPC.deskTake, (e) => (e.sender === mainWindow?.webContents ? backups!.waitingDesk() : null))
+  ipcMain.handle(IPC.deskDone, (e, problem: unknown) => {
+    if (e.sender !== mainWindow?.webContents) return
+    backups!.clearWaitingDesk()
+    if (!problem) return
+    logError({ source: 'main', message: `Parts and sounds were not restored: ${String(problem)}` })
+    dialog.showErrorBox('Your parts and sounds were not restored', `The rest of the backup is back: songs, setlists, kits and grooves.\n\n${String(problem)}`)
+  })
   ipcMain.handle(IPC.backupCheckFile, async () => {
     const result = await dialog.showOpenDialog(mainWindow!, {
       title: 'Restore a Levora backup',
@@ -206,9 +249,10 @@ function registerBackupIpc(): void {
   )
   ipcMain.handle(IPC.backupRestore, async (_e, token: unknown) => {
     if (performing) throw new Error('Stop the performance before restoring a backup.')
+    const desk = await askDesk()
     const checked = backups!.take(String(token))
     // The library being replaced is kept, so a restore can always be undone.
-    backups!.writeToFolder('before-restore', settingsRepo!.get().backup.keep)
+    backups!.writeToFolder('before-restore', settingsRepo!.get().backup.keep, desk)
     if (backupTimer) clearInterval(backupTimer)
     await remote?.stop()
     database?.close()
@@ -507,6 +551,7 @@ if (!app.requestSingleInstanceLock()) {
       database: () => database,
       databasePath: databasePath(),
       samplesDir: join(app.getPath('userData'), 'samples'),
+      deskPath: join(app.getPath('userData'), 'desk.restore'),
       folder: join(app.getPath('userData'), 'backups'),
       appVersion: app.getVersion()
     })
@@ -529,8 +574,8 @@ if (!app.requestSingleInstanceLock()) {
     createWindow(settingsRepo.get())
     void applyRemote(settingsRepo.get())
     // First check a little after start (not during it), then hourly.
-    setTimeout(maybeAutoBackup, 90_000)
-    backupTimer = setInterval(maybeAutoBackup, 60 * 60 * 1000)
+    setTimeout(() => void maybeAutoBackup(), 90_000)
+    backupTimer = setInterval(() => void maybeAutoBackup(), 60 * 60 * 1000)
 
     updates = new UpdateManager({
       updater: autoUpdater,

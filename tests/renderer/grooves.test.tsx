@@ -114,3 +114,25 @@ describe('Pattern Editor: style and long fill', () => {
     expect(within(grid).getByRole('button', { name: /^Floor tom, bar 1, step 16, velocity/ })).toBeInTheDocument()
   })
 })
+
+describe('Pattern Editor: when a drum joins in', () => {
+  it('moves the ends of the range, and asks before clearing a part', async () => {
+    renderAt('pattern-editor')
+    await screen.findByRole('table', { name: 'Step grid' })
+    const bars = () => within(screen.getAllByRole('group', { name: 'When Kick plays' })[0]).getAllByRole('button').map((b) => b.getAttribute('aria-pressed') === 'true')
+    expect(bars()).toEqual([true, true, true, true, true])
+    const press = async (n: number) => userEvent.click(within(screen.getAllByRole('group', { name: 'When Kick plays' })[0]).getByRole('button', { name: `Kick at intensity ${n}` }))
+    await press(1)
+    await waitFor(() => expect(bars()).toEqual([false, true, true, true, true]))
+    await press(5)
+    expect(bars()).toEqual([false, true, true, true, false])
+    await press(1)
+    expect(bars()).toEqual([true, true, true, true, false])
+
+    const notes = () => within(screen.getByRole('table', { name: 'Step grid' })).queryAllByRole('button', { name: /, velocity / }).length
+    await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(notes()).toBeGreaterThan(0)
+    await userEvent.click(screen.getByRole('button', { name: 'Clear?' }))
+    expect(notes()).toBe(0)
+  })
+})

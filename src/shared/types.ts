@@ -229,6 +229,12 @@ export interface LevoraBridge {
   /** Replaces the library with a checked backup (after a safety backup) and restarts Levora. */
   restoreBackup(token: string): Promise<void>
   openBackupsFolder(): Promise<void>
+  /** A backup is being made: answers with what the window keeps for itself (see shared/desk). Desktop only. */
+  onDeskWanted?(gather: () => Promise<string>): void
+  /** After a restore, what the window has to put back; null when there is nothing waiting. */
+  takeRestoredDesk?(): Promise<string | null>
+  /** It is back, or could not be put back because of a problem. */
+  restoredDeskDone?(problem: string): Promise<void>
   /** Saves a plain-text report for support: setup and recent errors, not the library. */
   saveSupportReport(): Promise<ExportResult>
   /* Updates (Phase 12B). */
@@ -303,6 +309,10 @@ export const IPC = {
   backupCheckFolder: 'levora:backup:check-folder',
   backupRestore: 'levora:backup:restore',
   backupOpenFolder: 'levora:backup:open-folder',
+  deskWanted: 'levora:backup:desk-wanted',
+  deskGiven: 'levora:backup:desk-given',
+  deskTake: 'levora:backup:desk-take',
+  deskDone: 'levora:backup:desk-done',
   supportReport: 'levora:support:report',
   updateStatus: 'levora:update:status',
   updateCheck: 'levora:update:check',

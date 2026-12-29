@@ -67,7 +67,7 @@ export const TUTORIALS: Tutorial[] = [
         id: 'sound',
         title: 'Check the sound',
         screen: 'settings',
-        text: 'In Settings › Audio, choose the output (speakers, headphones or the church desk). Start with the master volume low and raise it at the desk.'
+        text: 'In Settings › Sound, choose the output (speakers, headphones or the church desk). Start with the master volume low and raise it at the desk.'
       },
       {
         id: 'play',
@@ -503,7 +503,7 @@ export const GUIDES: HelpGuide[] = [
         blocks: [
           {
             kind: 'p',
-            text: 'A step sequencer for your own grooves: each part (intro, Main A and B, fills, break, ending) with per-note velocity, swing and humanize, at soft, medium and high intensity. Built-in grooves stay safe: editing one makes a copy. MIDI files can be imported as a starting point.'
+            text: 'Press play and paint: drag across a drum to add notes, or over notes to take them off. Each picture along the top is a part (intro, Main A and B, fills, break, ending). The five bars under a drum say how full the band must be before it joins in, and the tall bars at the top let you hear that. Levora\'s own grooves stay safe: your first change makes a copy. The folder button starts a new groove or brings in a MIDI file.'
           }
         ]
       }
@@ -547,7 +547,7 @@ export const GUIDES: HelpGuide[] = [
           },
           {
             kind: 'p',
-            text: 'Recordings in your kits go with the pack. Only share recordings you made or have permission to pass on.'
+            text: 'Recordings in your kits and keys sounds go with the pack; a sound with a microphone on it holds one. Only share recordings you made or have permission to pass on.'
           }
         ]
       }
@@ -660,7 +660,7 @@ export const GUIDES: HelpGuide[] = [
               'Add more notes, high and low, to keep it natural across the keyboard. Name it and press Save.'
             ]
           },
-          { kind: 'p', text: 'Use recordings you made or have the right to use. Your parts and your own sounds stay on this computer: they are not in Levora\'s backups or in packs you share.' }
+          { kind: 'p', text: 'Use recordings you made or have the right to use. Your parts and your own sounds are in Levora\'s backups. A sound goes to another church only if you put it in a pack.' }
         ]
       },
       {
@@ -977,7 +977,7 @@ export const GUIDES: HelpGuide[] = [
           {
             kind: 'steps',
             items: [
-              'Settings › Phone remote: turn it on.',
+              'Settings › Phones: turn on the phone remote.',
               'Press "Pair a phone". On the phone (on the same Wi-Fi), open the address shown and enter the pairing code.',
               'Choose what it can do: control the stage (play, stop, build…), or watch only (the song, section and beat; good for musicians).'
             ]
@@ -1114,7 +1114,7 @@ export const GUIDES: HelpGuide[] = [
         blocks: [
           {
             kind: 'p',
-            text: 'Levora backs up the whole library once a day when it has changed, never while playing, into the backups folder (Settings › Backup and recovery). It keeps the number you choose; backups you save yourself are never removed.'
+            text: 'Levora backs up everything once a day when it has changed, never while playing, into the backups folder (Settings › Backup): songs, services, kits, grooves, keys scenes, recorded parts, your own sounds and settings. It keeps the number you choose; backups you save yourself are never removed.'
           },
           {
             kind: 'tip',
@@ -1129,13 +1129,13 @@ export const GUIDES: HelpGuide[] = [
             kind: 'steps',
             items: [
               'Install Levora on the new or repaired computer.',
-              'Settings › Backup and recovery › "Restore from a file…", and choose the .levorabackup file.',
-              'Check what it holds (kits, sounds, songs, services) and press "Restore and restart".'
+              'Settings › Backup › "Restore from a file…", and choose the .levorabackup file.',
+              'Check what it holds and press "Restore and restart". Your parts, keys scenes and sounds come back with the rest.'
             ]
           },
           {
             kind: 'p',
-            text: 'The whole file is checked before anything changes, and the current library is saved first, so a restore can be undone from the backups folder.'
+            text: 'The whole file is checked before anything changes, and the current library is saved first, so a restore can be undone from the backups folder. A backup made by an older Levora has no recorded parts, keys scenes or sounds of your own: the ones on the computer stay as they are.'
           }
         ]
       }
@@ -1162,7 +1162,7 @@ export const GUIDES: HelpGuide[] = [
         blocks: [
           {
             kind: 'p',
-            text: 'When online, Levora checks every few hours (Settings › Updates). A new version downloads only when nothing is playing, and installs when Levora closes or when you press "Restart and update". It never restarts by itself, and never during a performance.'
+            text: 'When online, Levora checks every few hours (Settings › Updates & help). A new version downloads only when nothing is playing, and installs when Levora closes or when you press "Restart and update". It never restarts by itself, and never during a performance.'
           },
           {
             kind: 'tip',
@@ -1185,7 +1185,7 @@ export const GUIDES: HelpGuide[] = [
             kind: 'list',
             items: [
               'Check the status bar shows "Audio running". If not, click anywhere in Levora: the system needs a first click before it allows sound.',
-              'Settings › Audio: check the output device and the master volume.',
+              'Settings › Sound: check the output device and the master volume.',
               'Mixer: check the master and channel faders, and that nothing is muted.',
               "Check the cable, the desk channel and the computer's own volume."
             ]
@@ -1198,8 +1198,8 @@ export const GUIDES: HelpGuide[] = [
           {
             kind: 'list',
             items: [
-              'Late (you press and hear it a moment after): choose the lowest latency mode in Settings › Audio, and use a USB audio interface.',
-              'Crackles: choose a safer latency mode, close other programs, plug the laptop in and set its power mode to best performance.',
+              'Late (you press and hear it a moment after): choose Fast in Settings › Sound, and use a USB audio interface.',
+              'Crackles: choose Safe in Settings › Sound, close other programs, plug the laptop in and set its power mode to best performance.',
               'Bluetooth speakers and headphones always add a delay; use a cable.'
             ]
           }
@@ -1212,8 +1212,8 @@ export const GUIDES: HelpGuide[] = [
             kind: 'list',
             items: [
               'Press Panic, then Play. If the audio froze, Levora rebuilds it and keeps the musical position.',
-              'If the library could not be opened, Levora uses its last good copy and says so in Settings › Storage.',
-              'For help, use "Save a support report…" in Settings › Backup and recovery and send the file. It holds the version, setup and recent errors, not your songs or names.'
+              'If the library could not be opened, Levora uses its last good copy and says so in Settings › Updates & help.',
+              'For help, use "Save a support report…" in Settings › Updates & help and send the file. It holds the version, setup and recent errors, not your songs or names.'
             ]
           }
         ]

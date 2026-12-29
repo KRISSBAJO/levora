@@ -1,7 +1,9 @@
 import { useRef, useState, type ReactNode } from 'react'
+import { isOwn } from '@shared/band/handKeys'
 import { GENRE_LABEL, type Groove } from '@shared/groove'
 import { changedParts, planRemove, type Pack } from '@shared/packs/pack'
 import type { PackSample } from '@shared/packs/packFile'
+import type { OwnSound } from '@shared/band/ownSounds'
 import type { AppSettings } from '@shared/types'
 import { Cover } from '../keys/SoundShelf'
 import { Icon } from '../components/Icon'
@@ -20,6 +22,7 @@ import '../keys/keysStudio.css'
 interface Props {
   pack: Pack
   samples: PackSample[]
+  voices?: OwnSound[]
   from: 'store' | 'mine' | 'file'
   packs: Packs
   playing: DemoState | null
@@ -35,7 +38,7 @@ interface Props {
 type Undo = Pick<AppSettings, 'activeKitId' | 'grooveSlots'>
 
 /** One pack: hear it, add it, put it on stage. */
-export function PackPage({ pack, samples, from, packs, playing, performing, notice, onHear, onStop, onBack, onNavigate, onShare, onEdit }: Props) {
+export function PackPage({ pack, samples, voices, from, packs, playing, performing, notice, onHear, onStop, onBack, onNavigate, onShare, onEdit }: Props) {
   const { settings, update } = useSettings()
   const lib = useLibrary()
   const [busy, setBusy] = useState(false)
@@ -65,7 +68,7 @@ export function PackPage({ pack, samples, from, packs, playing, performing, noti
     }
   }
   const add = (): Promise<void> => act(async () => {
-    const { kept } = await packs.add(pack, samples)
+    const { kept } = await packs.add(pack, samples, voices)
     setSaid({ text: kept ? `Added. ${kept === 1 ? 'One part you had changed was' : `${kept} parts you had changed were`} left as you made ${kept === 1 ? 'it' : 'them'}.` : 'Added to your library.' })
   })
 
@@ -177,7 +180,7 @@ export function PackPage({ pack, samples, from, packs, playing, performing, noti
         </section>}
         {pack.sounds.length > 0 && <section aria-label="Keys sounds">
           <h2><Icon name="keys" size={19} />Keys sounds{mine && <button type="button" title="They are under Sounds, on the Packs shelf" onClick={() => onNavigate('keys-studio')}>Keys Studio</button>}</h2>
-          <ul>{pack.sounds.map((s) => row(s.id, s.name, 'Keys', <b className="ks-cover"><Cover scene={s.scene} /></b>, null))}</ul>
+          <ul>{pack.sounds.map((s) => row(s.id, s.name, s.scene.layers.some((l) => l && isOwn(l.sound)) ? 'Keys, with a recording of their own' : 'Keys', <b className="ks-cover"><Cover scene={s.scene} /></b>, null))}</ul>
         </section>}
       </div>
     </article>

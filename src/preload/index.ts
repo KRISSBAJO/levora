@@ -26,6 +26,13 @@ const bridge: LevoraBridge = {
   checkFolderBackup: (name) => ipcRenderer.invoke(IPC.backupCheckFolder, name),
   restoreBackup: (token) => ipcRenderer.invoke(IPC.backupRestore, token),
   openBackupsFolder: () => ipcRenderer.invoke(IPC.backupOpenFolder),
+  onDeskWanted: (gather) => {
+    ipcRenderer.on(IPC.deskWanted, (_e, id: number) => {
+      gather().then((data) => ipcRenderer.send(IPC.deskGiven, id, data, ''), (err) => ipcRenderer.send(IPC.deskGiven, id, null, String((err as Error)?.message ?? err)))
+    })
+  },
+  takeRestoredDesk: () => ipcRenderer.invoke(IPC.deskTake),
+  restoredDeskDone: (problem) => ipcRenderer.invoke(IPC.deskDone, problem),
   saveSupportReport: () => ipcRenderer.invoke(IPC.supportReport),
   getUpdateStatus: () => ipcRenderer.invoke(IPC.updateStatus),
   checkForUpdates: () => ipcRenderer.invoke(IPC.updateCheck),

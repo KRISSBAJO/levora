@@ -3,6 +3,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { bridge } from './bridge'
+import { openDesk } from './desk'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { SettingsProvider } from './settings/SettingsContext'
 import { PerformanceProvider } from './audio/PerformanceContext'
@@ -17,10 +18,11 @@ window.addEventListener('unhandledrejection', (e) => {
   void bridge.reportError({ source: 'renderer', message: err.message, stack: err.stack, context: 'unhandledrejection' })
 })
 
-createRoot(document.getElementById('root')!).render(
+const onScreen = location.hash.startsWith('#/display/')
+const draw = (): void => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary area="Levora">
-      {location.hash.startsWith('#/display/')?<SongScreen/>:<SettingsProvider bridge={bridge}>
+      {onScreen?<SongScreen/>:<SettingsProvider bridge={bridge}>
         <PerformanceProvider>
           <App />
         </PerformanceProvider>
@@ -28,3 +30,7 @@ createRoot(document.getElementById('root')!).render(
     </ErrorBoundary>
   </StrictMode>
 )
+
+// A restore is finished before anything reads what it puts back.
+if (onScreen) draw()
+else void openDesk(bridge).catch((err) => bridge.reportError({ source: 'renderer', message: (err as Error).message, context: 'restore' })).finally(draw)

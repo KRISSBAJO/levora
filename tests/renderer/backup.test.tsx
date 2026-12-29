@@ -9,9 +9,12 @@ import type { BackupSummary } from '@shared/backup'
 
 beforeEach(() => {
   window.localStorage.clear()
+  window.sessionStorage.clear()
   window.location.hash = '#/settings'
 })
 afterEach(() => vi.restoreAllMocks())
+
+const open = async (name: RegExp) => userEvent.click(await screen.findByRole('tab', { name }))
 
 function renderApp() {
   render(
@@ -29,14 +32,17 @@ const summary: BackupSummary = {
   schemaVersion: 5,
   reason: 'automatic',
   bytes: 3 * 1024 * 1024,
-  counts: { kits: 1, samples: 12, grooves: 3, songs: 8, setlists: 2, performances: 1 }
+  counts: { kits: 1, samples: 12, grooves: 3, songs: 8, setlists: 2, performances: 1 },
+  desk: { parts: 3, sounds: 2, scenes: 5 }
 }
 
 describe('Backup and recovery', () => {
   it('says backups belong to the desktop app in the browser preview', async () => {
     renderApp()
+    await open(/^Backup/)
     expect(await screen.findByText(/Backups are made by the Levora desktop app/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Save a backup…' })).toBeNull()
+    await open(/^Updates/)
     expect(screen.getByRole('button', { name: 'Save a support report…' })).toBeEnabled()
   })
 
@@ -52,13 +58,15 @@ describe('Backup and recovery', () => {
     renderApp()
 
     const user = userEvent.setup()
+    await open(/^Backup/)
     const list = await screen.findByRole('list', { name: 'Backups in the folder' })
     expect(list).toHaveTextContent('Automatic · 3.0 MB')
     await user.click(within(list).getByRole('button', { name: /^Restore the backup from/ }))
     expect(check).toHaveBeenCalledWith('levora-2026-12-20-090000-automatic.levorabackup')
 
     const dialog = await screen.findByRole('alertdialog', { name: 'Restore this backup?' })
-    expect(within(dialog).getByLabelText('Backup contents')).toHaveTextContent('1 kit, 12 sounds, 3 grooves, 8 songs, 2 services, 1 performance')
+    expect(within(within(dialog).getByRole('list', { name: 'Backup contents' })).getAllByRole('listitem').map((l) => l.textContent)).toEqual(
+      ['8 songs', '2 services', '1 kit', '12 drum sounds', '3 grooves', '5 saved keys sounds', '3 recorded parts', '2 recorded sounds'])
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(restore).not.toHaveBeenCalled()
@@ -73,12 +81,25 @@ describe('Backup and recovery', () => {
     vi.spyOn(bridge, 'checkBackupFile').mockRejectedValue(new Error('The library in this backup is damaged.'))
     renderApp()
     const user = userEvent.setup()
+    expect(await screen.findByRole('tab', { name: /^Backup Needs a look/ })).toBeInTheDocument()
+    await open(/^Backup/)
     expect(await screen.findByText(/The last automatic backup failed: Disk full/)).toBeInTheDocument()
     await user.click(screen.getByRole('switch', { name: 'Automatic backups' }))
     await user.click(screen.getByRole('radio', { name: '20' }))
     await waitFor(() => expect(JSON.parse(window.localStorage.getItem('levora.settings')!).backup).toEqual({ auto: false, keep: 20 }))
     await user.click(screen.getByRole('button', { name: 'Restore from a file…' }))
     expect(await screen.findByText('The library in this backup is damaged.')).toBeInTheDocument()
+  })
+
+  it('says what stays when an older backup has no parts or sounds in it', async () => {
+    vi.spyOn(bridge, 'getBackupStatus').mockResolvedValue({ supported: true, folder: 'backups', lastError: null, entries: [] })
+    vi.spyOn(bridge, 'checkBackupFile').mockResolvedValue({ token: 't2', summary: { ...summary, desk: null } })
+    renderApp()
+    await open(/^Backup/)
+    await userEvent.click(await screen.findByRole('button', { name: 'Restore from a file…' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent('so the ones here stay')
+    expect(within(dialog).queryByText(/recorded part$/)).toBeNull()
   })
 })
 
@@ -89,6 +110,7 @@ describe('Updates', () => {
     const install = vi.spyOn(bridge, 'installUpdate').mockResolvedValue()
     renderApp()
     const user = userEvent.setup()
+    await open(/^Updates & help Ready to install/)
     expect(await screen.findByText(/Version 1.1.0 is ready/)).toBeInTheDocument()
     expect(screen.getByText('Better fills')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Restart and update' }))
@@ -98,6 +120,7 @@ describe('Updates', () => {
   it('says a development build does not update itself, and keeps the settings', async () => {
     renderApp()
     const user = userEvent.setup()
+    await open(/^Updates/)
     expect(await screen.findByText(/This build does not update itself/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Check now' })).toBeDisabled()
     await user.click(screen.getByRole('radio', { name: 'Beta' }))

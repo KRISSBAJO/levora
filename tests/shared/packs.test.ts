@@ -120,6 +120,26 @@ describe('Pack files', () => {
     expect(new Uint8Array(back.samples[0].bytes)).toEqual(new Uint8Array(wav))
     expect(back.pack.kits[0].id).toBe(partId('church-1', 'own'))
   })
+  it('carries the maker’s own keys sounds, and only the ones it plays', async () => {
+    const tone = (id: string) => ({ id, name: 'Our choir', made: '2026-12-28', takes: [{ midi: 60, rate: 48000, data: [new Float32Array(4800).map((_, i) => Math.sin(i / 20) / 3)] }] })
+    const scene = structuredClone(READY[0].scene)
+    scene.layers[0] = { ...(scene.layers.find(Boolean)!), sound: 'own:h-1' }
+    const pack = sanitizePack({ id: 'choir', name: 'Choir', sounds: [{ name: 'Choir pad', scene }], voices: [{ id: 'own:h-1', name: 'Our choir' }, { id: 'own:h-2', name: 'Not played' }] })
+    expect(pack.voices).toEqual([{ id: 'own:h-1', name: 'Our choir' }])
+    const text = await writePackFile(pack, read, [tone('own:h-2'), tone('own:h-1')])
+    const back = await readPackFile(text)
+    expect(back.pack).toEqual(pack)
+    expect(back.voices.map((v) => [v.id, v.pack])).toEqual([['own:h-1', 'choir']])
+    expect(back.voices[0].takes[0].data[0][31]).toBeCloseTo(Math.sin(31 / 20) / 3, 4)
+
+    await expect(writePackFile(pack, read, [])).rejects.toThrow('“Our choir” is no longer on this computer')
+    const file = JSON.parse(text)
+    await expect(readPackFile(JSON.stringify({ ...file, voices: undefined }))).rejects.toThrow('missing')
+    file.voices[0].sound.takes[0].midi = 61
+    await expect(readPackFile(JSON.stringify(file))).rejects.toThrow('damaged')
+    // Named without its recording, the layer would be silent, so it goes.
+    expect(sanitizePack({ id: 'x', sounds: [{ name: 'A', scene }] }).sounds.flatMap((s) => s.scene.layers).some((l) => l?.sound === 'own:h-1')).toBe(false)
+  })
   it('refuses damaged, empty, foreign and pretending files', async () => {
     const file = JSON.parse(await writePackFile(await made(), read))
     const open = (change: object): Promise<unknown> => readPackFile(JSON.stringify({ ...file, ...change }))

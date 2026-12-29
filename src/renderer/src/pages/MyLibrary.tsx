@@ -1,165 +1,226 @@
-import { useCallback, useEffect, useState } from 'react'
-import { isBuiltIn, kitSampleIds, type Kit, type SampleInfo } from '@shared/kit'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { isBuiltInGroove, type Groove } from '@shared/groove'
+import { BUILT_IN_KIT_ID, isBuiltIn, kitSampleIds, type Kit, type SampleInfo } from '@shared/kit'
+import { secondsIn, type DeskState } from '../audio/partDesk'
+import { useGrooves, usePerformance, usePreviewPlaying, useStageTransport } from '../audio/PerformanceContext'
+import type { OwnId } from '@shared/band/handKeys'
 import { bridge } from '../bridge'
+import { Icon, type IconName } from '../components/Icon'
+import { setEditGroove } from '../groove/selection'
+import { styleArt } from '../groove/styleArt'
 import { errorMessage } from '../ipcError'
-import { Icon } from '../components/Icon'
+import { artOf } from '../keys/LayerDesk'
+import { removeOwnSound, soundInUse, useOwnSounds } from '../keys/ownSounds'
+import { Roll } from '../keys/PartsPanel'
+import { Cover } from '../keys/SoundShelf'
+import { coverArt } from '../market/coverArt'
 import { useSettings } from '../settings/SettingsContext'
 import type { RouteId } from '../navigation'
+import stage from '../assets/stage.webp'
+import players from '../assets/players.webp'
+import '../band/musicians.css'
+import './settings.css'
+import './library.css'
 
-/** Everything imported and saved on this computer: samples and kits. */
+type Shelf = 'kits' | 'grooves' | 'sounds' | 'parts' | 'drums'
+const SHELVES: { id: Shelf; name: string; icon: IconName; art: CSSProperties }[] = [
+  { id: 'kits', name: 'Kits', icon: 'drum', art: { backgroundImage: `url(${stage})`, backgroundSize: '200%', backgroundPosition: '66% 34%' } },
+  { id: 'grooves', name: 'My grooves', icon: 'metronome', art: styleArt('mine') },
+  { id: 'sounds', name: 'My sounds', icon: 'spark', art: coverArt(13) },
+  { id: 'parts', name: 'My parts', icon: 'keys', art: { backgroundImage: `url(${players})`, backgroundSize: '200% 200%', backgroundPosition: '100% 0' } },
+  { id: 'drums', name: 'Drum sounds', icon: 'wave', art: coverArt(9) }
+]
+const KEPT = 'levora.library.shelf'
+const NO_PARTS: DeskState['parts'] = []
+const time = (s: number): string => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
+
+/** Everything the church has made or brought in, as pictures: hear it, use it, or let it go. */
 export function MyLibrary({ onNavigate }: { onNavigate(id: RouteId): void }) {
   const { settings, update } = useSettings()
+  const perf = usePerformance()
+  const { grooves, refreshGrooves } = useGrooves()
+  const sounds = useOwnSounds()
+  const busy = useStageTransport() !== 'stopped'
+  const looping = usePreviewPlaying()
+  const [desk, setDesk] = useState<DeskState | null>(null)
   const [samples, setSamples] = useState<SampleInfo[]>([])
   const [kits, setKits] = useState<Kit[]>([])
-  const [message, setMessage] = useState<{ tone: 'info' | 'error'; text: string } | null>(null)
+  const [shelf, setShelf] = useState<Shelf>(() => SHELVES.find((s) => s.id === sessionStorage.getItem(KEPT))?.id ?? 'kits')
+  const [message, setMessage] = useState<{ bad?: boolean; text: string } | null>(null)
+  /** What was last asked for, by name, and lit for as long as it sounds. */
+  const [heard, setHeard] = useState('')
+  const over = useRef(0)
 
   const refresh = useCallback(async () => {
     const [s, k] = await Promise.all([bridge.listSamples(), bridge.listKits()])
     setSamples(s)
     setKits(k)
   }, [])
-
+  useEffect(() => { refresh().catch((err) => setMessage({ bad: true, text: errorMessage(err) })) }, [refresh])
+  const parts = perf?.parts
   useEffect(() => {
-    refresh().catch((err) => setMessage({ tone: 'error', text: errorMessage(err) }))
-  }, [refresh])
+    if (!parts) return
+    setDesk(parts.getState())
+    return parts.subscribe(() => setDesk(parts.getState()))
+  }, [parts])
+  const quiet = useCallback(() => {
+    window.clearTimeout(over.current)
+    perf?.preview.stop()
+    parts?.hush()
+    setHeard('')
+  }, [perf, parts])
+  useEffect(() => quiet, [quiet])
+
+  const lit = (id: string, seconds: number): void => {
+    window.clearTimeout(over.current)
+    setHeard(id)
+    over.current = window.setTimeout(() => setHeard(''), seconds * 1000)
+  }
+  const fail = (err: unknown): void => { setHeard(''); setMessage({ bad: true, text: errorMessage(err) }) }
+  const hearDrum = async (s: SampleInfo): Promise<void> => {
+    quiet()
+    lit(s.id, s.durationSeconds + 0.2)
+    await perf?.engine.hearTake(await bridge.readSample(s.id))
+  }
+  const hearSound = async (id: OwnId): Promise<void> => {
+    if (!perf) return
+    quiet()
+    lit(id, 1.6)
+    await perf.engine.ensureRunning()
+    const held = perf.engine.playHand(id, 60, 0.8)
+    window.setTimeout(() => held.release(), 1300)
+  }
+  const hearGroove = (g: Groove): void => {
+    const again = looping && heard === g.id
+    quiet()
+    if (again || !perf) return
+    setHeard(g.id)
+    void perf.preview.play({ groove: g, part: 'mainA', bpm: g.bpm, intensity: 3 })
+  }
 
   const usage = new Map<string, string[]>()
   for (const k of kits) for (const id of kitSampleIds(k)) usage.set(id, [...(usage.get(id) ?? []), k.name])
   // A kit that no longer exists falls back to the built-in one, as the engine does.
-  const activeId = kits.some((k) => k.id === settings?.activeKitId) ? settings!.activeKitId : 'builtin:levora-studio'
-  const totalBytes = samples.reduce((n, s) => n + s.bytes, 0)
-  const unused = samples.filter((s) => !usage.has(s.id))
-
-  const removeSample = async (s: SampleInfo): Promise<void> => {
+  const activeId = kits.some((k) => k.id === settings?.activeKitId) ? settings!.activeKitId : BUILT_IN_KIT_ID
+  const mine = grooves.filter((g) => !isBuiltInGroove(g))
+  const recorded = desk?.parts ?? NO_PARTS
+  const count: Record<Shelf, number> = { kits: kits.length, grooves: mine.length, sounds: sounds.length, parts: recorded.length, drums: samples.length }
+  const go = (id: Shelf): void => { quiet(); sessionStorage.setItem(KEPT, id); setMessage(null); setShelf(id) }
+  const remove = async (name: string, act: () => Promise<unknown>): Promise<void> => {
     try {
-      await bridge.deleteSample(s.id)
-      await refresh()
-      setMessage({ tone: 'info', text: `Removed "${s.name}" from the library.` })
-    } catch (err) {
-      setMessage({ tone: 'error', text: errorMessage(err) })
-    }
+      quiet()
+      await act()
+      setMessage({ text: `${name} is gone from your library.` })
+    } catch (err) { fail(err) }
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-6 py-8 lg:px-10">
-      <h1 className="text-3xl font-semibold tracking-tight">My Library</h1>
-      <p className="mt-2 text-muted">Kits and samples stored on this computer. Everything here works offline.</p>
-
-      {message && (
-        <p
-          role={message.tone === 'error' ? 'alert' : 'status'}
-          className={`mt-4 rounded-xl border px-4 py-2.5 text-sm ${
-            message.tone === 'error' ? 'border-danger/40 text-danger' : 'border-accent/40 bg-accent-soft'
-          }`}
-        >
-          {message.text}
-        </p>
-      )}
-
-      <section className="mt-8">
-        <div className="flex items-baseline justify-between">
-          <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">Kits · {kits.length}</h2>
-          <button type="button" onClick={() => onNavigate('drum-studio')} className="text-sm font-semibold text-accent hover:underline">
-            Open Drum Studio
+    <div className="set my">
+      <h1>My Library</h1>
+      <div className="set-tabs my-tabs" role="tablist" aria-label="Shelves">
+        {SHELVES.map((s) => (
+          <button key={s.id} type="button" role="tab" id={`my-${s.id}`} aria-selected={shelf === s.id} aria-controls="my-shelf" style={s.art} onClick={() => go(s.id)}>
+            <Icon name={s.icon} size={22} /><strong>{s.name}</strong> <small>{count[s.id] || 'None yet'}</small>
           </button>
-        </div>
-        <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+        ))}
+      </div>
+      {message && <p role={message.bad ? 'alert' : 'status'} className="set-note" data-bad={message.bad}>{message.text}</p>}
+      {busy && <p className="set-note">The band is playing. You can listen here once it stops.</p>}
+
+      <section role="tabpanel" id="my-shelf" aria-labelledby={`my-${shelf}`} key={shelf} className="my-shelf">
+        {shelf === 'kits' && <ul className="my-cards">
           {kits.map((k) => {
-            const active = activeId === k.id
-            const n = kitSampleIds(k).length
+            const on = k.id === activeId
+            const own = kitSampleIds(k).length
             return (
-              <li key={k.id} className={`rounded-2xl border bg-surface p-4 ${active ? 'border-accent' : 'border-line'}`}>
-                <div className="flex items-center gap-3">
-                  <span className="inline-flex size-10 items-center justify-center rounded-xl bg-accent-soft text-accent">
-                    <Icon name="drum" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate font-semibold">{k.name}</div>
-                    <div className="text-sm text-muted">
-                      {isBuiltIn(k) ? 'Built-in, synthesized' : `${n} sample${n === 1 ? '' : 's'}`}
-                    </div>
-                  </div>
-                  {active ? (
-                    <span className="rounded-full bg-ok/15 px-2.5 py-1 text-xs font-semibold text-ok">Playing</span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => void update({ activeKitId: isBuiltIn(k) ? '' : k.id })}
-                      className="min-h-10 rounded-xl border border-line px-3 text-sm font-semibold hover:bg-raised"
-                    >
-                      Use
-                    </button>
-                  )}
-                </div>
+              <li key={k.id} data-on={on}>
+                <button type="button" className="my-art" aria-pressed={on} aria-label={on ? `${k.name}, playing now` : `Play ${k.name}`} title={on ? 'The band plays this kit' : 'Let the band play this kit'}
+                  style={isBuiltIn(k) ? SHELVES[0].art : coverArt([0, 8, 4, 7, 11][[...k.name].reduce((n, c) => n + c.charCodeAt(0), 0) % 5])}
+                  onClick={() => void update({ activeKitId: isBuiltIn(k) ? '' : k.id })}>{on ? <span><Icon name="check" size={17} />On stage</span> : <span>Use</span>}</button>
+                <div><strong>{k.name}</strong><small>{isBuiltIn(k) ? 'Came with Levora' : own === 0 ? 'Shaped by you' : `${own} sound${own === 1 ? '' : 's'} of your own`}</small></div>
               </li>
             )
           })}
-        </ul>
-      </section>
+          <Make icon="plus" label="Shape a kit" onClick={() => onNavigate('drum-studio')} />
+        </ul>}
 
-      <section className="mt-10">
-        <div className="flex items-baseline justify-between">
-          <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">
-            Samples · {samples.length} · {formatBytes(totalBytes)}
-          </h2>
-          {unused.length > 0 && <span className="text-sm text-muted">{unused.length} not used by any kit</span>}
-        </div>
-        {samples.length === 0 ? (
-          <p className="mt-3 rounded-2xl border border-line bg-surface p-6 text-sm text-muted">
-            No samples yet. Import WAV files in the Drum Studio.
-          </p>
-        ) : (
-          <div className="mt-3 overflow-hidden rounded-2xl border border-line bg-surface">
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs uppercase tracking-wider text-muted">
-                <tr className="border-b border-line">
-                  <th className="px-4 py-2.5 font-semibold">Name</th>
-                  <th className="px-4 py-2.5 font-semibold">Length</th>
-                  <th className="px-4 py-2.5 font-semibold">Format</th>
-                  <th className="px-4 py-2.5 font-semibold">Size</th>
-                  <th className="px-4 py-2.5 font-semibold">Used in</th>
-                  <th className="px-4 py-2.5" />
-                </tr>
-              </thead>
-              <tbody>
-                {samples.map((s) => {
-                  const users = usage.get(s.id) ?? []
-                  return (
-                    <tr key={s.id} className="border-b border-line last:border-0">
-                      <td className="max-w-56 truncate px-4 py-2.5 font-medium" title={s.name}>
-                        {s.name}
-                      </td>
-                      <td className="px-4 py-2.5 tabular-nums">{s.durationSeconds.toFixed(2)} s</td>
-                      <td className="px-4 py-2.5 text-muted tabular-nums">
-                        {(s.sampleRate / 1000).toFixed(1)} kHz · {s.channels === 1 ? 'mono' : s.channels === 2 ? 'stereo' : `${s.channels} ch`}
-                      </td>
-                      <td className="px-4 py-2.5 text-muted tabular-nums">{formatBytes(s.bytes)}</td>
-                      <td className="max-w-44 truncate px-4 py-2.5 text-muted">{users.length ? users.join(', ') : '—'}</td>
-                      <td className="px-4 py-2.5 text-right">
-                        <button
-                          type="button"
-                          disabled={users.length > 0}
-                          title={users.length ? 'Remove it from its kits first' : undefined}
-                          onClick={() => void removeSample(s)}
-                          className="text-xs font-semibold text-muted hover:text-danger disabled:opacity-30"
-                        >
-                          Remove
-                        </button>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+        {shelf === 'grooves' && <ul className="my-cards">
+          {mine.map((g) => {
+            const on = looping && heard === g.id
+            return (
+              <li key={g.id} data-on={on}>
+                <Hear art={styleArt(g.genre)} on={on} name={g.name} disabled={busy} onClick={() => hearGroove(g)} />
+                <div><strong>{g.name}</strong><small>{g.bpm} BPM · {g.timeSignature}</small></div>
+                <button type="button" className="my-more" aria-label={`Change ${g.name}`} title="Open in the Pattern Editor" onClick={() => { setEditGroove(g.id); onNavigate('pattern-editor') }}><Icon name="grid" size={18} /></button>
+                <Bin name={g.name} onDelete={() => void remove(g.name, async () => { await bridge.deleteGroove(g.id); await refreshGrooves() })} />
+              </li>
+            )
+          })}
+          <Make icon="plus" label="Make a groove" onClick={() => onNavigate('pattern-editor')} />
+        </ul>}
+
+        {shelf === 'sounds' && <ul className="my-cards">
+          {sounds.map((s) => {
+            const used = soundInUse(s.id, recorded)
+            return (
+              <li key={s.id} data-on={heard === s.id}>
+                <Hear art={artOf(s.id as OwnId)} on={heard === s.id} name={s.name} disabled={busy} onClick={() => void hearSound(s.id as OwnId).catch(fail)} />
+                <div><strong>{s.name}</strong><small>{used ? 'In your keys scenes' : s.pack ? 'From a pack' : `${s.takes.length} recording${s.takes.length === 1 ? '' : 's'}`}</small></div>
+                <Bin name={s.name} blocked={used ? 'Take it off your keys scenes and parts first' : undefined} onDelete={() => void remove(s.name, () => removeOwnSound(s.id))} />
+              </li>
+            )
+          })}
+          <Make icon="plus" label="Record a sound" onClick={() => onNavigate('keys-studio')} />
+        </ul>}
+
+        {shelf === 'parts' && <ul className="my-rows">
+          {recorded.map((p) => {
+            const on = desk?.hearing === p.id
+            const song = p.song || 'Free play'
+            return (
+              <li key={p.id} data-on={on}>
+                {/* A part played with a song needs that song on the stage. The Keys Studio does that. */}
+                <button type="button" className="my-play" disabled={busy && !on} aria-label={p.withBand ? `Open ${p.name} in the Keys Studio` : on ? `Stop ${p.name}` : `Hear ${p.name}`} title={p.withBand ? 'Played with the band: hear it in the Keys Studio' : undefined}
+                  onClick={() => { if (p.withBand) onNavigate('keys-studio'); else if (on) parts?.hush(); else { quiet(); void parts?.hear(p.id) } }}><Icon name={p.withBand ? 'keys' : on ? 'stop' : 'play'} size={20} /></button>
+                <span className="my-thumb"><Cover scene={p.scenes[0]} /></span>
+                <div><strong>{p.name}</strong><small>{p.withBand || p.given ? song : 'On my own'} · {time(secondsIn(p))}{p.given && ' · the band plays it'}</small></div>
+                <Roll part={p} />
+                <Bin name={p.name} onDelete={() => void remove(p.name, async () => parts?.remove(p.id))} />
+              </li>
+            )
+          })}
+          <Make icon="plus" label="Record a part" onClick={() => onNavigate('keys-studio')} />
+        </ul>}
+
+        {shelf === 'drums' && <ul className="my-rows my-two">
+          {samples.map((s) => {
+            const kitsWith = usage.get(s.id) ?? []
+            return (
+              <li key={s.id} data-on={heard === s.id} title={`${(s.sampleRate / 1000).toFixed(1)} kHz, ${s.channels === 1 ? 'mono' : s.channels === 2 ? 'stereo' : `${s.channels} channels`}, ${size(s.bytes)}`}>
+                <button type="button" className="my-play" disabled={busy} aria-label={`Hear ${s.name}`} onClick={() => void hearDrum(s).catch(fail)}><Icon name="play" size={20} /></button>
+                <div><strong>{s.name}</strong><small>{s.durationSeconds.toFixed(1)} s · {kitsWith.length ? `in ${kitsWith.join(', ')}` : 'not in a kit'}</small></div>
+                <Bin name={s.name} blocked={kitsWith.length ? 'Take it off its kits first' : undefined} onDelete={() => void remove(s.name, async () => { await bridge.deleteSample(s.id); await refresh() })} />
+              </li>
+            )
+          })}
+          <Make icon="plus" label="Bring in a WAV" onClick={() => onNavigate('drum-studio')} />
+        </ul>}
       </section>
+      {shelf === 'drums' && samples.length > 0 && <p className="set-fine">{size(samples.reduce((n, s) => n + s.bytes, 0))} on this computer.</p>}
     </div>
   )
 }
 
-function formatBytes(n: number): string {
-  if (n === 0) return '0 KB'
-  if (n < 1024 * 1024) return `${Math.max(1, Math.round(n / 1024))} KB`
-  return `${(n / 1024 / 1024).toFixed(1)} MB`
+function Hear({ art, on, name, disabled, onClick }: { art: CSSProperties; on: boolean; name: string; disabled: boolean; onClick(): void }) {
+  return <button type="button" className="my-art" style={art} aria-label={on ? `Stop ${name}` : `Hear ${name}`} aria-pressed={on} disabled={disabled} onClick={onClick}><i><Icon name={on ? 'stop' : 'play'} size={24} className="fill-current" /></i></button>
 }
+function Make({ icon, label, onClick }: { icon: IconName; label: ReactNode; onClick(): void }) {
+  return <li className="my-make"><button type="button" onClick={onClick}><Icon name={icon} size={26} /><strong>{label}</strong></button></li>
+}
+/** Two presses, so nothing goes by accident. */
+function Bin({ name, blocked, onDelete }: { name: string; /** Why it has to stay. */ blocked?: string; onDelete(): void }) {
+  const [sure, setSure] = useState(false)
+  return <button type="button" className="my-bin" data-sure={sure} disabled={!!blocked} title={blocked} aria-label={sure ? `Yes, delete ${name}` : `Delete ${name}`} onBlur={() => setSure(false)} onClick={() => { if (sure) onDelete(); setSure(!sure) }}>{sure ? 'Delete?' : '×'}</button>
+}
+
+const size = (n: number): string => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`)

@@ -88,6 +88,7 @@ describe('App shell', () => {
     const bridge = renderApp()
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'))
     await userEvent.click(await navButton('Settings'))
+    await userEvent.click(await screen.findByRole('tab', { name: /^Look/ }))
     await userEvent.click(await screen.findByRole('radio', { name: 'Light' }))
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe('light'))
     expect((await bridge.getSettings()).theme).toBe('light')
@@ -96,6 +97,7 @@ describe('App shell', () => {
   it('clamps an out-of-range default tempo', async () => {
     const bridge = renderApp()
     window.location.hash = '#/settings'
+    await userEvent.click(await screen.findByRole('tab', { name: /^Playing/ }))
     const input = await screen.findByLabelText('Default tempo')
     await userEvent.clear(input)
     await userEvent.type(input, '900{Enter}')

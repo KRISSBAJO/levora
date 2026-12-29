@@ -3,22 +3,10 @@
  * plays it across the keyboard. One recording is enough; more, at different
  * heights, keep it natural further up and down.
  */
+import type { OwnTake } from '@shared/band/ownSounds'
 import type { LiveVoice } from './liveVoice'
 
-/** One recording, ready to play. */
-export interface OwnTake {
-  /** Its own note, in semitones, with the part of one it is off by. */
-  midi: number
-  rate: number
-  /** One or two channels. */
-  data: Float32Array<ArrayBuffer>[]
-}
-export interface OwnSound {
-  id: string
-  name: string
-  takes: OwnTake[]
-  made: string
-}
+export type { OwnSound, OwnTake } from '@shared/band/ownSounds'
 export interface ReadyTake {
   midi: number
   gain: number

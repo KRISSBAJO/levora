@@ -29,6 +29,9 @@ describe('backup rules', () => {
     const old = new Date(now.getTime() - 2 * day)
     expect(autoBackupDue(old, now, new Date(old.getTime() + 1000))).toBe(true)
     expect(autoBackupDue(old, now, new Date(old.getTime() - 1000))).toBe(false)
+    // New parts or sounds count, though the library itself is as it was.
+    expect(autoBackupDue(old, now, new Date(old.getTime() - 1000), true)).toBe(true)
+    expect(autoBackupDue(new Date(now.getTime() - day / 2), now, now, true)).toBe(false)
   })
 
   it('keeps backup settings safe', () => {

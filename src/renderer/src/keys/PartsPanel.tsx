@@ -8,7 +8,7 @@ import { Cover } from './SoundShelf'
 const time = (s: number): string => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
 
 /** The notes of a part, drawn small. */
-function Roll({ part }: { part: HandPart }) {
+export function Roll({ part }: { part: HandPart }) {
   // In the order they were played, wherever in the song that was.
   const bars = new Map<string, number>()
   const at = part.notes.map((n) => {

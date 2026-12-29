@@ -34,6 +34,12 @@ export interface Pack {
   kits: Kit[]
   grooves: Groove[]
   sounds: PackSound[]
+  /** The maker's own recordings those sounds play. The recordings themselves are only in the file. */
+  voices?: PackVoice[]
+}
+export interface PackVoice {
+  id: string
+  name: string
 }
 
 /** A pack on this computer: added from the store or a file, or made here. */
@@ -53,7 +59,7 @@ export const STORE_PREFIX = 'levora-'
 export const isFromPack = (id: string): boolean => id.startsWith(PACK_PREFIX)
 export const partId = (pack: string, part: string): string => `${PACK_PREFIX}${pack}:${part}`
 
-export const MOST = { kits: 8, grooves: 40, sounds: 24 } as const
+export const MOST = { kits: 8, grooves: 40, sounds: 24, voices: 24 } as const
 export type Kind = 'bundle' | 'kits' | 'grooves' | 'keys'
 export function kindOf(p: Pick<Pack, 'kits' | 'grooves' | 'sounds'>): Kind {
   const has = [p.kits.length > 0, p.grooves.length > 0, p.sounds.length > 0]
@@ -101,14 +107,22 @@ export function sanitizePack(input: unknown): Pack {
     const { updatedAt: _, ...groove } = sanitizeGroove({ ...obj(g), id: name(obj(g).id, 'groove', n) })
     pack.grooves.push(groove)
   })
+  const voices = new Map<string, PackVoice>()
+  for (const v of list(s.voices, MOST.voices)) {
+    const own = obj(v).id
+    if (isOwn(own)) voices.set(own, { id: own, name: text(obj(v).name, 40, 'My sound') })
+  }
   list(s.sounds, MOST.sounds).forEach((x, n) => {
     const read = readScene(obj(x).scene)
-    // A recording of someone's own does not travel with the pack.
-    const scene = read && { ...read, layers: read.layers.map((l) => (l && isOwn(l.sound) ? null : l)) }
+    // A layer with a recording that is not in the pack would be silent.
+    const scene = read && { ...read, layers: read.layers.map((l) => (l && isOwn(l.sound) && !voices.has(l.sound) ? null : l)) }
     if (!scene || !scene.layers.some(Boolean)) return
     const title = text(obj(x).name, 40, `Sound ${n + 1}`)
     pack.sounds.push({ id: name(obj(x).id, 'sound', n), name: title, scene: { ...scene, name: title } })
   })
+  const played = new Set<string>(pack.sounds.flatMap((x) => x.scene.layers.flatMap((l) => (l ? [l.sound] : []))))
+  const needed = [...voices.values()].filter((v) => played.has(v.id))
+  if (needed.length) pack.voices = needed
   return pack
 }
 

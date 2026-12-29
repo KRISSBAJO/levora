@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LevoraBridge } from '@shared/types'
 import { STORE } from '@shared/packs/store'
 import { builtInKit } from '@shared/kit'
+import { READY } from '@shared/band/handLibrary'
 
 let bridge: LevoraBridge
 /** A tenth of a second of 16-bit mono sound. */
@@ -136,6 +137,39 @@ describe('Marketplace', () => {
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }))
     await screen.findByText('Removed.')
     expect(await bridge.listSamples()).toEqual([])
+  }, 20_000)
+
+  it('carries a sound someone recorded to another church, and takes it away again', async () => {
+    let file = ''
+    const own = 'own:h-choir'
+    await open(async () => {
+      const { keepOwnSound } = await import('../../src/renderer/src/keys/ownSounds')
+      await keepOwnSound({ id: own, name: 'Our choir', made: '2026-12-28', takes: [{ midi: 60, rate: 48000, data: [new Float32Array(4800).fill(0.2)] }] })
+      const scene = structuredClone(READY[0].scene)
+      scene.layers = scene.layers.map((l) => l && { ...l, sound: own as never })
+      localStorage.setItem('levora.keysStudio', JSON.stringify({ mine: [{ id: 'my-1', name: 'Choir pad', scene }] }))
+    })
+    vi.spyOn(bridge, 'saveTextFile').mockImplementation(async ({ content }) => { file = content; return { saved: true, path: 'x' } as never })
+    await press('Make a pack')
+    await user.click(await screen.findByRole('checkbox', { name: 'Choir pad' }))
+    expect(screen.getByText(/Only share recordings you made/)).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Name'), 'Choir')
+    await press('Save the pack')
+    await screen.findByText(/Saved. Send the file/)
+
+    await open()
+    const { getOwnSounds } = await import('../../src/renderer/src/keys/ownSounds')
+    vi.spyOn(bridge, 'openTextFile').mockResolvedValue({ name: 'Choir.levorapack', text: file })
+    await press('Open a pack')
+    expect(await screen.findByText('Keys, with a recording of their own')).toBeInTheDocument()
+    expect(getOwnSounds()).toHaveLength(0)
+    await press('Add, free')
+    await screen.findByText('Added to your library.')
+    expect(getOwnSounds().map((s) => [s.id, s.name])).toEqual([[own, 'Our choir']])
+    await press('Remove')
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }))
+    await screen.findByText('Removed.')
+    expect(getOwnSounds()).toHaveLength(0)
   }, 20_000)
 
   it('says plainly when a file is not a pack', async () => {

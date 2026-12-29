@@ -1,5 +1,4 @@
-import { RemoteSettings } from '../remote/RemoteSettings'
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import type { BackupStatus, BackupSummary } from '@shared/backup'
 import type { UpdateChannel, UpdateStatus } from '@shared/updates'
 import {
@@ -7,324 +6,232 @@ import {
   MIN_TEMPO,
   TIME_SIGNATURES,
   type AppInfo,
+  type AppSettings,
   type LatencyMode,
   type ThemePreference
 } from '@shared/types'
 import { useEngineStatus, usePerformance } from '../audio/PerformanceContext'
 import type { OutputDevice } from '../audio/engine'
+import { BandIcon } from '../band/BandIcon'
 import { bridge } from '../bridge'
+import { Icon, type IconName } from '../components/Icon'
 import { errorMessage } from '../ipcError'
+import { coverArt } from '../market/coverArt'
+import { useRemote } from '../remote/RemoteContext'
+import { RemoteSettings } from '../remote/RemoteSettings'
 import { useSettings } from '../settings/SettingsContext'
+import stage from '../assets/stage.webp'
+import '../band/musicians.css'
+import './settings.css'
 
+type Tab = 'sound' | 'playing' | 'look' | 'phones' | 'backup' | 'about'
+const TABS: { id: Tab; name: string; icon: IconName; art: CSSProperties }[] = [
+  { id: 'sound', name: 'Sound', icon: 'wave', art: coverArt(14) },
+  { id: 'playing', name: 'Playing', icon: 'metronome', art: { backgroundImage: `url(${stage})`, backgroundSize: '200%', backgroundPosition: '66% 34%' } },
+  { id: 'look', name: 'Look', icon: 'spark', art: coverArt(12) },
+  { id: 'phones', name: 'Phones', icon: 'phone', art: coverArt(15) },
+  { id: 'backup', name: 'Backup', icon: 'lock', art: coverArt(10) },
+  { id: 'about', name: 'Updates & help', icon: 'up', art: coverArt(6) }
+]
+const KEPT = 'levora.settings.tab'
+/** Opens Settings on one of its pages. */
+export const openSettingsAt = (tab: Tab): void => sessionStorage.setItem(KEPT, tab)
+
+/** Settings: six pictures, and one of them open at a time. */
 export function Settings() {
-  const { settings, update, reset, error } = useSettings()
-  const [info, setInfo] = useState<AppInfo | null>(null)
-  const [confirmReset, setConfirmReset] = useState(false)
-
+  const { settings, error } = useSettings()
+  const [tab, setTab] = useState<Tab>(() => TABS.find((t) => t.id === sessionStorage.getItem(KEPT))?.id ?? 'sound')
+  const { status: phones } = useRemote()
+  const backups = useBackups()
+  const [update, setUpdate] = useState<UpdateStatus | null>(null)
   useEffect(() => {
-    bridge.getInfo().then(setInfo).catch(() => {})
+    bridge.getUpdateStatus().then(setUpdate).catch(() => {})
+    return bridge.onUpdateStatus(setUpdate)
   }, [])
 
   if (!settings) return <p className="p-10 text-muted">Loading settings…</p>
 
-  return (
-    <div className="mx-auto max-w-3xl px-6 py-8 lg:px-10">
-      <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
-      {error && (
-        <p role="alert" className="mt-4 rounded-xl border border-danger/40 p-3 text-sm text-danger">
-          Could not save: {error}
-        </p>
-      )}
-
-      <Section title="Appearance">
-        <Field label="Theme" hint="System follows your computer's light or dark mode.">
-          <Segmented<ThemePreference>
-            label="Theme"
-            value={settings.theme}
-            options={[
-              ['dark', 'Dark'],
-              ['light', 'Light'],
-              ['system', 'System']
-            ]}
-            onChange={(theme) => void update({ theme })}
-          />
-        </Field>
-        <Field label="Navigation labels" hint="Collapse to icons for more stage space. Shortcut: Ctrl+B.">
-          <Toggle
-            label="Navigation labels"
-            checked={settings.sidebarExpanded}
-            onChange={(sidebarExpanded) => void update({ sidebarExpanded })}
-          />
-        </Field>
-      </Section>
-
-      <Section title="Performance defaults">
-        <Field label="Default tempo" hint={`${MIN_TEMPO}–${MAX_TEMPO} BPM`}>
-          <TempoInput value={settings.defaultTempo} onCommit={(defaultTempo) => void update({ defaultTempo })} />
-        </Field>
-        <Field label="Default time signature">
-          <Segmented
-            label="Default time signature"
-            value={settings.defaultTimeSignature}
-            options={TIME_SIGNATURES.map((t) => [t, t] as const)}
-            onChange={(defaultTimeSignature) => void update({ defaultTimeSignature })}
-          />
-        </Field>
-        <Field label="Confirm before quitting" hint="Asks first if you close Levora while it is playing (takes effect with the Live Stage, Phase 5).">
-          <Toggle
-            label="Confirm before quitting"
-            checked={settings.confirmQuitDuringPerformance}
-            onChange={(confirmQuitDuringPerformance) => void update({ confirmQuitDuringPerformance })}
-          />
-        </Field>
-      </Section>
-
-      <AudioSettings />
-
-      <Section title="Phone remote">
-        <RemoteSettings />
-      </Section>
-
-      <Section title="Storage">
-        <Field label="Library location" hint={info?.databasePath}>
-          <button
-            type="button"
-            onClick={() => void bridge.openDataFolder()}
-            className="min-h-11 rounded-xl border border-line px-4 text-sm font-semibold hover:bg-raised"
-          >
-            Open folder
-          </button>
-        </Field>
-        {info?.recoveredFromBackup && (
-          <p className="pb-4 text-sm text-accent">
-            Your library was restored from its automatic backup at the last start.
-          </p>
-        )}
-        <Field label="Reset settings" hint="Restores the defaults. Kits, patterns and setlists are not affected.">
-          {confirmReset ? (
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  void reset()
-                  setConfirmReset(false)
-                }}
-                className="min-h-11 rounded-xl bg-danger px-4 text-sm font-semibold text-white"
-              >
-                Reset
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmReset(false)}
-                className="min-h-11 rounded-xl border border-line px-4 text-sm"
-              >
-                Cancel
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setConfirmReset(true)}
-              className="min-h-11 rounded-xl border border-line px-4 text-sm font-semibold hover:bg-raised"
-            >
-              Reset settings…
-            </button>
-          )}
-        </Field>
-      </Section>
-
-      <UpdateSettingsSection />
-
-      <BackupSettings />
-
-      <Section title="About">
-        <dl className="grid grid-cols-2 gap-y-2 py-4 text-sm sm:grid-cols-[180px_1fr]">
-          <dt className="text-muted">Version</dt>
-          <dd>{info?.version ?? '…'}</dd>
-          <dt className="text-muted">Platform</dt>
-          <dd>{info?.platform ?? '…'}</dd>
-          <dt className="text-muted">Electron</dt>
-          <dd>{info?.electron ?? '…'}</dd>
-          <dt className="text-muted">Library schema</dt>
-          <dd>v{info?.schemaVersion ?? '…'}</dd>
-        </dl>
-      </Section>
-    </div>
-  )
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="mt-8">
-      <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">{title}</h2>
-      <div className="mt-3 divide-y divide-line rounded-2xl border border-line bg-surface px-5">{children}</div>
-    </section>
-  )
-}
-
-function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-4 py-4">
-      <div className="min-w-0">
-        <div className="font-medium">{label}</div>
-        {hint && <div className="mt-0.5 text-sm text-muted [overflow-wrap:anywhere]">{hint}</div>}
-      </div>
-      {children}
-    </div>
-  )
-}
-
-function Segmented<T extends string>({
-  label,
-  value,
-  options,
-  onChange
-}: {
-  label: string
-  value: T
-  options: readonly (readonly [T, string])[]
-  onChange(v: T): void
-}) {
-  return (
-    <div role="radiogroup" aria-label={label} className="flex rounded-xl bg-raised p-1">
-      {options.map(([v, text]) => (
-        <button
-          key={v}
-          type="button"
-          role="radio"
-          aria-checked={v === value}
-          onClick={() => onChange(v)}
-          className={`min-h-10 min-w-14 rounded-lg px-3 text-sm font-medium transition-colors ${
-            v === value ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'
-          }`}
-        >
-          {text}
-        </button>
-      ))}
-    </div>
-  )
-}
-
-function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange(v: boolean): void }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-label={label}
-      aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      className={`relative h-8 w-14 rounded-full transition-colors ${checked ? 'bg-accent' : 'bg-raised'}`}
-    >
-      <span
-        className={`absolute top-1 size-6 rounded-full bg-white shadow transition-[left] ${checked ? 'left-7' : 'left-1'}`}
-      />
-    </button>
-  )
-}
-
-function TempoInput({ value, onCommit }: { value: number; onCommit(v: number): void }) {
-  const [draft, setDraft] = useState(String(value))
-  useEffect(() => setDraft(String(value)), [value])
-  const commit = (): void => {
-    const n = Number(draft)
-    if (Number.isFinite(n) && draft.trim() !== '') onCommit(n)
-    else setDraft(String(value))
+  const connected = phones?.devices.filter((d) => d.connected).length ?? 0
+  const line: Record<Tab, string> = {
+    sound: `Loudness ${Math.round(settings.masterVolume * 100)}`,
+    playing: `${settings.defaultTempo} BPM · ${settings.defaultTimeSignature}`,
+    look: settings.theme === 'system' ? 'Same as the computer' : settings.theme === 'dark' ? 'Dark' : 'Light',
+    phones: !settings.remote.enabled ? 'Off' : connected ? `${connected} connected` : 'On',
+    backup: !backups.status ? '…' : !backups.status.supported ? 'Desktop app only' : backups.status.lastError ? 'Needs a look' : backups.newest ? ago(backups.newest) : 'None yet',
+    about: update?.phase === 'ready' ? 'Ready to install' : update?.phase === 'available' || update?.phase === 'downloading' ? 'New version' : `Version ${update?.current ?? '…'}`
   }
+  const open = (id: Tab): void => { openSettingsAt(id); setTab(id) }
+
   return (
-    <label className="flex items-center gap-2">
-      <input
-        aria-label="Default tempo"
-        inputMode="numeric"
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => e.key === 'Enter' && commit()}
-        className="h-11 w-20 rounded-xl border border-line bg-raised px-3 text-center font-semibold tabular-nums"
-      />
-      <span className="text-sm text-muted">BPM</span>
+    <div className="set">
+      <h1>Settings</h1>
+      {error && <p role="alert" className="set-note" data-bad>Could not save: {error}</p>}
+      <div className="set-tabs" role="tablist" aria-label="Settings">
+        {TABS.map((t) => (
+          <button key={t.id} type="button" role="tab" id={`set-${t.id}`} aria-selected={tab === t.id} aria-controls="set-page" style={t.art} onClick={() => open(t.id)}>
+            <Icon name={t.icon} size={22} /><strong>{t.name}</strong> <small>{line[t.id]}</small>
+          </button>
+        ))}
+      </div>
+      <div className="set-page" role="tabpanel" id="set-page" aria-labelledby={`set-${tab}`} key={tab}>
+        {tab === 'sound' && <SoundPage />}
+        {tab === 'playing' && <PlayingPage />}
+        {tab === 'look' && <LookPage />}
+        {tab === 'phones' && <section className="set-card set-wide"><RemoteSettings /></section>}
+        {tab === 'backup' && <BackupPage {...backups} />}
+        {tab === 'about' && <AboutPage status={update} onStatus={setUpdate} />}
+      </div>
+    </div>
+  )
+}
+
+/* ---------- pieces ---------- */
+
+const at = (value: number, min: number, max: number): CSSProperties => ({ '--at': `${((value - min) / (max - min)) * 100}%` }) as CSSProperties
+
+/** One thing to turn on or off. */
+function Switch({ icon, label, about, checked, onChange }: { icon: ReactNode; label: string; about: string; checked: boolean; onChange(v: boolean): void }) {
+  return (
+    <div className="set-switch">
+      <span aria-hidden="true">{icon}</span>
+      <p><strong>{label}</strong><small>{about}</small></p>
+      <button type="button" role="switch" aria-label={label} aria-checked={checked} onClick={() => onChange(!checked)}><i /></button>
+    </div>
+  )
+}
+
+function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly (readonly [T, string])[]; onChange(v: T): void }) {
+  return (
+    <div className="mus-segments" role="radiogroup" aria-label={label}>
+      {options.map(([v, text]) => <button key={v} type="button" role="radio" aria-checked={v === value} onClick={() => onChange(v)}>{text}</button>)}
+    </div>
+  )
+}
+
+function Loudness({ label, icon, value, onChange }: { label: string; icon: ReactNode; value: number; onChange(v: number): void }) {
+  const [draft, setDraft] = useState(value)
+  useEffect(() => setDraft(value), [value])
+  return (
+    <label className="set-loud">
+      <span>{icon}<strong>{label}</strong><b>{Math.round(draft * 100)}</b></span>
+      <input type="range" aria-label={label} min={0} max={100} value={Math.round(draft * 100)} style={at(draft, 0, 1)}
+        onChange={(e) => setDraft(Number(e.target.value) / 100)} onPointerUp={() => onChange(draft)} onKeyUp={() => onChange(draft)} onBlur={() => draft !== value && onChange(draft)} />
     </label>
   )
 }
 
-function AudioSettings() {
+/* ---------- sound ---------- */
+
+const SPEED: { id: LatencyMode; name: string; about: string; dots: number }[] = [
+  { id: 'interactive', name: 'Fast', about: 'Best for playing by hand', dots: 1 },
+  { id: 'balanced', name: 'Balanced', about: 'For most computers', dots: 2 },
+  { id: 'playback', name: 'Safe', about: 'If you hear crackles', dots: 3 }
+]
+
+function SoundPage() {
   const { settings, update } = useSettings()
   const perf = usePerformance()
   const status = useEngineStatus(perf?.engine)
   const [devices, setDevices] = useState<OutputDevice[]>([])
-
   const refresh = (): void => {
     perf?.engine.listOutputDevices().then(setDevices).catch(() => setDevices([]))
   }
   useEffect(refresh, [perf]) // eslint-disable-line react-hooks/exhaustive-deps
-
   if (!settings) return null
-  const selectedMissing = settings.outputDeviceId !== '' && !devices.some((d) => d.deviceId === settings.outputDeviceId)
+  const missing = settings.outputDeviceId !== '' && !devices.some((d) => d.deviceId === settings.outputDeviceId)
 
-  return (
-    <Section title="Audio">
-      <Field label="Output device" hint={status?.deviceWarning ?? 'Where Levora plays. Changes apply instantly.'}>
-        <div className="flex gap-2">
-          <select
-            aria-label="Output device"
-            value={settings.outputDeviceId}
-            onChange={(e) => void update({ outputDeviceId: e.target.value })}
-            className="h-11 max-w-72 rounded-xl border border-line bg-raised px-3 text-sm"
-          >
-            <option value="">System default</option>
-            {devices.map((d) => (
-              <option key={d.deviceId} value={d.deviceId}>
-                {d.label}
-              </option>
-            ))}
-            {selectedMissing && <option value={settings.outputDeviceId}>Disconnected device</option>}
-          </select>
-          <button
-            type="button"
-            onClick={refresh}
-            className="min-h-11 rounded-xl border border-line px-3 text-sm font-semibold hover:bg-raised"
-          >
-            Refresh
+  return <>
+    <section className="set-card" aria-label="Speakers">
+      <h2>Speakers</h2>
+      <div className="set-pick">
+        <BandIcon name="speaker" size={20} />
+        <select aria-label="Output device" value={settings.outputDeviceId} onFocus={refresh} onChange={(e) => void update({ outputDeviceId: e.target.value })}>
+          <option value="">This computer's usual output</option>
+          {devices.map((d) => <option key={d.deviceId} value={d.deviceId}>{d.label}</option>)}
+          {missing && <option value={settings.outputDeviceId}>Disconnected device</option>}
+        </select>
+        <button type="button" aria-label="Look for speakers again" title="Look again" onClick={refresh}><Icon name="repeat" size={18} /></button>
+      </div>
+      {status?.deviceWarning && <p className="set-note" data-bad role="alert">{status.deviceWarning}</p>}
+      <button type="button" className="set-go" onClick={() => void perf?.engine.testSound()}><Icon name="play" size={20} className="fill-current" />Play test sound</button>
+      <p className="set-fine">{engineLine(status)}</p>
+    </section>
+    <section className="set-card" aria-label="Loudness">
+      <h2>Loudness</h2>
+      <Loudness label="Master volume" icon={<BandIcon name="speaker" size={20} />} value={settings.masterVolume} onChange={(masterVolume) => void update({ masterVolume })} />
+      <Loudness label="Click volume" icon={<Icon name="metronome" size={20} />} value={settings.clickVolume} onChange={(clickVolume) => void update({ clickVolume })} />
+      <button type="button" className="set-link" onClick={() => { window.location.hash = '/mixer' }}><Icon name="sliders" size={17} />Every instrument is on the Mixer</button>
+    </section>
+    <section className="set-card set-wide" aria-label="Speed">
+      <h2>How quickly sound answers<small>Changes after the next Stop</small></h2>
+      <div className="set-three" role="radiogroup" aria-label="Latency">
+        {SPEED.map((s) => (
+          <button key={s.id} type="button" role="radio" aria-checked={settings.latencyMode === s.id} aria-label={s.name} onClick={() => void update({ latencyMode: s.id })}>
+            <span className="set-dots" aria-hidden="true">{[1, 2, 3].map((n) => <i key={n} data-on={n <= s.dots} />)}</span><strong>{s.name}</strong><small>{s.about}</small>
           </button>
-        </div>
-      </Field>
-      <Field
-        label="Latency"
-        hint="Low is tightest. Use Safe if you hear crackles on a slower computer. Applies after the next Stop."
-      >
-        <Segmented<LatencyMode>
-          label="Latency"
-          value={settings.latencyMode}
-          options={[
-            ['interactive', 'Low'],
-            ['balanced', 'Balanced'],
-            ['playback', 'Safe']
-          ]}
-          onChange={(latencyMode) => void update({ latencyMode })}
-        />
-      </Field>
-      <Field label="Master volume" hint="Channel levels, EQ and effects, a separate click output and MIDI pedals are on the Mixer screen.">
-        <VolumeSlider label="Master volume" value={settings.masterVolume} onChange={(masterVolume) => void update({ masterVolume })} />
-      </Field>
-      <Field label="Click volume" hint="Count-in and metronome.">
-        <VolumeSlider label="Click volume" value={settings.clickVolume} onChange={(clickVolume) => void update({ clickVolume })} />
-      </Field>
-      <Field label="Metronome during songs" hint="Keep the click going after the count-in. Shortcut on the Live Stage: K.">
-        <Toggle label="Metronome during songs" checked={settings.metronome} onChange={(metronome) => void update({ metronome })} />
-      </Field>
-      <Field label="Check the output" hint={engineLine(status)}>
-        <button
-          type="button"
-          onClick={() => void perf?.engine.testSound()}
-          className="min-h-11 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink"
-        >
-          Play test sound
-        </button>
-      </Field>
-    </Section>
+        ))}
+      </div>
+    </section>
+  </>
+}
+
+/* ---------- playing ---------- */
+
+function PlayingPage() {
+  const { settings, update } = useSettings()
+  const [draft, setDraft] = useState(String(settings?.defaultTempo ?? ''))
+  useEffect(() => setDraft(String(settings?.defaultTempo ?? '')), [settings?.defaultTempo])
+  if (!settings) return null
+  const tempo = settings.defaultTempo
+  const commit = (): void => {
+    const n = Number(draft)
+    if (Number.isFinite(n) && draft.trim() !== '') {
+      const next = Math.min(MAX_TEMPO, Math.max(MIN_TEMPO, Math.round(n)))
+      setDraft(String(next))
+      if (next !== tempo) void update({ defaultTempo: next })
+    } else setDraft(String(tempo))
+  }
+  const step = (d: number): void => void update({ defaultTempo: Math.min(MAX_TEMPO, Math.max(MIN_TEMPO, tempo + d)) })
+  return <>
+    <section className="set-card" aria-label="A new song starts at">
+      <h2>A new song starts at</h2>
+      <div className="set-tempo">
+        <button type="button" aria-label="Slower" onClick={() => step(-1)}><Icon name="minus" size={22} /></button>
+        <label><input aria-label="Default tempo" inputMode="numeric" value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && commit()} /><small>BPM</small></label>
+        <button type="button" aria-label="Faster" onClick={() => step(1)}><Icon name="plus" size={22} /></button>
+      </div>
+      <Choice label="Default time signature" value={settings.defaultTimeSignature} options={TIME_SIGNATURES.map((t) => [t, t] as const)} onChange={(defaultTimeSignature) => void update({ defaultTimeSignature })} />
+    </section>
+    <section className="set-card" aria-label="While the band plays">
+      <h2>While the band plays</h2>
+      <Switch icon={<Icon name="metronome" />} label="Metronome during songs" about="The click goes on after the count-in (K)" checked={settings.metronome} onChange={(metronome) => void update({ metronome })} />
+      <Switch icon={<Icon name="lock" />} label="Confirm before quitting" about="Levora asks before it closes on a playing band" checked={settings.confirmQuitDuringPerformance} onChange={(confirmQuitDuringPerformance) => void update({ confirmQuitDuringPerformance })} />
+    </section>
+  </>
+}
+
+/* ---------- look ---------- */
+
+function LookPage() {
+  const { settings, update } = useSettings()
+  if (!settings) return null
+  const looks: [ThemePreference, string][] = [['dark', 'Dark'], ['light', 'Light'], ['system', 'Same as the computer']]
+  return (
+    <section className="set-card set-wide" aria-label="Look">
+      <div className="set-looks" role="radiogroup" aria-label="Theme">
+        {looks.map(([id, name]) => (
+          <button key={id} type="button" role="radio" aria-checked={settings.theme === id} onClick={() => void update({ theme: id })}>
+            <span className="set-window" data-look={id} aria-hidden="true"><i /><b><u style={{ backgroundImage: `url(${stage})` }} /><u /><u /></b></span><strong>{name}</strong>
+          </button>
+        ))}
+      </div>
+      <Switch icon={<Icon name="list" />} label="Navigation labels" about="Names beside the pictures in the menu (Ctrl+B)" checked={settings.sidebarExpanded} onChange={(sidebarExpanded) => void update({ sidebarExpanded })} />
+    </section>
   )
 }
 
-const BUTTON = 'min-h-11 rounded-xl border border-line px-4 text-sm font-semibold hover:bg-raised disabled:opacity-50'
+/* ---------- backup ---------- */
+
 const REASON: Record<BackupSummary['reason'], string> = {
   manual: 'Saved by hand',
   automatic: 'Automatic',
@@ -337,6 +244,133 @@ const when = (iso: string): string => {
 }
 const size = (bytes: number): string => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`)
 const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`
+
+const ago = (iso: string): string => {
+  const days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 86_400_000)
+  return days <= 0 ? 'Saved today' : days === 1 ? 'Saved yesterday' : `Saved ${days} days ago`
+}
+
+function useBackups() {
+  const [status, setStatus] = useState<BackupStatus | null>(null)
+  const refresh = useCallback(() => {
+    bridge.getBackupStatus().then(setStatus).catch(() => {})
+  }, [])
+  useEffect(refresh, [refresh])
+  return { status, refresh, newest: status?.entries.find((e) => e.reason !== 'before-restore')?.createdAt ?? null }
+}
+
+/** What a backup holds, as pictures with numbers. */
+function Holds({ summary: { counts, desk } }: { summary: BackupSummary }) {
+  const things = ([
+    ['list', counts.songs, 'song'],
+    ['flag', counts.setlists, 'service'],
+    ['drum', counts.kits, 'kit'],
+    ['wave', counts.samples, 'drum sound'],
+    ['grid', counts.grooves, 'groove'],
+    ['keys', desk?.scenes ?? 0, 'saved keys sound'],
+    ['play', desk?.parts ?? 0, 'recorded part'],
+    ['spark', desk?.sounds ?? 0, 'recorded sound']
+  ] satisfies [IconName, number, string][]).filter(([, n]) => n > 0)
+  if (!things.length) return <p>It holds settings only: no songs, kits or sounds yet.</p>
+  return <ul className="set-holds" aria-label="Backup contents">{things.map(([icon, n, what]) => <li key={what}><Icon name={icon} size={18} />{plural(n, what)}</li>)}</ul>
+}
+
+function BackupPage({ status, refresh, newest }: ReturnType<typeof useBackups>) {
+  const { settings, update } = useSettings()
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<{ bad?: boolean; text: string } | null>(null)
+  const [checked, setChecked] = useState<{ token: string; summary: BackupSummary } | null>(null)
+  const [all, setAll] = useState(false)
+  const run = async (work: () => Promise<string | null>): Promise<void> => {
+    setBusy(true)
+    setMessage(null)
+    try {
+      const done = await work()
+      if (done) setMessage({ text: done })
+    } catch (err) {
+      setMessage({ bad: true, text: errorMessage(err) })
+    } finally {
+      setBusy(false)
+      refresh()
+    }
+  }
+  if (!settings || !status) return null
+  if (!status.supported) return <section className="set-card set-wide"><p>Backups are made by the Levora desktop app. This preview keeps its library in the browser.</p></section>
+  const { backup } = settings
+  const { entries } = status
+
+  return <>
+    <section className="set-safe set-wide" aria-label="Backup" data-bad={!!status.lastError || !newest || !backup.auto}>
+      <i style={coverArt(10)} aria-hidden="true" />
+      <div>
+        <p>{status.lastError ? 'The last one failed' : !newest ? 'Nothing saved yet' : backup.auto ? 'Kept up to date on this computer' : 'Automatic backups are off'}</p>
+        <h2>{newest ? ago(newest) : 'Make your first backup'}</h2>
+        <p>Songs, services, kits, grooves, keys scenes, recorded parts, your own sounds and settings, in one file.</p>
+        <div>
+          <button type="button" className="set-go" disabled={busy} onClick={() => void run(async () => {
+            const r = await bridge.backupNow()
+            return r.saved ? `Backup saved to ${r.path}` : null
+          })}><Icon name="down" size={19} />{busy ? 'Working…' : 'Save a backup…'}</button>
+          <button type="button" disabled={busy} onClick={() => void run(async () => {
+            const c = await bridge.checkBackupFile()
+            if (c) setChecked(c)
+            return null
+          })}><Icon name="repeat" size={19} />Restore from a file…</button>
+        </div>
+      </div>
+    </section>
+    {status.lastError && <p role="alert" className="set-note set-wide" data-bad>The last automatic backup failed: {status.lastError}</p>}
+    {message && <p role={message.bad ? 'alert' : 'status'} className="set-note set-wide" data-bad={message.bad}>{message.text}</p>}
+
+    {checked && (
+      <div role="alertdialog" aria-label="Restore this backup?" className="set-restore set-wide">
+        <h2>Restore this backup?</h2>
+        <p>{when(checked.summary.createdAt)} · {REASON[checked.summary.reason]} · Levora {checked.summary.appVersion} · {size(checked.summary.bytes)}</p>
+        <Holds summary={checked.summary} />
+        <p>It takes the place of everything in Levora on this computer. What is here now is saved first, so you can go back.
+          {!checked.summary.desk && ' This older backup has no recorded parts, keys scenes or sounds of your own, so the ones here stay.'}</p>
+        <div>
+          <button type="button" className="set-soft" autoFocus onClick={() => setChecked(null)}>Cancel</button>
+          <button type="button" className="set-danger" disabled={busy} onClick={() => void run(async () => {
+            await bridge.restoreBackup(checked.token)
+            return 'Restoring… Levora is restarting.'
+          })}>Restore and restart</button>
+        </div>
+      </div>
+    )}
+
+    <section className="set-card" aria-label="On its own">
+      <h2>On its own</h2>
+      <Switch icon={<Icon name="repeat" />} label="Automatic backups" about="Once a day, never while the band plays" checked={backup.auto} onChange={(auto) => void update({ backup: { ...backup, auto } })} />
+      <div className="set-row"><strong>Keep the last</strong>
+        <Choice label="Automatic backups to keep" value={String(backup.keep)} options={(['5', '10', '20', '30'] as const).map((n) => [n, n] as const)} onChange={(n) => void update({ backup: { ...backup, keep: Number(n) } })} /></div>
+      <p className="set-fine">These stay on this computer. Once a month, save one to a USB stick.</p>
+    </section>
+    <section className="set-card" aria-label="Go back to">
+      <h2>Go back to<button type="button" disabled={busy} title="Make one now, in Levora's own folder" onClick={() => void run(async () => {
+        await bridge.backupToFolder()
+        return 'Backup added.'
+      })}>Back up now</button></h2>
+      {entries.length === 0 ? <p className="set-fine">The first one is made shortly after Levora starts.</p> : (
+        <ul aria-label="Backups in the folder" className="set-list">
+          {(all ? entries : entries.slice(0, 4)).map((b) => (
+            <li key={b.name}><p><strong>{when(b.createdAt)}</strong><small>{REASON[b.reason]} · {size(b.bytes)}</small></p>
+              <button type="button" disabled={busy} aria-label={`Restore the backup from ${when(b.createdAt)}`} onClick={() => void run(async () => {
+                setChecked(await bridge.checkFolderBackup(b.name))
+                return null
+              })}>Restore…</button></li>
+          ))}
+        </ul>
+      )}
+      <div className="set-row">
+        {entries.length > 4 && <button type="button" className="set-link" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${entries.length}`}</button>}
+        <button type="button" className="set-link" onClick={() => void bridge.openBackupsFolder()}><Icon name="folder" size={17} />Open the folder</button>
+      </div>
+    </section>
+  </>
+}
+
+/* ---------- updates and help ---------- */
 
 function updateLine(u: UpdateStatus): string {
   switch (u.phase) {
@@ -361,300 +395,54 @@ function updateLine(u: UpdateStatus): string {
   }
 }
 
-/** Phase 12B: automatic updates that never interrupt a service. */
-function UpdateSettingsSection() {
-  const { settings, update } = useSettings()
+/** Updates that never interrupt a service, and what support asks for. */
+function AboutPage({ status, onStatus }: { status: UpdateStatus | null; onStatus(s: UpdateStatus): void }) {
+  const { settings, update, reset } = useSettings()
   const performing = usePerformance()?.controller
-  const [status, setStatus] = useState<UpdateStatus | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
+  const [info, setInfo] = useState<AppInfo | null>(null)
+  const [message, setMessage] = useState<{ bad?: boolean; text: string } | null>(null)
+  const [sure, setSure] = useState(false)
   useEffect(() => {
-    bridge.getUpdateStatus().then(setStatus).catch(() => {})
-    return bridge.onUpdateStatus(setStatus)
+    bridge.getInfo().then(setInfo).catch(() => {})
   }, [])
-
   if (!settings) return null
-  const updates = settings.updates
-  const supported = status ? status.phase !== 'unsupported' : false
+  const { updates }: AppSettings = settings
   const busy = status?.phase === 'checking' || status?.phase === 'downloading'
   const playing = !!performing && performing.getState().transport !== 'stopped'
+  const fail = (e: unknown): void => setMessage({ bad: true, text: errorMessage(e) })
 
-  return (
-    <Section title="Updates">
-      <Field label={`Levora ${status?.current ?? ''}`.trim()} hint={status ? updateLine(status) : 'Loading…'}>
-        <div className="flex flex-wrap gap-2">
-          {status?.phase === 'ready' && (
-            <button
-              type="button"
-              disabled={playing}
-              title={playing ? 'Stop the performance first' : undefined}
-              className="min-h-11 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink disabled:opacity-50"
-              onClick={() => {
-                setError(null)
-                bridge.installUpdate().catch((e) => setError(errorMessage(e)))
-              }}
-            >
-              Restart and update
-            </button>
-          )}
-          <button
-            type="button"
-            disabled={!supported || busy}
-            className={BUTTON}
-            onClick={() => {
-              setError(null)
-              bridge
-                .checkForUpdates()
-                .then(setStatus)
-                .catch((e) => setError(errorMessage(e)))
-            }}
-          >
-            Check now
-          </button>
-        </div>
-      </Field>
-      {status?.phase === 'downloading' && (
-        <div className="pb-4">
-          <div role="progressbar" aria-label="Update download" aria-valuenow={status.percent ?? 0} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded-full bg-raised">
-            <div className="h-full bg-accent transition-[width]" style={{ width: `${status.percent ?? 0}%` }} />
-          </div>
-        </div>
-      )}
-      {status?.notes && (status.phase === 'available' || status.phase === 'downloading' || status.phase === 'ready') && (
-        <div className="pb-4">
-          <div className="text-sm font-medium">What's new in {status.version}</div>
-          <p className="mt-1 max-h-40 overflow-auto whitespace-pre-line text-sm text-muted">{status.notes}</p>
-        </div>
-      )}
-      {error && (
-        <p role="alert" className="pb-4 text-sm text-danger">
-          {error}
-        </p>
-      )}
-      <Field label="Update automatically" hint="Checks every few hours when online and downloads when nothing is playing. Never installs during a performance.">
-        <Toggle label="Update automatically" checked={updates.auto} onChange={(auto) => void update({ updates: { ...updates, auto } })} />
-      </Field>
-      <Field label="Channel" hint="Beta gets new versions first, for testing at rehearsal. Churches should stay on Stable.">
-        <Segmented<UpdateChannel>
-          label="Update channel"
-          value={updates.channel}
-          options={[
-            ['stable', 'Stable'],
-            ['beta', 'Beta']
-          ]}
-          onChange={(channel) => void update({ updates: { ...updates, channel } })}
-        />
-      </Field>
-    </Section>
-  )
-}
-
-/** Phase 12A: whole-library backups, checked restore and a support report. */
-function BackupSettings() {
-  const { settings, update } = useSettings()
-  const [status, setStatus] = useState<BackupStatus | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
-  const [checked, setChecked] = useState<{ token: string; summary: BackupSummary } | null>(null)
-  const [showAll, setShowAll] = useState(false)
-
-  const refresh = useCallback(() => {
-    bridge.getBackupStatus().then(setStatus).catch(() => {})
-  }, [])
-  useEffect(refresh, [refresh])
-
-  const run = async (work: () => Promise<string | null>): Promise<void> => {
-    setBusy(true)
-    setMessage(null)
-    try {
-      const done = await work()
-      if (done) setMessage({ tone: 'ok', text: done })
-    } catch (err) {
-      setMessage({ tone: 'error', text: errorMessage(err) })
-    } finally {
-      setBusy(false)
-      refresh()
-    }
-  }
-
-  if (!settings) return null
-  const backup = settings.backup
-  const supported = status?.supported ?? false
-  const entries = status?.entries ?? []
-  const shown = showAll ? entries : entries.slice(0, 4)
-
-  return (
-    <Section title="Backup and recovery">
-      {status && !supported && (
-        <p className="py-4 text-sm text-muted">
-          Backups are made by the Levora desktop app. This preview keeps its library in the browser.
-        </p>
-      )}
-      {supported && (
-        <>
-          <Field label="Automatic backups" hint="Once a day when the library has changed, never while Levora is playing.">
-            <Toggle label="Automatic backups" checked={backup.auto} onChange={(auto) => void update({ backup: { ...backup, auto } })} />
-          </Field>
-          <Field label="Keep" hint="The oldest automatic backups are removed. Backups you save yourself are never removed.">
-            <Segmented
-              label="Automatic backups to keep"
-              value={String(backup.keep)}
-              options={(['5', '10', '20', '30'] as const).map((n) => [n, n] as const)}
-              onChange={(n) => void update({ backup: { ...backup, keep: Number(n) } })}
-            />
-          </Field>
-          <Field label="Back up now" hint="Everything: kits and their sounds, grooves, songs, services, history and settings, in one file.">
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={busy}
-                className={BUTTON}
-                onClick={() =>
-                  void run(async () => {
-                    const r = await bridge.backupNow()
-                    return r.saved ? `Backup saved to ${r.path}` : null
-                  })
-                }
-              >
-                Save a backup…
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                className={BUTTON}
-                onClick={() =>
-                  void run(async () => {
-                    await bridge.backupToFolder()
-                    return 'Backup added to the backups folder.'
-                  })
-                }
-              >
-                Back up to the folder
-              </button>
-            </div>
-          </Field>
-          <Field label="Restore" hint="Checks the backup completely before anything changes.">
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={busy}
-                className={BUTTON}
-                onClick={() =>
-                  void run(async () => {
-                    const c = await bridge.checkBackupFile()
-                    if (c) setChecked(c)
-                    return null
-                  })
-                }
-              >
-                Restore from a file…
-              </button>
-              <button type="button" className={BUTTON} onClick={() => void bridge.openBackupsFolder()}>
-                Open backups folder
-              </button>
-            </div>
-          </Field>
-
-          {checked && (
-            <div role="alertdialog" aria-label="Restore this backup?" className="my-4 rounded-xl border border-danger/50 bg-danger/5 p-4">
-              <h3 className="font-semibold">Restore this backup?</h3>
-              <p className="mt-1 text-sm">
-                {when(checked.summary.createdAt)} · {REASON[checked.summary.reason]} · Levora {checked.summary.appVersion} · {size(checked.summary.bytes)}
-              </p>
-              <p className="mt-1 text-sm text-muted" aria-label="Backup contents">
-                {plural(checked.summary.counts.kits, 'kit')}, {plural(checked.summary.counts.samples, 'sound')},{' '}
-                {plural(checked.summary.counts.grooves, 'groove')}, {plural(checked.summary.counts.songs, 'song')},{' '}
-                {plural(checked.summary.counts.setlists, 'service')}, {plural(checked.summary.counts.performances, 'performance')} in the history.
-              </p>
-              <p className="mt-2 text-sm">
-                It replaces the whole library on this computer. Levora first saves the current library to the backups folder, so this can be
-                undone, then restarts.
-              </p>
-              <div className="mt-3 flex gap-2">
-                <button
-                  type="button"
-                  disabled={busy}
-                  className="min-h-11 rounded-xl bg-danger px-4 text-sm font-semibold text-white disabled:opacity-50"
-                  onClick={() =>
-                    void run(async () => {
-                      await bridge.restoreBackup(checked.token)
-                      return 'Restoring… Levora is restarting.'
-                    })
-                  }
-                >
-                  Restore and restart
-                </button>
-                <button type="button" className={BUTTON} onClick={() => setChecked(null)}>
-                  Cancel
-                </button>
-              </div>
-            </div>
-          )}
-
-          <div className="py-4">
-            <div className="font-medium">In the backups folder</div>
-            {status?.lastError && (
-              <p role="alert" className="mt-2 text-sm text-danger">
-                The last automatic backup failed: {status.lastError}
-              </p>
-            )}
-            {entries.length === 0 ? (
-              <p className="mt-1 text-sm text-muted">None yet. The first automatic backup is made shortly after Levora starts.</p>
-            ) : (
-              <ul aria-label="Backups in the folder" className="mt-2 divide-y divide-line">
-                {shown.map((b) => (
-                  <li key={b.name} className="flex items-center justify-between gap-3 py-2 text-sm">
-                    <span>
-                      {when(b.createdAt)} <span className="text-muted">· {REASON[b.reason]} · {size(b.bytes)}</span>
-                    </span>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      aria-label={`Restore the backup from ${when(b.createdAt)}`}
-                      className="min-h-9 rounded-lg border border-line px-3 text-sm hover:bg-raised disabled:opacity-50"
-                      onClick={() =>
-                        void run(async () => {
-                          setChecked(await bridge.checkFolderBackup(b.name))
-                          return null
-                        })
-                      }
-                    >
-                      Restore…
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {entries.length > 4 && (
-              <button type="button" className="mt-2 text-sm text-accent" onClick={() => setShowAll(!showAll)}>
-                {showAll ? 'Show fewer' : `Show all ${entries.length}`}
-              </button>
-            )}
-          </div>
-        </>
-      )}
-      <Field label="Support report" hint="Version, setup and recent errors, to send to support. No songs, names or network addresses.">
-        <button
-          type="button"
-          disabled={busy}
-          className={BUTTON}
-          onClick={() =>
-            void run(async () => {
-              const r = await bridge.saveSupportReport()
-              return r.saved ? `Report saved to ${r.path}` : null
-            })
-          }
-        >
-          Save a support report…
-        </button>
-      </Field>
-      {message && (
-        <p role={message.tone === 'error' ? 'alert' : 'status'} className={`pb-4 text-sm ${message.tone === 'error' ? 'text-danger' : 'text-accent'}`}>
-          {message.text}
-        </p>
-      )}
-    </Section>
-  )
+  return <>
+    {message && <p role={message.bad ? 'alert' : 'status'} className="set-note set-wide" data-bad={message.bad}>{message.text}</p>}
+    <section className="set-card" aria-label="Updates">
+      <h2>Levora {status?.current ?? ''}</h2>
+      <p>{status ? updateLine(status) : 'Loading…'}</p>
+      {status?.phase === 'downloading' && <div className="set-bar" role="progressbar" aria-label="Update download" aria-valuenow={status.percent ?? 0} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${status.percent ?? 0}%` }} /></div>}
+      {status?.notes && ['available', 'downloading', 'ready'].includes(status.phase) && <details open className="set-new"><summary>What's new in {status.version}</summary><p>{status.notes}</p></details>}
+      <div className="set-row">
+        {status?.phase === 'ready' && <button type="button" className="set-go" disabled={playing} title={playing ? 'Stop the performance first' : undefined} onClick={() => { setMessage(null); bridge.installUpdate().catch(fail) }}>Restart and update</button>}
+        <button type="button" className="set-soft" disabled={!status || status.phase === 'unsupported' || busy} onClick={() => { setMessage(null); bridge.checkForUpdates().then(onStatus).catch(fail) }}>Check now</button>
+      </div>
+      <Switch icon={<Icon name="down" />} label="Update automatically" about="Never while the band plays" checked={updates.auto} onChange={(auto) => void update({ updates: { ...updates, auto } })} />
+      <div className="set-row"><strong>Versions</strong>
+        <Choice<UpdateChannel> label="Update channel" value={updates.channel} options={[['stable', 'Stable'], ['beta', 'Beta']]} onChange={(channel) => void update({ updates: { ...updates, channel } })} /></div>
+      <p className="set-fine">Stable is for services. Beta gets new things first.</p>
+    </section>
+    <section className="set-card" aria-label="Help">
+      <h2>If something is wrong</h2>
+      <button type="button" className="set-do" aria-label="Save a support report…" onClick={() => {
+        setMessage(null)
+        bridge.saveSupportReport().then((r) => { if (r.saved) setMessage({ text: `Report saved to ${r.path}` }) }).catch(fail)
+      }}><Icon name="message" size={22} /><strong>Save a support report…</strong><small>Your setup and recent errors. No songs or names.</small></button>
+      <button type="button" className="set-do" aria-label="Open Levora's folder" onClick={() => void bridge.openDataFolder()} title={info?.databasePath}><Icon name="folder" size={22} /><strong>Open Levora's folder</strong><small>Where everything is kept on this computer</small></button>
+      {sure ? (
+        <div className="set-row set-sure"><strong>Put every setting back?</strong>
+          <button type="button" className="set-soft" autoFocus onClick={() => setSure(false)}>Cancel</button>
+          <button type="button" className="set-danger" onClick={() => { void reset(); setSure(false) }}>Reset</button></div>
+      ) : <button type="button" className="set-do" aria-label="Reset settings…" onClick={() => setSure(true)}><Icon name="repeat" size={22} /><strong>Reset settings…</strong><small>Your songs, kits and sounds stay</small></button>}
+      {info?.recoveredFromBackup && <p className="set-note" role="status">Your library was damaged, so Levora opened its last good copy at this start.</p>}
+      <p className="set-fine">{info ? `${info.platform} · Electron ${info.electron} · library v${info.schemaVersion}` : '…'}</p>
+    </section>
+  </>
 }
 
 function engineLine(status: ReturnType<typeof useEngineStatus>): string {
@@ -662,26 +450,4 @@ function engineLine(status: ReturnType<typeof useEngineStatus>): string {
   if (status.sampleRate === 0) return 'The audio device starts when you play.'
   const mb = (status.sampleMemoryBytes / (1024 * 1024)).toFixed(1)
   return `${Math.round(status.sampleRate / 1000)} kHz · ${status.outputLatencyMs} ms output latency · ${mb} MB of samples loaded · ${status.recoveries} recoveries`
-}
-
-function VolumeSlider({ label, value, onChange }: { label: string; value: number; onChange(v: number): void }) {
-  const [draft, setDraft] = useState(value)
-  useEffect(() => setDraft(value), [value])
-  return (
-    <label className="flex items-center gap-3">
-      <input
-        type="range"
-        aria-label={label}
-        min={0}
-        max={100}
-        value={Math.round(draft * 100)}
-        onChange={(e) => setDraft(Number(e.target.value) / 100)}
-        onPointerUp={() => onChange(draft)}
-        onKeyUp={() => onChange(draft)}
-        onBlur={() => draft !== value && onChange(draft)}
-        className="w-48 accent-[var(--accent)]"
-      />
-      <span className="w-10 text-right text-sm tabular-nums">{Math.round(draft * 100)}</span>
-    </label>
-  )
 }

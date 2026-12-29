@@ -4,7 +4,9 @@ import { MAX_RECORDINGS, PACK_EXTENSION, readPackFile, writePackFile, type PackS
 import { STORE, featured } from '@shared/packs/store'
 import { usePerformance, useStageTransport } from '../audio/PerformanceContext'
 import { BandIcon } from '../band/BandIcon'
+import type { OwnSound } from '@shared/band/ownSounds'
 import { bridge } from '../bridge'
+import { getOwnSounds, tryOwnSounds } from '../keys/ownSounds'
 import { Icon } from '../components/Icon'
 import { errorMessage } from '../ipcError'
 import type { RouteId } from '../navigation'
@@ -36,7 +38,7 @@ export function Inside({ pack }: { pack: Pack }) {
   return <span className="mk-inside">{parts.filter(([, n]) => n).map(([icon, n, name]) => <span key={name} title={plural(n, name)}>{icon}{n}<span className="sr-only"> {name}{n === 1 ? '' : 's'}</span></span>)}</span>
 }
 
-type View = { at: 'store' | 'mine' } | { at: 'pack'; pack: Pack; samples: PackSample[]; from: 'store' | 'mine' | 'file' } | { at: 'maker'; edit: Pack | null }
+type View = { at: 'store' | 'mine' } | { at: 'pack'; pack: Pack; samples: PackSample[]; voices?: OwnSound[]; from: 'store' | 'mine' | 'file' } | { at: 'maker'; edit: Pack | null }
 
 /** The Marketplace: packs that come with Levora, packs from other churches as files, and packs made here. Works without the internet. */
 export function MarketPage({ onNavigate }: { onNavigate(id: RouteId): void }) {
@@ -74,6 +76,14 @@ export function MarketPage({ onNavigate }: { onNavigate(id: RouteId): void }) {
     })
   }
 
+  // The maker's own sounds can be heard before the pack is added.
+  const lent = view.at === 'pack' ? view.voices : undefined
+  useEffect(() => {
+    if (!lent?.length) return
+    tryOwnSounds(lent)
+    return () => tryOwnSounds([])
+  }, [lent, packs.records])
+
   /* ---------- moving about ---------- */
 
   const go = (to: View): void => {
@@ -88,15 +98,14 @@ export function MarketPage({ onNavigate }: { onNavigate(id: RouteId): void }) {
       const file = await bridge.openTextFile({ extension: PACK_EXTENSION, filterName: 'Levora pack' })
       if (!file) return
       if (file.text.length > MAX_RECORDINGS * 2) throw new Error('This pack is too large to open.')
-      const { pack, samples } = await readPackFile(file.text)
-      go({ at: 'pack', pack, samples, from: 'file' })
+      go({ at: 'pack', ...(await readPackFile(file.text)), from: 'file' })
     } catch (err) {
       setNotice({ bad: true, text: errorMessage(err) })
     }
   }
   const share = async (pack: Pack): Promise<boolean> => {
     const names = new Map((await bridge.listSamples()).map((s) => [s.id, s.name]))
-    const content = await writePackFile(pack, async (id) => ({ name: names.get(id) ?? 'Sample', bytes: await bridge.readSample(id) }))
+    const content = await writePackFile(pack, async (id) => ({ name: names.get(id) ?? 'Sample', bytes: await bridge.readSample(id) }), getOwnSounds())
     return (await bridge.saveTextFile({ defaultName: pack.name, extension: PACK_EXTENSION, filterName: 'Levora pack', content })).saved
   }
 

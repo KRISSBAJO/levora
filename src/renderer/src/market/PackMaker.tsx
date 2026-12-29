@@ -1,8 +1,11 @@
 import { hasOwnSounds } from '@shared/band/handPart'
+import { isOwn } from '@shared/band/handKeys'
+import { useOwnSounds } from '../keys/ownSounds'
 import { useMemo, useState, type ReactNode } from 'react'
 import { readPanel, type MySound } from '@shared/band/handPanel'
 import { kitSampleIds } from '@shared/kit'
 import { COVERS, MOODS, MOST, ownWork, sanitizePack, type Mood, type Pack } from '@shared/packs/pack'
+import { BandIcon } from '../band/BandIcon'
 import { Icon } from '../components/Icon'
 import { errorMessage } from '../ipcError'
 import type { RouteId } from '../navigation'
@@ -14,7 +17,7 @@ const MAKER = 'levora.packMaker'
 const tail = (id: string): string => id.split(':').pop()!
 function mySounds(): MySound[] {
   try {
-    return readPanel(JSON.parse(localStorage.getItem(KEYS_STORE) ?? '{}')).mine.filter((m) => !hasOwnSounds(m.scene))
+    return readPanel(JSON.parse(localStorage.getItem(KEYS_STORE) ?? '{}')).mine
   } catch {
     return []
   }
@@ -31,7 +34,9 @@ interface Props {
 /** Puts the church's own kits, grooves and keys sounds under one cover, to share as a file. */
 export function PackMaker({ packs, edit, onBack, onNavigate, onDone }: Props) {
   const own = useMemo(() => ownWork({ kits: packs.kits, grooves: packs.grooves }, packs.records), [packs.kits, packs.grooves, packs.records])
-  const sounds = useMemo(mySounds, [])
+  const recorded = useOwnSounds()
+  // One that has lost its recording would be silent somewhere else too.
+  const sounds = useMemo(() => mySounds().filter((m) => m.scene.layers.every((l) => !l || !isOwn(l.sound) || recorded.some((r) => r.id === l.sound))), [recorded])
   const [name, setName] = useState(edit?.name ?? '')
   const [about, setAbout] = useState(edit?.about ?? '')
   const [maker, setMaker] = useState(edit?.maker ?? localStorage.getItem(MAKER) ?? '')
@@ -44,25 +49,26 @@ export function PackMaker({ packs, edit, onBack, onNavigate, onDone }: Props) {
   const toggle = (id: string): void => setPicked((p) => { const n = new Set(p); if (!n.delete(tail(id))) n.add(tail(id)); return n })
   const chosen = { kits: own.kits.filter((k) => has(k.id)), grooves: own.grooves.filter((g) => has(g.id)), sounds: sounds.filter((s) => has(s.id)) }
   const count = chosen.kits.length + chosen.grooves.length + chosen.sounds.length
-  const recordings = chosen.kits.some((k) => kitSampleIds(k).length)
-  const over = chosen.kits.length > MOST.kits || chosen.grooves.length > MOST.grooves || chosen.sounds.length > MOST.sounds
+  const voices = recorded.filter((r) => chosen.sounds.some((s) => s.scene.layers.some((l) => l?.sound === r.id))).map(({ id, name }) => ({ id, name }))
+  const recordings = voices.length > 0 || chosen.kits.some((k) => kitSampleIds(k).length)
+  const over = chosen.kits.length > MOST.kits || chosen.grooves.length > MOST.grooves || chosen.sounds.length > MOST.sounds || voices.length > MOST.voices
 
   const save = async (): Promise<void> => {
     setBusy(true)
     setError('')
     try {
       localStorage.setItem(MAKER, maker.trim())
-      await onDone(sanitizePack({ ...chosen, id: edit?.id ?? `my-${crypto.randomUUID()}`, version: (edit?.version ?? 0) + 1, name, about, maker, mood, cover, chords: 'G | Em | C | D' }))
+      await onDone(sanitizePack({ ...chosen, voices, id: edit?.id ?? `my-${crypto.randomUUID()}`, version: (edit?.version ?? 0) + 1, name, about, maker, mood, cover, chords: 'G | Em | C | D' }))
     } catch (err) {
       setError(errorMessage(err))
       setBusy(false)
     }
   }
-  const list = (title: string, icon: ReactNode, items: { id: string; name: string }[], most: number, to: RouteId, where: string) => (
+  const list = (title: string, icon: ReactNode, items: { id: string; name: string; scene?: MySound['scene'] }[], most: number, to: RouteId, where: string) => (
     <section aria-label={title}>
       <h2>{icon}{title}<small>{items.filter((x) => has(x.id)).length > most ? `At most ${most}` : ''}</small></h2>
       {items.length ? <div className="mk-picks">{items.map((x) => (
-        <button key={x.id} type="button" role="checkbox" aria-checked={has(x.id)} onClick={() => toggle(x.id)}><span>{has(x.id) && <Icon name="check" size={15} />}</span>{x.name}</button>
+        <button key={x.id} type="button" role="checkbox" aria-checked={has(x.id)} onClick={() => toggle(x.id)}><span>{has(x.id) && <Icon name="check" size={15} />}</span>{x.name}{x.scene && hasOwnSounds(x.scene) && <BandIcon name="mic" size={16} />}</button>
       ))}</div> : <button type="button" className="mk-empty" onClick={() => onNavigate(to)}><Icon name="plus" size={18} />Make one in {where}</button>}
     </section>
   )
@@ -92,7 +98,7 @@ export function PackMaker({ packs, edit, onBack, onNavigate, onDone }: Props) {
             {list('Grooves', <Icon name="grid" size={19} />, own.grooves, MOST.grooves, 'pattern-editor', 'Pattern Editor')}
             {list('Keys sounds', <Icon name="keys" size={19} />, sounds, MOST.sounds, 'keys-studio', 'Keys Studio')}
           </div>
-          {recordings && <p className="mk-rights"><Icon name="alert" size={17} />These kits have recordings in them. Only share recordings you made or have permission to pass on.</p>}
+          {recordings && <p className="mk-rights"><Icon name="alert" size={17} />This pack has recordings in it. Only share recordings you made or have permission to pass on.</p>}
         </div>
       </div>
     </form>
