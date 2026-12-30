@@ -63,16 +63,39 @@ export function stringsReady(ctx: BaseAudioContext): Promise<boolean> {
 export class StringRing {
   private node: AudioWorkletNode
   private out: GainNode
+  private resting = false
+  private joined = true
+  private leaving?: ReturnType<typeof setTimeout>
 
-  constructor(ctx: BaseAudioContext, input: AudioNode, dest: AudioNode, level: number, lift: number) {
+  constructor(ctx: BaseAudioContext, private input: AudioNode, private dest: AudioNode, private loud: number, lift: number) {
     this.node = new AudioWorkletNode(ctx, 'levora-strings', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 1, channelCountMode: 'explicit' })
     this.out = ctx.createGain()
-    this.out.gain.value = amount(level)
+    this.out.gain.value = amount(loud)
     input.connect(this.node).connect(this.out).connect(dest)
     this.lift(lift)
   }
   level(v: number, t: number): void {
-    this.out.gain.setTargetAtTime(amount(v), t, 0.03)
+    this.loud = v
+    if (!this.resting) this.out.gain.setTargetAtTime(amount(v), t, 0.03)
+  }
+  /** Rests while the computer is short of time: the quietest part of a piano, and not the cheapest. */
+  rest(on: boolean): void {
+    if (on === this.resting) return
+    this.resting = on
+    clearTimeout(this.leaving)
+    // Faded, or it would be heard to go.
+    this.out.gain.setTargetAtTime(on ? 0 : amount(this.loud), this.out.context.currentTime, 0.06)
+    if (on) {
+      this.leaving = setTimeout(() => {
+        this.joined = false
+        this.input.disconnect(this.node)
+        this.out.disconnect()
+      }, 500)
+    } else if (!this.joined) {
+      this.joined = true
+      this.input.connect(this.node)
+      this.out.connect(this.dest)
+    }
   }
   /** How far the pedal holds the dampers off, 0–1. */
   lift(lift: number): void {
@@ -82,7 +105,9 @@ export class StringRing {
     this.node.port.postMessage({ key, down })
   }
   close(): void {
+    clearTimeout(this.leaving)
     this.node.port.postMessage({ end: true })
+    this.node.port.close()
     this.node.disconnect()
     this.out.disconnect()
   }

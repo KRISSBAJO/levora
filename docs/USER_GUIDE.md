@@ -9,6 +9,7 @@ Levora is a virtual worship drummer and band. This guide is also in the app: pre
 - [Tutorials](#tutorials)
 - [Welcome to Levora](#welcome-to-levora)
 - [The Live Stage](#the-live-stage)
+- [Words Only: lyrics without sound](#words-only-lyrics-without-sound)
 - [Team Screens](#team-screens)
 - [Phone remote](#phone-remote)
 - [Songs and services](#songs-and-services)
@@ -195,6 +196,47 @@ Lock stops accidental changes during the service; Stop, Panic and unlocking stil
 Stage mode (M) is the view for playing a service. It shows the current section, a countdown to the next one in bars and then beats, and large Play, Stop, Fill, Build and Ending buttons that never move. The order of service is on the left; tap a song between songs. Songs, tempo, band and mix wait under Tools. Behind it all, a drum kit plays what the band plays against a moving sky; change or turn off the Stage show under Tools.
 
 > **Important:** Close other programs before a service, and turn off system sounds and notifications: they can come through the church speakers.
+
+## Words Only: lyrics without sound
+
+_Show the words on the church screen while your own band plays. Levora stays silent._
+
+### Show the words
+
+1. Words Only: press "Add songs" and tap the ones you will sing.
+2. With two screens, choose the projector beside "Start screen". Then press "Start screen".
+3. Press Next as the church sings, or tap any slide to jump to it. After the last slide the words clear, and Next goes on to the next song.
+
+"Hide words" leaves only the background, and "Black" makes the screen black. Press the same button again, or Next, and the words come back. Look changes the background and the letters.
+
+| Key or words | What it does |
+|---|---|
+| `→  ↓  Page Down  Space` | Next words |
+| `←  ↑  Page Up  Backspace` | Previous words |
+| `B` | Black screen |
+| `C` | Hide the words, keep the background |
+
+### Let the slides follow the singers
+
+1. Connect the lead singer’s microphone to this computer, or a feed from the sound desk with the voice loud and clear.
+2. Show a song in Words Only and press "Follow the singers". "Following" means Levora knows the place.
+3. Keep a hand near Next. Your press always wins, and nothing turns by itself for five seconds after it.
+
+Levora listens for the words of the song on the screen, so type them as you sing them. When it cannot hear them, in an instrumental or a prayer, the slide stays. The first time a chorus is sung again, its words can come about three seconds late; after that Levora expects it. It does not change to another song: open the next one yourself.
+
+It knows English best. Try songs in other languages at rehearsal first. The sound is never saved and never leaves this computer.
+
+### Add a song
+
+Add songs › New song. Paste the words: two lines make a slide, and an empty line starts a new one. Put names such as [Verse 1] and [Chorus] on their own line. To sing the chorus again, type [Chorus] with nothing under it. "Text files" adds many songs at once, one song in each .txt file.
+
+> **Tip:** Words are kept on this computer and work without internet. They are part of a full backup (Settings), which is also how to move them to another computer.
+
+### From a pedal or a phone
+
+A USB page-turner pedal works as it is. For a MIDI pedal, open Mixer › Controllers, tap "Next words", then press the pedal. A phone that controls the stage shows the words with a large Next button while the screen is on.
+
+While the screen is on, Play and Count In from a pedal or phone do nothing, so the band cannot start by accident. To have Levora play with the words, use the Live Stage instead: one page takes the projector over from the other.
 
 ## Team Screens
 

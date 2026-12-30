@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { BeatScheduler } from '../../src/renderer/src/audio/scheduler'
 import { SampleBank, type BufferLike } from '../../src/renderer/src/audio/sampleBank'
 import { GroovePlayer, builtInSource, partHits, type Hit } from '../../src/renderer/src/audio/grooveEngine'
@@ -8,7 +8,7 @@ import { TIME_SIGNATURES } from '../../src/shared/types'
 import { PerformanceController, type PerformanceOutput } from '../../src/renderer/src/audio/performance'
 import { DRUM_SOUNDS, renderSound } from '../../src/renderer/src/audio/synthKit'
 import { initialLiveState, liveReducer, type LiveState } from '../../src/renderer/src/live/stageLogic'
-import type { TickSource } from '../../src/renderer/src/audio/timer'
+import { createTickSource, type TickSource } from '../../src/renderer/src/audio/timer'
 
 /* ---------- test doubles ---------- */
 
@@ -121,6 +121,27 @@ describe('BeatScheduler', () => {
     for (; now < 3; now += 0.01) ticks.fire()
     // Beats 0–3 are 0.5 s apart, after beat 3 the gap is 0.4 s.
     expect(times.slice(0, 6).map((t) => +t.toFixed(6))).toEqual([0, 0.5, 1, 1.5, 1.9, 2.3])
+  })
+
+  it('misses no beat in a busy moment that was announced, and Stop still stops at once', () => {
+    let now = 0
+    let tick = (): void => {}
+    const beats: { time: number; late: boolean }[] = []
+    const s = new BeatScheduler({ now: () => now, ticks: { start: (f) => { tick = f }, stop: () => {} }, onBeat: (b) => { beats.push(b); return 0.4 } })
+    s.start(0.05)
+    for (; now < 2; now += 0.02) tick()
+    s.bookAhead(1.2)
+    now += 1.1 // nothing runs meanwhile
+    tick()
+    expect(s.stats.late).toBe(0)
+    // Back to booking only a little ahead, on the same grid.
+    for (; now < 5; now += 0.02) tick()
+    expect(beats.at(-1)!.time).toBeLessThan(now + 0.13)
+    beats.forEach((b, i) => expect(b.time).toBeCloseTo(0.05 + i * 0.4, 9))
+    const n = beats.length
+    s.stop()
+    s.bookAhead(2)
+    expect(beats).toHaveLength(n)
   })
 
   it('marks beats missed during a system stall as late instead of playing them all at once', () => {
@@ -431,5 +452,39 @@ describe('PerformanceController', () => {
     let s = liveReducer(initialLiveState({ bpm: 120, timeSignature: '3/4' }), { type: 'play' })
     for (let i = 0; i < 3; i++) s = liveReducer(s, { type: 'tick' })
     expect([s.bar, s.beat]).toEqual([2, 1])
+  })
+})
+
+describe('The timekeeper', () => {
+  it('shuts its worker down when closed, and starts a new one if needed again', () => {
+    const made: { ended: boolean; sent: string[] }[] = []
+    class FakeWorker {
+      ended = false
+      sent: string[] = []
+      onmessage: (() => void) | null = null
+      constructor() { made.push(this) }
+      postMessage(m: { cmd: string }): void { this.sent.push(m.cmd) }
+      terminate(): void { this.ended = true }
+    }
+    vi.stubGlobal('Worker', FakeWorker)
+    const make = URL.createObjectURL, drop = URL.revokeObjectURL
+    URL.createObjectURL = () => 'blob:x'
+    URL.revokeObjectURL = () => undefined
+    try {
+      const t = createTickSource()
+      t.start(() => undefined)
+      t.stop()
+      expect(made.map((w) => w.ended)).toEqual([false])
+      t.close!()
+      expect(made.map((w) => w.ended)).toEqual([true])
+      t.start(() => undefined)
+      expect(made).toHaveLength(2)
+      expect(made[1].sent).toEqual(['start'])
+      t.close!()
+    } finally {
+      URL.createObjectURL = make
+      URL.revokeObjectURL = drop
+      vi.unstubAllGlobals()
+    }
   })
 })

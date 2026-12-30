@@ -119,6 +119,19 @@ export interface RemoteState {
   nextSong: string
   service: string
   chart: TeamChart
+  /** Words Only has the projector: phones turn its slides instead of leading the band. */
+  words?: RemoteWords | null
+}
+
+export interface RemoteWords {
+  title: string
+  /** What the room reads now; '' when the words are hidden. */
+  text: string
+  /** What the next press brings, or ''. */
+  next: string
+  /** "3 / 12" */
+  at: string
+  black: boolean
 }
 
 /* ---------- playing the drums and keys from a phone ---------- */

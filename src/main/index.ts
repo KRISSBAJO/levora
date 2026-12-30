@@ -4,7 +4,7 @@ import {assembly} from './assembly'
 import {aceClient} from '../shared/aceClient'
 import { app, BrowserWindow, screen, dialog, ipcMain, nativeTheme, powerSaveBlocker, shell } from 'electron'
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { constants, homedir, setPriority } from 'node:os'
 import { basename, join } from 'node:path'
 import { BackupService, textHash } from './backup/backupService'
 import { autoUpdater } from 'electron-updater'
@@ -63,6 +63,15 @@ function setPerforming(on: boolean): void {
   updates?.performanceChanged(performing)
   // A screen that sleeps or dims mid-song leaves the operator blind.
   if (performing && powerBlockId === null) powerBlockId = powerSaveBlocker.start('prevent-display-sleep')
+  // Behind a busy computer the band comes first. Best effort: some systems do not allow it.
+  for (const find of [() => process.pid, () => mainWindow?.webContents.getOSProcessId()]) {
+    try {
+      const pid = find()
+      if (pid) setPriority(pid, on ? constants.priority.PRIORITY_ABOVE_NORMAL : constants.priority.PRIORITY_NORMAL)
+    } catch {
+      /* as it was, then */
+    }
+  }
   if (!performing && powerBlockId !== null) {
     powerSaveBlocker.stop(powerBlockId)
     powerBlockId = null
@@ -315,7 +324,7 @@ async function applyRemote(settings: AppSettings): Promise<void> {
 function registerIpc(): void {
   ipcMain.handle(IPC.ace,(_e,action,value)=>aceClient(action,value))
   ipcMain.handle(IPC.analysisAsset, async (_,name:string) => {
-    if(name!=='htdemucs.onnx'&&name!=='ort-wasm-simd-threaded.wasm') throw Error('Unknown asset')
+    if(!['htdemucs.onnx','ort-wasm-simd-threaded.wasm','listen-ear.onnx','listen-fit.onnx','listen-tokens.json'].includes(name)) throw Error('Unknown asset')
     return (await import('node:fs/promises')).readFile(join(__dirname,'../renderer/models',name))
   })
   ipcMain.handle(IPC.getInfo, (): AppInfo => ({

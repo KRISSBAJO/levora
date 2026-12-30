@@ -6,6 +6,7 @@ import { usePerformance } from '../audio/PerformanceContext'
 import { useHardware } from '../hardware/HardwareContext'
 import { useLibrary } from '../setlist/LibraryContext'
 import { useSettings } from '../settings/SettingsContext'
+import { wordsDesk } from '../words/wordsDesk'
 import { connectPhones } from './playing'
 import { toRemoteState } from './remoteState'
 
@@ -70,9 +71,10 @@ export function RemoteProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!enabled || !perf) return
     const c = perf.controller
-    const publish = (): void => bridge.publishRemoteState(toRemoteState(c.getSnapshot(), serviceRef.current, metronome, c.band))
+    const publish = (): void => bridge.publishRemoteState({ ...toRemoteState(c.getSnapshot(), serviceRef.current, metronome, c.band), words: wordsDesk.now() })
     publish()
-    return c.subscribe(publish)
+    const offs = [c.subscribe(publish), wordsDesk.subscribe(publish)]
+    return () => offs.forEach((off) => off())
   }, [enabled, perf, metronome, service?.service, service?.index, service?.count, service?.nextSong]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return <Ctx.Provider value={{ status, last }}>{children}</Ctx.Provider>

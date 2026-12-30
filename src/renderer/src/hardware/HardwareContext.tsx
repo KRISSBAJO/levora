@@ -13,6 +13,7 @@ import {
   type Trigger
 } from '@shared/hardware'
 import type { InstrumentId } from '@shared/kit'
+import { wordsDesk } from '../words/wordsDesk'
 import { usePerformance } from '../audio/PerformanceContext'
 import { useLibrary } from '../setlist/LibraryContext'
 import { ClockOut } from './clockOut'
@@ -89,6 +90,7 @@ export function HardwareProvider({ children }: { children: ReactNode }) {
   live.current = { perf, lib, settings, update }
 
   const perform = useCallback((action: HardwareAction) => {
+    if (wordsDesk.take(action)) return
     const { perf, lib, settings, update } = live.current
     if (!perf) return
     const c = perf.controller

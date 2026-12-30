@@ -5,6 +5,7 @@ export type RouteId =
   | 'home'
   | 'studio'
   | 'live-stage'
+  | 'words'
   | 'drum-studio'
   | 'keys-studio'
   | 'beat-band'
@@ -53,6 +54,7 @@ export const NAV_ITEMS: NavItem[] = [
       'Full-screen mode, keyboard shortcuts and performance lock'
     ]
   },
+  { id: 'words', label: 'Words Only', icon: 'message', group: 'perform', phase: 9, purpose: 'Show the words while the church’s own band plays.', planned: [] },
   { id:'ai-studio',label:'AI Studio',icon:'spark',group:'create',phase:3,purpose:'Generate instrumental audio locally.',planned:[] },
   { id:'beat-band',label:'Beat & Band',icon:'spark',group:'create',phase:3,purpose:'Arrange instruments, analyze recordings and mix a live band.',planned:[] },
   {

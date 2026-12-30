@@ -25,6 +25,7 @@ import { around } from './live/moment'
 import { useLibrary } from './setlist/LibraryContext'
 import { useEmergencyStop } from './live/useEmergencyStop'
 import { useStageTransport } from './audio/PerformanceContext'
+import { WordsPage } from './words/WordsPage'
 import { DrumStudio } from './drum/DrumStudio'
 import { KeysStudio } from './keys/KeysStudio'
 import { GrooveLibrary } from './groove/GrooveLibrary'
@@ -48,6 +49,9 @@ export function App() {
   // the screen stays up and the lyrics keep following the band.
   const [screenLive, setScreenLive] = useState(false)
   const onStage = route === 'live-stage'
+  // Words Only holds the projector the same way.
+  const [wordsLive, setWordsLive] = useState(false)
+  const onWords = route === 'words'
   // Stage mode is full screen with no navigation: nothing on screen but the band.
   const setStageMode = useCallback((on: boolean) => {
     setStageModeState(on)
@@ -118,7 +122,14 @@ export function App() {
           </ErrorBoundary>
         </main>
       )}
-      {!onStage && <main className="min-h-0 min-w-0 flex-1 overflow-y-auto" key={route}>
+      {(onWords || wordsLive) && (
+        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto" key="words" hidden={!onWords}>
+          <ErrorBoundary area="Words Only" resetKey="words">
+            <WordsPage active={onWords} onLive={setWordsLive} />
+          </ErrorBoundary>
+        </main>
+      )}
+      {!onStage && !onWords && <main className="min-h-0 min-w-0 flex-1 overflow-y-auto" key={route}>
         <ErrorBoundary area={item.label} resetKey={route}>
           {route === 'account'? <Account/> : route === 'home' ? (
             <Home onNavigate={navigate} onCheck={() => setChecking(true)} />
@@ -161,7 +172,7 @@ export function App() {
           )}
         </ErrorBoundary>
       </main>}
-      {!onStage && (performing || (route !== 'account' && route !== 'beat-band')) && <Transport onNavigate={navigate} />}
+      {!onStage && (performing || (route !== 'account' && route !== 'beat-band' && route !== 'words')) && <Transport onNavigate={navigate} />}
       <StatusBar />
       </div>
       {lib.lost && lib.loaded ? <ResumeCard moment={lib.lost} onForget={() => { if (lib.lost?.stageMode) setStageMode(false); lib.forget() }}

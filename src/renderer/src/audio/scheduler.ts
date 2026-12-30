@@ -43,12 +43,14 @@ export class BeatScheduler {
   private anchorIndex = 0
   private period = 0.5
   private index = 0
+  /** Beats are booked at least this far, when a busy moment was announced. */
+  private booked = 0
   private readonly lookahead: number
   private readonly lateTolerance: number
   readonly stats = { scheduled: 0, late: 0 }
 
   constructor(private readonly opts: SchedulerOptions) {
-    this.lookahead = opts.lookahead ?? 0.12
+    this.lookahead = opts.lookahead ?? 0.2
     this.lateTolerance = opts.lateTolerance ?? 0.015
   }
 
@@ -67,6 +69,7 @@ export class BeatScheduler {
     this.anchorTime = firstBeatTime
     this.anchorIndex = 0
     this.index = 0
+    this.booked = 0
     this.opts.ticks.start(() => this.pump())
     this.pump()
   }
@@ -84,12 +87,20 @@ export class BeatScheduler {
   rebase(time: number): void {
     this.anchorTime = time
     this.anchorIndex = this.index
+    this.booked = 0
+  }
+
+  /** Schedules this many seconds now, because the next wake-up may come late. */
+  bookAhead(seconds: number): void {
+    if (!this.running) return
+    this.booked = Math.max(this.booked, this.opts.now() + seconds)
+    this.pump()
   }
 
   /** Schedules every beat inside the lookahead window. Public for tests. */
   pump(): void {
     if (!this.running) return
-    const horizon = this.opts.now() + this.lookahead
+    const horizon = Math.max(this.booked, this.opts.now() + this.lookahead)
     // Bounded loop: one call can never hang the app, whatever the clock does.
     for (let guard = 0; guard < 10_000 && this.running; guard++) {
       const time = this.nextBeatTime

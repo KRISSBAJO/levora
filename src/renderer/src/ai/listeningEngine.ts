@@ -154,6 +154,7 @@ export class ListeningEngine {
   async stop(keepStatus = false): Promise<void> {
     this.token++
     this.ticks?.stop()
+    this.ticks?.close?.()
     this.ticks = null
     this.stream?.getTracks().forEach((t) => t.stop())
     this.stream = null

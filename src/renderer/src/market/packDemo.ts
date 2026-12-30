@@ -74,8 +74,10 @@ export class PackDemo {
   private token = 0
   private off: () => void
 
+  private beats: TickSource
   constructor(private out: Output, ticks: () => TickSource = createTickSource) {
-    this.scheduler = new BeatScheduler({ now: () => out.now(), ticks: ticks(), onBeat: (b) => this.onBeat(b.time, b.late) })
+    this.beats = ticks()
+    this.scheduler = new BeatScheduler({ now: () => out.now(), ticks: this.beats, onBeat: (b) => this.onBeat(b.time, b.late) })
     this.player = new HandPlayer(out, () => ({ length: 0.5, perBar: 4, compound: false }), ticks())
     this.live = new LiveKeys((midi, velocity, delay, hand) => {
       const { scene, sceneKey } = this
@@ -144,6 +146,7 @@ export class PackDemo {
     this.off()
     this.player.dispose()
     this.listeners.clear()
+    this.beats.close?.()
   }
 
   private begin(step: Step): void {

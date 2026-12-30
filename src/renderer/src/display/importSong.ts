@@ -60,6 +60,12 @@ export function fillWords(words:string[],labels:string[]){
   })
 }
 
+/** "[Chorus]", "## Verse 2" or a line that is only "Bridge:" names a part of the song; anything else is sung. */
+export function headingOf(line:string){
+  const heading=line.replace(/^#{1,6}\s*/,'').replace(/[:：]$/,'').trim()
+  if(/^\[.+\]$/.test(heading)||/^(?:final |pre[- ]?)?(?:verse|chorus|bridge|refrain|intro|outro|tag|vamp|interlude|ending)(?:\s*\d+)?$/i.test(heading))return heading.replace(/^\[|\]$/g,'')
+}
+
 export function parseSong(raw:string,labels:string[]){
   const blocks:{name:string;lines:string[]}[]=[]
   let name='',lines:string[]=[]
@@ -72,10 +78,10 @@ export function parseSong(raw:string,labels:string[]){
   for(const row of clean.split('\n')){
     const line=row.trim()
     if(!line)continue
-    const heading=line.replace(/^#{1,6}\s*/,'').replace(/[:：]$/,'').trim()
-    if(/^\[.+\]$/.test(heading)||/^(?:final |pre[- ]?)?(?:verse|chorus|bridge|refrain|intro|outro|tag|vamp|interlude|ending)(?:\s*\d+)?$/i.test(heading)){
+    const heading=headingOf(line)
+    if(heading){
       flush()
-      name=heading.replace(/^\[|\]$/g,'')
+      name=heading
     }else lines.push(line)
   }
   flush()

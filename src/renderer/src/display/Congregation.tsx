@@ -15,6 +15,7 @@ import {createPortal} from 'react-dom'
 import {audience,choir,renderSlide,type Layout} from './frame'
 import {useEffect,useRef,useState} from 'react'
 import {bridge} from '../bridge'
+import {claimProjector,releaseProjector} from './projector'
 import {around} from '../live/moment'
 import {usePerformance} from '../audio/PerformanceContext'
 import type {Frame,ScreenData} from './frame'
@@ -22,8 +23,6 @@ import './screen.css'
 
 type Monitor={availLeft:number;availTop:number;availWidth:number;availHeight:number}
 type Screens={getScreenDetails?:()=>Promise<{screens:Monitor[];currentScreen:Monitor}>}
-/** Closes the display now open, whichever page opened it. */
-let holder:(()=>void)|undefined
 export function Congregation({frame,dock,onLive,ask,onAsked}:{frame:Frame;dock:HTMLElement|null;onLive?:(on:boolean)=>void
   ask?:{what:'lyrics'|'words'|'open';title:string}|null;onAsked?:()=>void}){
   const praise=praiseTitles.find(s=>s.title===frame.title)
@@ -205,15 +204,16 @@ export function Congregation({frame,dock,onLive,ask,onAsked}:{frame:Frame;dock:H
   },[ask,frame.title,mode])
   // One projector: whoever opens it next closes the last one cleanly first.
   const mine=useRef<(()=>void)|undefined>(undefined)
-  function release(){if(holder===mine.current)holder=undefined}
+  function release(){releaseProjector(mine.current)}
   function stopDisplay(){
     close();connect(false);setOpening(false);take(undefined);dark();show(false);report('');aim(undefined)
   }
   async function open(first?:()=>void){
     preparing(false);show(true)
     if(bus.current)return
-    if(holder!==mine.current)holder?.()
-    holder=mine.current=stopDisplay
+    // Its own earlier opening is already closed here, so letting go of that is not a change of hands.
+    releaseProjector(mine.current)
+    claimProjector(mine.current=stopDisplay)
     pending.current=first
     setOpening(true)
     const attempt=crypto.randomUUID()

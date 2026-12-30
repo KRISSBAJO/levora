@@ -17,7 +17,8 @@ export function songBook(){
   for(const [title,sections] of Object.entries(lyrics))if(Array.isArray(sections))add(title,sections)
   const praise=savedPraise()
   for(const song of praiseTitles)if(praise[song.id])add(song.title,[praise[song.id]])
-  for(const key of Object.keys(localStorage)){
+  // A song typed or imported on its own comes last, so it wins over the stage's words for the same title.
+  for(const key of Object.keys(localStorage).sort((a,b)=>+a.startsWith(files)-+b.startsWith(files))){
     if(!key.startsWith(prefix)&&!key.startsWith(files))continue
     try{
       const data=JSON.parse(localStorage.getItem(key)??'null')

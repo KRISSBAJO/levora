@@ -400,6 +400,7 @@ export class PartDesk {
     if (!hearing) return
     const alone = this.alone
     alone?.ticks.stop()
+    alone?.ticks.close?.()
     this.alone = null
     this.playing?.end()
     this.playing = null
@@ -445,6 +446,7 @@ export class PartDesk {
 
   dispose(): void {
     this.alone?.ticks.stop()
+    this.alone?.ticks.close?.()
     this.alone = null
     this.playing?.end()
     this.off.forEach((o) => o())

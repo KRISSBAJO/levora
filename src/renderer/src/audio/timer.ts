@@ -10,6 +10,8 @@
 export interface TickSource {
   start(onTick: () => void): void
   stop(): void
+  /** Shuts the timer down for good, or until it is started again. A stopped worker otherwise stays for as long as the app runs. */
+  close?(): void
 }
 
 const WORKER_SOURCE = `
@@ -25,27 +27,35 @@ onmessage = (e) => {
 };`
 
 export function createTickSource(intervalMs = 20): TickSource {
-  let worker: Worker | null = null
-  try {
-    if (typeof Worker !== 'undefined' && typeof Blob !== 'undefined' && typeof URL.createObjectURL === 'function') {
+  const make = (): Worker | null => {
+    try {
+      if (typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof URL.createObjectURL !== 'function') return null
       const url = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: 'text/javascript' }))
-      worker = new Worker(url)
+      const made = new Worker(url)
       URL.revokeObjectURL(url)
+      return made
+    } catch {
+      return null
     }
-  } catch {
-    worker = null
   }
+  let worker = make()
 
   if (worker) {
-    const w = worker
     return {
       start(onTick) {
-        w.onmessage = () => onTick()
-        w.postMessage({ cmd: 'start', ms: intervalMs })
+        worker ??= make()
+        if (!worker) return
+        worker.onmessage = () => onTick()
+        worker.postMessage({ cmd: 'start', ms: intervalMs })
       },
       stop() {
-        w.postMessage({ cmd: 'stop' })
-        w.onmessage = null
+        if (!worker) return
+        worker.postMessage({ cmd: 'stop' })
+        worker.onmessage = null
+      },
+      close() {
+        worker?.terminate()
+        worker = null
       }
     }
   }

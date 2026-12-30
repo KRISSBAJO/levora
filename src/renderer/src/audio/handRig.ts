@@ -160,6 +160,7 @@ export class HandRig {
     this.shake = gain(s.mod * 32)
     this.lfo.connect(this.shake)
     this.lfo.start()
+    for (const node of [this.bend, this.shake]) this.wheels.set(node, { params: new Set(), on: false })
     this.drift = ctx.createOscillator()
     this.drift.frequency.value = 0.55
     this.drift.start()
@@ -173,8 +174,15 @@ export class HandRig {
     this.asked = true
     void stringsReady(this.ctx).then((ok) => {
       if (ok && !this.closed) this.ring = new StringRing(this.ctx, this.struck, this.tone.keys, this.s.strings, this.s.lift)
+      if (this.sparing) this.ring?.rest(true)
     })
   }
+  /** What is missed least rests while the computer is short of time. */
+  spare(on: boolean): void {
+    this.sparing = on
+    this.ring?.rest(on)
+  }
+  private sparing = false
   /** Frees the string of a key until the returned function is called. */
   hold(midi: number): () => void {
     const ring = this.ring
@@ -198,6 +206,8 @@ export class HandRig {
     for (const d of this.echoes) d.delayTime.setTargetAtTime(s.echo, t, 0.05)
     this.bend.offset.setTargetAtTime(s.bend * 100, t, 0.006)
     this.shake.gain.setTargetAtTime(s.mod * 32, t, 0.03)
+    this.wheel(this.bend, s.bend !== 0)
+    this.wheel(this.shake, s.mod > 0)
     const fast = s.mod > 0.5
     if (fast !== this.fast) this.rotary.set((this.fast = fast) ? 'fast' : 'slow', t)
     // Another scene has layers of its own. The old ones stay as they are until their last note ends.
@@ -254,19 +264,38 @@ export class HandRig {
     for (const c of this.chains.values()) c.rest()
   }
 
+  /** What each wheel would move, and whether it is joined to them: at rest it is not, since every join is work for every note. */
+  private wheels = new Map<AudioNode, { params: Set<AudioParam>; on: boolean; off?: ReturnType<typeof setTimeout> }>()
+  private wheel(node: AudioNode, turned: boolean): void {
+    const w = this.wheels.get(node)
+    if (!w) return
+    clearTimeout(w.off)
+    if (turned) {
+      if (!w.on) for (const p of w.params) node.connect(p)
+      w.on = true
+    } else if (w.on) {
+      // Once it has come to rest.
+      w.off = setTimeout(() => {
+        w.on = false
+        for (const p of w.params) unplug(node, p)
+      }, 500)
+    }
+  }
+
   /** Puts a note on the wheels until the returned function is called. */
   tune(params: AudioParam[], organ: boolean): () => void {
     const wheels = organ ? [this.bend] : [this.bend, this.shake]
-    for (const w of wheels) for (const p of params) w.connect(p)
+    for (const node of wheels) {
+      const w = this.wheels.get(node)!
+      for (const p of params) {
+        w.params.add(p)
+        if (w.on) node.connect(p)
+      }
+    }
     return () => {
-      for (const w of wheels) {
-        for (const p of params) {
-          try {
-            w.disconnect(p)
-          } catch {
-            /* already gone */
-          }
-        }
+      for (const node of wheels) {
+        const w = this.wheels.get(node)!
+        for (const p of params) if (w.params.delete(p) && w.on) unplug(node, p)
       }
     }
   }
@@ -275,6 +304,7 @@ export class HandRig {
   close(fade = 0.012, at = 0): void {
     const t = Math.max(at, this.ctx.currentTime)
     this.closed = true
+    for (const w of this.wheels.values()) clearTimeout(w.off)
     for (const g of this.out) {
       g.gain.cancelScheduledValues(t)
       g.gain.setValueAtTime(g.gain.value, t)
@@ -288,6 +318,14 @@ export class HandRig {
       this.ring?.close()
       for (const n of [...this.out, ...this.echoes, this.space, this.echo]) n.disconnect()
     }, (t - this.ctx.currentTime + fade) * 1000 + 120)
+  }
+}
+
+function unplug(from: AudioNode, to: AudioParam): void {
+  try {
+    from.disconnect(to)
+  } catch {
+    /* already gone */
   }
 }
 

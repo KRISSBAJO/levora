@@ -73,6 +73,7 @@ export function playOrganNote(ctx: BaseAudioContext, dest: AudioNode, n: OrganNo
   const osc = ctx.createOscillator()
   osc.setPeriodicWave(organWave(ctx, n.drawbars))
   osc.frequency.setValueAtTime(midiToHz(n.midi) / 2, start)
+  osc.detune.automationRate = 'k-rate'
   const gain = ctx.createGain()
   const peak = 0.065 * (0.35 + 0.65 * v)
   gain.gain.setValueAtTime(0, start)
@@ -104,6 +105,7 @@ export function playOrganNote(ctx: BaseAudioContext, dest: AudioNode, n: OrganNo
   if(tones){
     tones.setPeriodicWave(toneWave(ctx,n.stops!))
     tones.frequency.value=midiToHz(n.midi)/2
+    tones.detune.automationRate='k-rate'
     const beside=ctx.createGain()
     beside.gain.value=pipe ? .45 : 1
     tones.connect(beside).connect(gain)

@@ -9,6 +9,7 @@ import {drumIndex,layerFor} from './studioBank'
 const takes=new WeakMap<BaseAudioContext,Map<string,number>>()
 import type { PercSound } from '@shared/band/percussion'
 import { ajayiHits } from './ajayiHits'
+import { fit, onSample, placeAt } from './lightHit'
 
 const recorded = new WeakMap<BaseAudioContext, AudioBuffer[]>()
 export function prepareTalkingDrum(ctx: BaseAudioContext): AudioBuffer[] {
@@ -96,9 +97,7 @@ export function playPercHit(ctx: BaseAudioContext, dest: AudioNode, hit: PercHit
   const peak = r.level * v * v
   const out = ctx.createGain()
   out.gain.value = 1
-  const panner = ctx.createStereoPanner()
-  panner.pan.value = r.pan
-  out.connect(panner).connect(dest)
+  out.connect(placeAt(ctx, dest, r.pan))
   const hits=bank?.[hit.sound==='shekere'?'shaker':hit.sound]
   if(hits?.length && !hit.synthetic){
     let counts=takes.get(ctx)
@@ -107,15 +106,16 @@ export function playPercHit(ctx: BaseAudioContext, dest: AudioNode, hit: PercHit
     const i=counts.get(key)??0
     counts.set(key,i+1)
     const src=ctx.createBufferSource()
-    src.buffer=hits[drumIndex(hits.length,v,i)].buffer
+    src.buffer=fit(ctx,hits[drumIndex(hits.length,v,i)].buffer)
     out.gain.value=r.level*v**1.45*(hit.sound==='shekere'?.7:1)
     src.connect(out)
+    start=onSample(ctx,start)
     src.start(start)
     return {gain:out,end:start+src.buffer.duration,stop:when=>src.stop(when),
-      onEnded(cb){src.onended=()=>{src.disconnect();out.disconnect();panner.disconnect();cb()}}}
+      onEnded(cb){src.onended=()=>{src.disconnect();out.disconnect();cb()}}}
   }
   const sources: AudioScheduledSourceNode[] = []
-  const nodes: AudioNode[] = [out, panner]
+  const nodes: AudioNode[] = [out]
   let end = start + 0.05
 
   const hz = hit.sound === 'talking' ? 110 + 170 * (hit.pitch ?? 0.5)

@@ -137,6 +137,7 @@ export class HandPlayer {
     this.wanted = false
     this.quiet()
     this.end()
+    this.ticks.close?.()
     this.watchers.clear()
   }
 

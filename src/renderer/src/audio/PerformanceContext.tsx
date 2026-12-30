@@ -11,6 +11,7 @@ import type { SongGrooves } from '../live/songStage'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useSettings } from '../settings/SettingsContext'
 import type { LiveState } from '../live/stageLogic'
+import { busy, onBusy } from './busy'
 import { AudioEngine, type EngineStatus, type KitLoadResult } from './engine'
 import { BUILT_IN_KIT_ID, builtInKit, type Kit } from '@shared/kit'
 import { bridge } from '../bridge'
@@ -84,6 +85,18 @@ export function PerformanceProvider({ children }: { children: ReactNode }) {
     // Development builds only: lets the engine be inspected from devtools.
     if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__levora = { engine, controller }
   }, [settings, value])
+
+  // Opening a screen can keep the app busy for longer than the band books ahead.
+  useEffect(() => {
+    if (!value) return
+    const off = onBusy((seconds) => value.controller.bookAhead(seconds))
+    const opening = (): void => busy()
+    window.addEventListener('hashchange', opening, true)
+    return () => {
+      off()
+      window.removeEventListener('hashchange', opening, true)
+    }
+  }, [value])
 
   useEffect(
     () => () => {

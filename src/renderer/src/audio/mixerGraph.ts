@@ -14,11 +14,21 @@ import {
   type RoutingSettings
 } from '@shared/mixer'
 
+const BANDS = ['low', 'mid', 'high'] as const
+type Band = (typeof BANDS)[number]
+/** The tone controls in use. One that is flat changes nothing, so it is left out until it is first turned. */
+interface Tone {
+  bands: Partial<Record<Band, BiquadFilterNode>>
+  first: AudioNode
+  out: GainNode
+}
+
 interface Strip {
   input: GainNode
-  low: BiquadFilterNode
-  mid: BiquadFilterNode
-  high: BiquadFilterNode
+  tone: Tone
+  /** When the tone controls just added have taken over. */
+  toneAt: number
+  shaped: GainNode
   comp: DynamicsCompressorNode
   compWet: GainNode
   compDry: GainNode
@@ -41,6 +51,9 @@ export interface MixerLevels {
 }
 
 const SMOOTH = 0.015
+/** How long added tone controls run unheard before they take over, and how long that takes, seconds. */
+const WARM = 0.05
+const SWAP = 0.02
 
 /** Deterministic noise for the reverb tail. */
 function noise(seed: number): () => number {
@@ -187,9 +200,9 @@ export class MixerGraph {
     for (const id of CHANNEL_IDS) {
       const s: Strip = {
         input: gain(),
-        low: ctx.createBiquadFilter(),
-        mid: ctx.createBiquadFilter(),
-        high: ctx.createBiquadFilter(),
+        tone: this.makeTone([], null),
+        toneAt: 0,
+        shaped: gain(),
         comp: ctx.createDynamicsCompressor(),
         compWet: gain(0),
         compDry: gain(1),
@@ -200,23 +213,19 @@ export class MixerGraph {
         delaySend: gain(0),
         meter: analyser()
       }
-      s.low.type = 'lowshelf'
-      s.low.frequency.value = EQ_LOW_HZ
-      s.mid.type = 'peaking'
-      s.mid.Q.value = 1
-      s.high.type = 'highshelf'
-      s.high.frequency.value = EQ_HIGH_HZ
       s.comp.attack.value = 0.005
       s.comp.release.value = 0.12
       s.comp.knee.value = 6
-      s.input.connect(s.low).connect(s.mid).connect(s.high)
-      s.high.connect(s.comp).connect(s.compWet).connect(s.pan)
-      s.high.connect(s.compDry).connect(s.pan)
+      s.input.connect(s.tone.first)
+      s.tone.out.connect(s.shaped)
+      // The compressor and the sends join in only while they are used: see use().
+      s.comp.connect(s.compWet).connect(s.pan)
+      s.shaped.connect(s.compDry).connect(s.pan)
       s.pan.connect(s.fader).connect(s.gate)
       s.gate.connect(this.master)
       s.gate.connect(s.meter)
-      s.gate.connect(s.reverbSend).connect(this.reverbIn)
-      s.gate.connect(s.delaySend).connect(this.delayIn)
+      s.reverbSend.connect(this.reverbIn)
+      s.delaySend.connect(this.delayIn)
       strips[id] = s
     }
     this.strips = strips
@@ -238,7 +247,6 @@ export class MixerGraph {
     this.monitorLimiter.knee.value = 0
     this.monitorLimiter.ratio.value = 20
     this.monitorLimiter.attack.value = 0.001
-    this.monitor.connect(this.monitorLimiter)
     this.monitorMeters = [analyser(), analyser()]
 
     this.gate = gain()
@@ -255,7 +263,73 @@ export class MixerGraph {
 
   /* ---------- settings ---------- */
 
+  private makeTone(wanted: readonly Band[], eq: MixerSettings['channels'][ChannelId]['eq'] | null): Tone {
+    const out = this.ctx.createGain()
+    const bands: Tone['bands'] = {}
+    let first: AudioNode = out
+    let last: AudioNode | null = null
+    for (const band of BANDS) {
+      if (!wanted.includes(band)) continue
+      const f = this.ctx.createBiquadFilter()
+      f.type = band === 'low' ? 'lowshelf' : band === 'mid' ? 'peaking' : 'highshelf'
+      f.frequency.value = band === 'low' ? EQ_LOW_HZ : band === 'mid' ? (eq?.midFreq ?? 1000) : EQ_HIGH_HZ
+      if (band === 'mid') f.Q.value = 1
+      f.gain.value = eq?.[band] ?? 0
+      bands[band] = f
+      if (last) last.connect(f)
+      else first = f
+      last = f
+    }
+    last?.connect(out)
+    return { bands, first, out }
+  }
+
+  /**
+   * Brings in the tone controls `eq` turns that this channel has not used yet.
+   * They start flat beside the old ones, sounding just the same, and take over
+   * without a click; only then are they turned.
+   */
+  private growTone(s: Strip, was: MixerSettings['channels'][ChannelId]['eq'], eq: typeof was): void {
+    const old = s.tone
+    const wanted = BANDS.filter((b) => old.bands[b] || eq[b] !== 0)
+    if (wanted.every((b) => old.bands[b])) return
+    const next = this.makeTone(wanted, { ...was, ...Object.fromEntries(wanted.filter((b) => !old.bands[b]).map((b) => [b, 0])) })
+    const from = Math.max(this.ctx.currentTime + WARM, s.toneAt)
+    s.toneAt = from + SWAP
+    next.out.gain.value = 0
+    next.out.gain.setValueAtTime(0, from)
+    next.out.gain.linearRampToValueAtTime(1, s.toneAt)
+    old.out.gain.setValueAtTime(1, from)
+    old.out.gain.linearRampToValueAtTime(0, s.toneAt)
+    s.input.connect(next.first)
+    next.out.connect(s.shaped)
+    s.tone = next
+    setTimeout(() => {
+      s.input.disconnect(old.first)
+      old.out.disconnect()
+    }, (s.toneAt - this.ctx.currentTime) * 1000 + 500)
+  }
+
+  private used = new Set<AudioNode>()
+  private leaving = new Map<AudioNode, ReturnType<typeof setTimeout>>()
+  /** Joins `to` while it is heard, and lets it go once it has faded: at zero it would be worked out for nothing. */
+  private use(from: AudioNode, to: AudioNode, on: boolean): void {
+    if (this.used.has(to) === on) return
+    if (on) {
+      this.used.add(to)
+      clearTimeout(this.leaving.get(to))
+      if (!this.leaving.delete(to)) from.connect(to)
+      return
+    }
+    this.used.delete(to)
+    this.leaving.set(to, setTimeout(() => {
+      this.leaving.delete(to)
+      from.disconnect(to)
+    }, 500))
+  }
+
   applyMixer(m: MixerSettings): void {
+    const before = this.mixer
     this.mixer = m
     const t = this.ctx.currentTime
     const set = (p: AudioParam, v: number): void => void p.setTargetAtTime(v, t, SMOOTH)
@@ -263,10 +337,13 @@ export class MixerGraph {
     for (const id of CHANNEL_IDS) {
       const c = m.channels[id]
       const s = this.strips[id]
-      set(s.low.gain, c.eq.low)
-      set(s.mid.gain, c.eq.mid)
-      set(s.mid.frequency, c.eq.midFreq)
-      set(s.high.gain, c.eq.high)
+      this.growTone(s, before.channels[id].eq, c.eq)
+      const turn = Math.max(t, s.toneAt)
+      for (const b of BANDS) s.tone.bands[b]?.gain.setTargetAtTime(c.eq[b], turn, SMOOTH)
+      s.tone.bands.mid?.frequency.setTargetAtTime(c.eq.midFreq, turn, SMOOTH)
+      this.use(s.shaped, s.comp, c.comp.on)
+      this.use(s.gate, s.reverbSend, c.reverb > 0)
+      this.use(s.gate, s.delaySend, c.delay > 0)
       set(s.comp.threshold, c.comp.threshold)
       set(s.comp.ratio, c.comp.ratio)
       // Make-up gain keeps a compressed channel about as loud as before.
@@ -343,6 +420,9 @@ export class MixerGraph {
     this.outputNodes = [mainSplit, monSplit]
 
     const plan = this.plan
+    // Without an output of its own, nobody hears the musicians' mix.
+    this.monitor.disconnect()
+    if (plan.monitor.length) this.monitor.connect(this.monitorLimiter)
     this.clickToMain.gain.setValueAtTime(plan.clickInMain ? 1 : 0, ctx.currentTime)
     const dest = ctx.destination
     dest.channelCount = plan.channels

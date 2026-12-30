@@ -19,3 +19,6 @@ src/renderer/public/models/*.onnx
 src/renderer/public/models/*.wasm
 
 /.levora-ai/
+
+# Built by scripts/listening-model/build.py
+src/renderer/public/models/listen-tokens.json

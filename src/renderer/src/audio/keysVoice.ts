@@ -64,6 +64,7 @@ export function playKeysNote(ctx: BaseAudioContext, dest: AudioNode, n: KeysNote
     else o.setPeriodicWave(type as PeriodicWave)
     o.frequency.setValueAtTime(freq, start)
     o.detune.value = detuneCents
+    o.detune.automationRate = 'k-rate'
     sources.push(o)
     return o
   }

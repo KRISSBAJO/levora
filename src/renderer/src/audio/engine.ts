@@ -1,4 +1,4 @@
-import { VoiceRoom, costOf } from './voiceRoom'
+import { VoiceRoom, besideBand, costOf } from './voiceRoom'
 import {loadStudio,layerFor,drumIndex,sampleNote,type StudioBank} from './studioBank'
 
 import {isSustained,isUnpitched} from '@shared/band/signature'
@@ -18,9 +18,11 @@ import { isSynth } from '@shared/band/synthPatches'
 import { synthReady, type SynthNote } from './synthVoice'
 import { amount, keyUp, loadTouch, pedalNoise, stringUp, type Noise } from './concertTouch'
 import { HoldPad } from './holdPad'
+import { busy } from './busy'
 import type { SongKey } from '@shared/band/flow'
 import { playLiveNote, ring, type LiveVoice } from './liveVoice'
 import { holds, type HandSound, type Held } from '@shared/band/handKeys'
+import { fit, onSample, placeAt } from './lightHit'
 import { playPercHit, prepareTalkingDrum, type PercHitSpec } from './percVoice'
 import { MixerGraph, type MixerLevels } from './mixerGraph'
 import { channelOf, defaultMixer, DEFAULT_ROUTING, type MixerSettings, type OutputPlan, type RoutingSettings } from '@shared/mixer'
@@ -71,6 +73,9 @@ export interface OutputDevice {
   deviceId: string
   label: string
 }
+
+/** Small sounds of the piano at once. */
+const MOST_NOISES = 8
 
 /** Whose rig: the player's own hands, or a part recorded before. */
 type HandPlace = 'hand' | 'part'
@@ -392,7 +397,28 @@ export class AudioEngine {
         this.rebuild(true)
       }
       this.pruneVoices()
+      this.watchSound(ctx)
     }, 500)
+  }
+
+  private gaps = { ctx: null as AudioContext | null, seen: 0, calm: 0, rest: 0 }
+  /** When the sound card had to wait for sound, notes played by hand make room before it is heard again. */
+  private watchSound(ctx: AudioContext): void {
+    let band = 0
+    for (const v of this.voices) if (v.group !== 'hand-keys' && v.group !== 'part-keys') band++
+    this.room.share(besideBand(band))
+    const seen = (ctx as { playbackStats?: { underrunEvents: number } }).playbackStats?.underrunEvents
+    if (seen === undefined) return
+    const g = this.gaps
+    if (g.ctx === ctx && seen > g.seen) {
+      this.room.tighten()
+      g.calm = 0
+    } else if (++g.calm > 20) this.room.ease()
+    g.ctx = ctx
+    g.seen = seen
+    // Back only after ten quiet seconds, so they do not come and go with every bar.
+    g.rest = this.room.tight ? 20 : Math.max(0, g.rest - 1)
+    for (const rig of Object.values(this.rigs)) rig.spare(g.rest > 0)
   }
 
   private refreshStatus(): void {
@@ -515,11 +541,14 @@ export class AudioEngine {
     this.rigs.hand?.lift(lift)
     if (grand && this.rigs.hand && this.ctx?.state === 'running' && !was !== !lift) this.noise(pedalNoise(lift > 0, this.pedals++ >> 1), this.rigs.hand.body, this.sets.hand.noise)
   }
+  private noises = 0
   /** One of the piano's small sounds. Stop and Panic end it like a note. */
   private noise(n: Noise | null, dest: AudioNode, loud: number, delay = 0, done?: () => void): void {
     const ctx = this.ctx
     const gain = n ? n.gain * amount(loud) : 0
-    if (!n || !ctx || !this.touch || this.hushed || gain < 1e-5) return done?.()
+    // A whole handful let go together is heard as a few; a computer short of time plays none.
+    if (!n || !ctx || !this.touch || this.hushed || gain < 1e-5 || this.noises >= (this.room.tight ? 0 : MOST_NOISES)) return done?.()
+    this.noises++
     const src = ctx.createBufferSource()
     src.buffer = this.touch
     src.playbackRate.value = n.rate
@@ -531,6 +560,7 @@ export class AudioEngine {
     const entry: Voice = { src, gain: g, group: 'hand-keys', end: at + n.clip[1] / n.rate }
     this.voices.add(entry)
     src.onended = () => {
+      this.noises--
       src.disconnect()
       g.disconnect()
       this.voices.delete(entry)
@@ -596,6 +626,7 @@ export class AudioEngine {
     await this.ensureRunning(false)
     // The reverb and echo too, so the first key does not have to wait for them.
     if (this.ctx && this.graph) {
+      busy()
       this.handRig(this.ctx, this.graph)
       await synthReady(this.ctx)
     }
@@ -702,6 +733,7 @@ export class AudioEngine {
       },
       damp: holds(sound) ? undefined : (lift) => {
         sounds(false)
+        room?.free()
         // From here the pedal alone holds the damper off.
         landed()
         voice?.damp?.(lift)
@@ -758,8 +790,9 @@ export class AudioEngine {
       decay = inst.decay
     }
     if (!buffer) return
+    if (rate === 1) buffer = fit(ctx, buffer)
 
-    const start = Math.max(time, ctx.currentTime)
+    const start = onSample(ctx, Math.max(time, ctx.currentTime))
     const choke = isClick(sound) ? undefined : CHOKE_GROUPS[sound]
     if (choke?.chokes) {
       for (const v of this.voices) {
@@ -781,15 +814,9 @@ export class AudioEngine {
     const gain = ctx.createGain()
     gain.gain.value = level
     src.connect(gain)
-    let out: AudioNode = gain
-    if (pan !== 0) {
-      const panner = ctx.createStereoPanner()
-      panner.pan.value = pan
-      gain.connect(panner)
-      out = panner
-    }
     const graph = this.graph!
-    out.connect(opts.bus === 'click' || isClick(sound) ? graph.click : this.sessionMix.input('kit',graph.strips[channelOf(sound)].input))
+    const dest = opts.bus === 'click' || isClick(sound) ? graph.click : this.sessionMix.input('kit',graph.strips[channelOf(sound)].input)
+    gain.connect(pan === 0 ? dest : placeAt(ctx, dest, pan))
 
     src.start(start)
     if (!isClick(sound)) {
@@ -806,7 +833,6 @@ export class AudioEngine {
     }
     const voice: Voice = { src, gain, group: choke?.group, end: start + length }
     src.onended = () => {
-      if (out !== gain) out.disconnect()
       gain.disconnect()
       this.voices.delete(voice)
     }

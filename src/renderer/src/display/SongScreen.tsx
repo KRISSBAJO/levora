@@ -3,6 +3,7 @@ import {Opening} from './OpeningScreen'
 import type {OpeningData} from './opening'
 import {useEffect,useRef,useState} from 'react'
 import type {ScreenData} from './frame'
+import {screenKey} from './projector'
 import './screen.css'
 export function SongScreen(){
   const [data,set]=useState<ScreenData>()
@@ -36,7 +37,12 @@ export function SongScreen(){
     const bye=()=>bus.postMessage('closed')
     window.addEventListener('pagehide',bye)
     // Esc is Panic here too, should the projector window have the keyboard.
-    const key=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!e.repeat)bus.postMessage('panic')}
+    const key=(e:KeyboardEvent)=>{
+      if(e.repeat)return
+      if(e.key==='Escape')bus.postMessage('panic')
+      const turn=screenKey(e.key)
+      if(turn)bus.postMessage({key:turn})
+    }
     window.addEventListener('keydown',key,true)
     return ()=>{clearInterval(timer);window.removeEventListener('pagehide',bye);window.removeEventListener('keydown',key,true);bus.close()}
   },[])

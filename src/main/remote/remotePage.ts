@@ -65,6 +65,9 @@ button.pressed{transform:scale(.97);filter:brightness(1.2)}
 #said{border-radius:14px;padding:12px;background:#ffc65c;color:#211500;font-size:20px;font-weight:800;text-align:center}
 #say{display:flex;gap:8px}#say input{flex:1;min-width:0}#say button{min-width:84px}
 .quick{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}.quick button{flex:none;min-height:48px;padding:0 16px;font-size:15px}
+.slide{white-space:pre-line;text-align:center;font-size:24px;font-weight:800;line-height:1.2;min-height:4.8em;display:grid;place-items:center;padding:8px 0;overflow-wrap:anywhere}
+.slide-next{white-space:pre-line;text-align:center;border-top:1px solid var(--line);padding-top:10px;min-height:3.6em}
+.forward{min-height:min(34vh,240px);font-size:30px}
 .next{margin-top:8px;font-size:15px;color:var(--accent);font-weight:600}
 `
 
@@ -90,7 +93,19 @@ const HTML = `
     <p id="locked" class="banner warn" hidden>The stage is locked: only Stop and Panic work.</p>
     <p id="msg" class="banner bad" role="alert" hidden></p>
     <p id="said" role="status" style="margin:0" hidden></p>
-    <div class="card" aria-live="polite">
+    <div id="slides" class="grid" hidden>
+      <div class="card">
+        <div class="row small muted"><span id="wTitle" class="grow truncate"></span><span id="wAt"></span></div>
+        <div id="wText" class="slide" aria-live="polite"></div>
+        <div id="wNext" class="next slide-next"></div>
+      </div>
+      <button id="wGo" class="primary forward" data-action="next-words">Next</button>
+      <div class="grid g2">
+        <button data-action="previous-words">Previous</button>
+        <button id="wBlack" data-action="blank-words">Black</button>
+      </div>
+    </div>
+    <div id="now" class="card" aria-live="polite">
       <div class="row small muted"><span id="pos"></span><span id="service" class="grow truncate"></span></div>
       <div id="song" class="song truncate">Free play</div>
       <div class="row"><div id="section" class="section grow truncate">—</div><div id="sectionBar" class="muted"></div></div>
@@ -225,11 +240,22 @@ const JS = `
     const s = state
     const control = role === 'control'
     $('viewOnly').hidden = control
-    $('controls').hidden = !control
-    $('stop').hidden = !control
+    const w = s && s.words
+    $('slides').hidden = !w
+    $('now').hidden = !!w
+    for (const b of $('slides').querySelectorAll('button')) b.hidden = !control
+    $('controls').hidden = !control || !!w
+    $('stop').hidden = !control || (!!w && s.transport === 'stopped')
     $('talk').hidden = !control
     document.querySelector('.panic').hidden = !control
     if (!s) return
+    if (w) {
+      $('wTitle').textContent = w.title
+      $('wAt').textContent = w.at
+      $('wText').textContent = w.black ? 'Black screen' : w.text || '—'
+      $('wNext').textContent = w.next ? 'Next: ' + w.next : 'End of the list'
+      $('wBlack').classList.toggle('on', w.black)
+    }
     $('pos').textContent = s.songCount ? s.songIndex + '/' + s.songCount : ''
     $('service').textContent = s.service
     $('song').textContent = s.song || 'Free play'
@@ -247,7 +273,7 @@ const JS = `
     const bars = $('intensity'); bars.textContent = ''
     for (let i = 1; i <= 5; i++) { const b = document.createElement('i'); b.style.height = (6 + i * 3) + 'px'; if (i <= s.intensity) b.className = 'lit'; bars.appendChild(b) }
     $('next').textContent = s.next + (s.nextSong && s.transport === 'stopped' ? ' · Next song: ' + s.nextSong : '')
-    $('locked').hidden = !s.locked
+    $('locked').hidden = !s.locked || !!w
     const playing = s.transport !== 'stopped'
     $('play').textContent = playing ? 'Playing' : 'Play'
     $('play').disabled = playing
@@ -261,7 +287,7 @@ const JS = `
     $('nextSong').disabled = playing || !s.songCount || s.songIndex >= s.songCount
     for (const b of document.querySelectorAll('[data-action]')) {
       const a = b.dataset.action
-      const always = a === 'stop' || a === 'panic'
+      const always = a === 'stop' || a === 'panic' || a.endsWith('-words')
       if (!connected || (s.locked && !always)) b.disabled = true
       else if (['verse', 'chorus', 'bridge', 'tag'].includes(a)) { b.disabled = !s.calls.includes(a); b.classList.toggle('on', s.called === a) }
       else if (b.id !== 'play' && b.id !== 'prev' && b.id !== 'nextSong') b.disabled = false

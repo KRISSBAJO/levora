@@ -5,15 +5,17 @@
  */
 import type { HandSound } from '@shared/band/handKeys'
 
-/** What one note takes, in hundredths of what a processor core can do; measured. */
+/** What one note takes, in hundredths of the sound card's time; measured in the running app, where it is several times what a test bench says. */
 const COST: Partial<Record<HandSound, number>> = {
-  piano: 0.18, concert: 0.16, epiano: 0.16, tines: 0.33, organ: 0.13, pad: 0.19, strings: 0.08, choir: 0.19, softChoir: 0.19, shimmer: 0.48, glass: 0.2, dream: 0.55,
-  bells: 0.46, pipes: 0.06, brass: 0.57, lead: 0.2, kora: 0.13, kalimba: 0.13, sub: 0.2,
-  // Made in one place each, which takes less out of the rest than so many nodes: counted at half.
-  ballad: 0.39, bright: 0.38, crystal: 0.39, air: 0.41, analog: 0.23, fanfare: 0.2, velvet: 0.21, glide: 0.4, pulse: 0.3
+  piano: 0.72, concert: 0.74, epiano: 0.8, tines: 0.96, organ: 0.93, pad: 0.8, strings: 0.64, choir: 0.82, softChoir: 0.82, shimmer: 1.22, glass: 0.87, dream: 1.23,
+  bells: 1.13, pipes: 0.68, brass: 1.18, lead: 0.81, kora: 0.71, kalimba: 0.71, sub: 0.81,
+  ballad: 1.21, bright: 1.1, crystal: 1.21, air: 1.21, analog: 1.09, fanfare: 1.04, velvet: 1.09, glide: 0.69, pulse: 1.09
 }
-export const costOf = (s: HandSound): number => COST[s] ?? 0.2
-export const MOST_COST = 14
+export const costOf = (s: HandSound): number => COST[s] ?? 0.8
+/** A third of the time, while the band leaves that much. */
+export const MOST_COST = 34
+/** What a band this full leaves for the player's hands: each of its notes takes about 0.4, beside the mixer and the effects. */
+export const besideBand = (voices: number): number => Math.max(12, Math.min(MOST_COST, 42 - 0.4 * voices))
 
 interface Entry {
   cost: number
@@ -22,7 +24,31 @@ interface Entry {
 }
 export class VoiceRoom {
   private entries = new Set<Entry>()
-  constructor(private most = MOST_COST) {}
+  /** As much as this computer has shown it can do. */
+  private room: number
+  /** As much as the band leaves. */
+  private left = Infinity
+  constructor(private most = MOST_COST) {
+    this.room = most
+  }
+  /** The sound has broken up: this computer, just now, manages less than thought. */
+  tighten(): void {
+    if (!this.entries.size) return
+    this.room = Math.max(this.most / 4, Math.min(this.room, this.load) * 0.7)
+    this.shed(this.load - this.room)
+  }
+  /** Has had to make do with less. */
+  get tight(): boolean {
+    return Math.min(this.room, this.left) < this.most * 0.75
+  }
+  /** The band has grown or thinned out. Counts from the next note on: nothing held stops for it. */
+  share(left: number): void {
+    this.left = left
+  }
+  /** Called now and then while all is well: room comes back slowly. */
+  ease(): void {
+    this.room = Math.min(this.most, this.room + this.most / 240)
+  }
   get load(): number {
     let sum = 0
     for (const e of this.entries) sum += e.cost
@@ -30,7 +56,12 @@ export class VoiceRoom {
   }
   /** Takes a note in, making room for it first. `cut` fades a note at once. */
   add(cost: number, cut: () => void): { free(): void; gone(): void } {
-    let over = this.load + cost - this.most
+    this.shed(this.load + cost - Math.min(this.room, this.left))
+    const e: Entry = { cost, freed: false, cut }
+    this.entries.add(e)
+    return { free: () => { e.freed = true }, gone: () => void this.entries.delete(e) }
+  }
+  private shed(over: number): void {
     for (const freed of [true, false]) {
       for (const e of this.entries) {
         if (over <= 1e-9) break
@@ -40,8 +71,5 @@ export class VoiceRoom {
         e.cut()
       }
     }
-    const e: Entry = { cost, freed: false, cut }
-    this.entries.add(e)
-    return { free: () => { e.freed = true }, gone: () => void this.entries.delete(e) }
   }
 }

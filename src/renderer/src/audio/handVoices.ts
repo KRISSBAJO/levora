@@ -50,6 +50,9 @@ export function fold(midi: number, low: number, high: number): number {
   return midi
 }
 
+/** Time constants until a part is 80 dB down. */
+const GONE = 9.2
+
 /** Beside the other sounds. */
 const TINES = 0.24
 
@@ -58,8 +61,13 @@ export function makeVoice(ctx: BaseAudioContext, dest: AudioNode, sound: HandSou
   const voice: MadeVoice = { gain, sources: [], tuning: [], end: start + LONG, fall: 0.1, nodes: [gain] }
   const hz = midiToHz(midi)
   const env = gain.gain
-  const osc = (type: OscillatorType, f: number, cents = 0): OscillatorNode => {
+  /** When a part of the note that dies early can no longer be heard; it need not run on until the rest ends. */
+  const over = new Map<AudioScheduledSourceNode, number>()
+  const osc = (type: OscillatorType, f: number, cents = 0, lasts = Infinity): OscillatorNode => {
     const o = ctx.createOscillator()
+    // Bent 375 times a second instead of 48,000: the same to the ear, and far less work.
+    o.detune.automationRate = 'k-rate'
+    if (lasts < Infinity) over.set(o, start + lasts)
     o.type = type
     o.frequency.value = f
     o.detune.value = cents
@@ -93,7 +101,7 @@ export function makeVoice(ctx: BaseAudioContext, dest: AudioNode, sound: HandSou
     gain.connect(dest)
     for (const s of voice.sources) {
       if (!(s instanceof AudioBufferSourceNode)) s.start(start)
-      s.stop(voice.end)
+      s.stop(Math.min(voice.end, over.get(s) ?? Infinity))
     }
     return voice
   }
@@ -106,7 +114,7 @@ export function makeVoice(ctx: BaseAudioContext, dest: AudioNode, sound: HandSou
         if (hz * ratio > 15000) continue
         const g = part(level)
         g.gain.setTargetAtTime(0, start + 0.004, t * ring)
-        osc('sine', hz * ratio).connect(g)
+        osc('sine', hz * ratio, 0, t * ring * GONE).connect(g)
       }
       env.setValueAtTime(0, start)
       env.linearRampToValueAtTime(0.08 * v ** 1.4, start + 0.003)
@@ -126,7 +134,7 @@ export function makeVoice(ctx: BaseAudioContext, dest: AudioNode, sound: HandSou
         body.connect(out)
         const tine = part(0.16 * v, out)
         tine.gain.setTargetAtTime(0, start, 0.16)
-        osc('sine', Math.min(14000, hz * 14), side * 3).connect(tine)
+        osc('sine', Math.min(14000, hz * 14), side * 3, 0.16 * GONE).connect(tine)
       }
       const ring = 2 ** ((60 - midi) / 28)
       env.setValueAtTime(0, start)
@@ -158,12 +166,12 @@ export function makeVoice(ctx: BaseAudioContext, dest: AudioNode, sound: HandSou
         const bell = part(0, near)
         bell.gain.setValueAtTime(0.03 + 0.1 * v * v, start)
         bell.gain.setTargetAtTime(0, start, 0.11 * ring ** 0.5)
-        osc('sine', hz * 6.27).connect(bell)
+        osc('sine', hz * 6.27, 0, 0.11 * ring ** 0.5 * GONE).connect(bell)
       }
       // The hammer's knock on the bar.
       const knock = part(0.16 * v * v, gain)
       knock.gain.setTargetAtTime(0, start + 0.002, 0.012)
-      osc('triangle', 190 + hz * 0.4).connect(knock)
+      osc('triangle', 190 + hz * 0.4, 0, 0.012 * GONE).connect(knock)
       const top = TINES * (0.55 + 0.6 * v)
       env.setValueAtTime(top, start)
       env.setTargetAtTime(top * 0.5, start + 0.01, 0.4 * ring)

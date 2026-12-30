@@ -431,6 +431,67 @@ export const GUIDES: HelpGuide[] = [
     ]
   },
   {
+    id: 'words',
+    title: 'Words Only: lyrics without sound',
+    summary: 'Show the words on the church screen while your own band plays. Levora stays silent.',
+    category: 'perform',
+    screen: 'words',
+    sections: [
+      {
+        heading: 'Show the words',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              'Words Only: press "Add songs" and tap the ones you will sing.',
+              'With two screens, choose the projector beside "Start screen". Then press "Start screen".',
+              'Press Next as the church sings, or tap any slide to jump to it. After the last slide the words clear, and Next goes on to the next song.'
+            ]
+          },
+          { kind: 'p', text: '"Hide words" leaves only the background, and "Black" makes the screen black. Press the same button again, or Next, and the words come back. Look changes the background and the letters.' },
+          {
+            kind: 'keys',
+            rows: [
+              ['→  ↓  Page Down  Space', 'Next words'],
+              ['←  ↑  Page Up  Backspace', 'Previous words'],
+              ['B', 'Black screen'],
+              ['C', 'Hide the words, keep the background']
+            ]
+          }
+        ]
+      },
+      {
+        heading: 'Let the slides follow the singers',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              'Connect the lead singer’s microphone to this computer, or a feed from the sound desk with the voice loud and clear.',
+              'Show a song in Words Only and press "Follow the singers". "Following" means Levora knows the place.',
+              'Keep a hand near Next. Your press always wins, and nothing turns by itself for five seconds after it.'
+            ]
+          },
+          { kind: 'p', text: 'Levora listens for the words of the song on the screen, so type them as you sing them. When it cannot hear them, in an instrumental or a prayer, the slide stays. The first time a chorus is sung again, its words can come about three seconds late; after that Levora expects it. It does not change to another song: open the next one yourself.' },
+          { kind: 'p', text: 'It knows English best. Try songs in other languages at rehearsal first. The sound is never saved and never leaves this computer.' }
+        ]
+      },
+      {
+        heading: 'Add a song',
+        blocks: [
+          { kind: 'p', text: 'Add songs › New song. Paste the words: two lines make a slide, and an empty line starts a new one. Put names such as [Verse 1] and [Chorus] on their own line. To sing the chorus again, type [Chorus] with nothing under it. "Text files" adds many songs at once, one song in each .txt file.' },
+          { kind: 'tip', text: 'Words are kept on this computer and work without internet. They are part of a full backup (Settings), which is also how to move them to another computer.' }
+        ]
+      },
+      {
+        heading: 'From a pedal or a phone',
+        blocks: [
+          { kind: 'p', text: 'A USB page-turner pedal works as it is. For a MIDI pedal, open Mixer › Controllers, tap "Next words", then press the pedal. A phone that controls the stage shows the words with a large Next button while the screen is on.' },
+          { kind: 'p', text: 'While the screen is on, Play and Count In from a pedal or phone do nothing, so the band cannot start by accident. To have Levora play with the words, use the Live Stage instead: one page takes the projector over from the other.' }
+        ]
+      }
+    ]
+  },
+  {
     id: 'setlists',
     title: 'Songs and services',
     summary: 'The song library, arrangements, chords, services, rehearsal and history.',

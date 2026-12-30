@@ -1,3 +1,4 @@
+import { busy } from '../audio/busy'
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import type { InstrumentId } from '@shared/kit'
 import type { AudioEngine } from '../audio/engine'
@@ -41,6 +42,7 @@ export function Kit3D({ engine, disabled = false, chosen, onPlay, onDrop, fallba
     el.addEventListener('playhit', hit)
     void import('../../../../website/kitScene.js').then(({ mountKit }) => {
       if (closed) return
+      busy(1.6)
       dispose = mountKit(el, label.current!, rotate.current!, () => setFlat(true))
       if (dispose) setReady(true)
       else setFlat(true)

@@ -62,6 +62,8 @@ export class SynthLayer {
   close(): void {
     this.node.port.postMessage({ end: true })
     this.node.port.onmessage = null
+    // An open line keeps its processor on the audio thread for as long as the app runs.
+    this.node.port.close()
     this.node.disconnect()
     this.playing.clear()
   }

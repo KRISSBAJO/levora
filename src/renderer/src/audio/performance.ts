@@ -310,6 +310,11 @@ export class PerformanceController {
     })
   }
 
+  /** The app is about to be busy: the band's next notes are booked first. */
+  bookAhead(seconds: number): void {
+    this.scheduler.bookAhead(seconds)
+  }
+
   private halt(panic: boolean): void {
     this.audible = null
     this.output.featureLead?.(false,this.output.now())

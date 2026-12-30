@@ -26,7 +26,10 @@ export const HARDWARE_ACTIONS = [
   { id: 'tap', label: 'Tap tempo' },
   { id: 'next-song', label: 'Next song' },
   { id: 'previous-song', label: 'Previous song' },
-  { id: 'metronome', label: 'Click on/off' }
+  { id: 'metronome', label: 'Click on/off' },
+  { id: 'next-words', label: 'Next words (Words Only)' },
+  { id: 'previous-words', label: 'Previous words (Words Only)' },
+  { id: 'blank-words', label: 'Black screen (Words Only)' }
 ] as const
 
 export type HardwareAction = (typeof HARDWARE_ACTIONS)[number]['id']
