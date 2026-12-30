@@ -70,3 +70,8 @@
 .words-follow[data-hears=true] p{color:var(--ok)}.words-follow[data-hears=true] button{box-shadow:0 0 22px #fa9f4c59}
 .words-follow meter{width:110px;height:10px;border:0;border-radius:99px;overflow:hidden;background:var(--raised)}.words-follow meter::-webkit-meter-bar{height:10px;border:0;border-radius:99px;background:var(--raised)}.words-follow meter::-webkit-meter-optimum-value{background:var(--accent);border-radius:99px}
 .words-follow select{min-height:50px;max-width:290px;border-radius:999px;padding:0 16px;background:var(--surface);border:1px solid var(--line-strong)}
+
+.words-heard{display:grid;gap:7px;padding:12px;border-radius:16px;background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.words-heard h2{display:flex;align-items:center;gap:7px;color:var(--accent);font-size:13.5px;font-weight:750}
+.words-heard button{position:relative;overflow:hidden;min-height:50px;padding:8px 12px 12px;border-radius:12px;background:var(--surface);text-align:left}.words-heard button:hover{background:var(--raised)}
+.words-heard strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}.words-heard i{position:absolute;left:0;bottom:0;height:5px;border-radius:0 9px 9px 0;background:var(--accent)}

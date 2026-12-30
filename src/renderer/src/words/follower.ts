@@ -1,6 +1,7 @@
 /** Follows the singers through the words on the screen, and says when to turn the slide. */
 import type { Heard, TrackPage } from '@shared/ai/wordTracker'
 import { bridge } from '../bridge'
+import type { Guess, Tune } from '@shared/ai/songFinder'
 import type { FromEar, ListenModel, ToEar } from './follow.worker'
 import worklet from './hear.worklet.js?url&no-inline'
 
@@ -72,7 +73,7 @@ const QUIET = 0.0015
 export type FollowState =
   | { state: 'off'; note: string }
   | { state: 'starting' }
-  | { state: 'on'; level: number; singing: boolean; sure: number; page: number }
+  | { state: 'on'; level: number; singing: boolean; sure: number; page: number; seeking: boolean }
 
 async function loadModel(): Promise<ListenModel> {
   const read = async (name: string): Promise<ArrayBuffer> => {
@@ -106,6 +107,7 @@ export class Follower {
   private loud = 0
   private lastLook = 0
   private pages: TrackPage[] = []
+  private songs: Tune[] = []
   private song = 0
   private page = 0
   private turned = fresh()
@@ -114,7 +116,7 @@ export class Follower {
   private clear: { heard: Heard; at: number } | null = null
   private now: FollowState = { state: 'off', note: '' }
 
-  constructor(private readonly say: (s: FollowState) => void, private readonly turn: (page: number) => void) {}
+  constructor(private readonly say: (s: FollowState) => void, private readonly turn: (page: number) => void, private readonly hears: (guesses: Guess[], found: Guess | null) => void) {}
 
   private set(s: FollowState): void {
     this.now = s
@@ -144,6 +146,7 @@ export class Follower {
       worker.onerror = () => token === this.token && this.stop('Listening stopped. Turn the slides by hand.')
       worker.onmessage = ({ data }: MessageEvent<FromEar>) => token === this.token && this.answer(data)
       this.send({ do: 'load', model }, [model.wasm, model.ear, model.fit])
+      this.send({ do: 'songs', songs: this.songs })
       const node = new AudioWorkletNode(ctx, 'hear', { numberOfOutputs: 0 })
       node.port.onmessage = ({ data }: MessageEvent<Float32Array>) => token === this.token && this.hear(data)
       ctx.createMediaStreamSource(stream).connect(node)
@@ -161,9 +164,15 @@ export class Follower {
     this.ready = this.looking = false
     this.sound.fill(0)
     this.filled = 0
+    this.hears([], null)
     this.set({ state: 'off', note })
   }
 
+  /** Every song that may be sung. */
+  know(songs: Tune[]): void {
+    this.songs = songs
+    if (this.worker) this.send({ do: 'songs', songs })
+  }
   /** The song on the screen, and where it is. */
   follow(pages: TrackPage[], page: number): void {
     this.pages = pages
@@ -179,7 +188,7 @@ export class Follower {
     this.went(page)
     this.turned = { ...this.turned, hand: performance.now() / 1000, early: null }
     this.heard = this.clear = null
-    if (this.ready) this.send({ do: 'page', page })
+    if (this.ready) this.send({ do: 'page', page, end: page >= this.pages.length })
   }
 
   private hear(block: Float32Array): void {
@@ -195,7 +204,7 @@ export class Follower {
     this.decide(now)
     // One look at a time, and never back to back: the computer has other work. Where a page ends, sooner.
     const gap = this.heard && this.pace.left(now) < 3 ? 0.9 : 1.5
-    if (!this.ready || this.looking || !this.pages.length || this.filled < 2 * RATE || this.loud < QUIET || now - this.lastLook < gap) return
+    if (!this.ready || this.looking || this.filled < 2 * RATE || this.loud < QUIET || now - this.lastLook < gap) return
     this.looking = true
     const seconds = Math.min(8, now - this.lastLook)
     this.lastLook = now
@@ -208,11 +217,13 @@ export class Follower {
       this.ready = true
       this.lastLook = performance.now() / 1000
       this.send({ do: 'song', song: this.song, pages: this.pages, page: this.page })
-      return this.set({ state: 'on', level: 0, singing: false, sure: 0, page: -1 })
+      return this.set({ state: 'on', level: 0, singing: false, sure: 0, page: -1, seeking: false })
     }
     this.looking = false
     if (m.song !== this.song || this.now.state !== 'on') return
-    this.set({ ...this.now, singing: m.heard.singing, sure: m.heard.sure, page: m.heard.page })
+    const free = performance.now() / 1000 - this.turned.hand >= HAND_SECONDS
+    this.hears(m.guesses ?? [], free ? m.found : null)
+    this.set({ ...this.now, seeking: !!m.guesses, singing: m.heard.singing, sure: m.heard.sure, page: m.heard.page })
     this.heard = m.heard
     this.pace.hear(m.heard, this.lastLook)
     if (m.heard.singing && m.heard.sure >= SURE) this.clear = { heard: m.heard, at: this.lastLook }

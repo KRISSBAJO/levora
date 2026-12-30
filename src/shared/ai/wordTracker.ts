@@ -12,6 +12,8 @@ export interface TrackPage {
   text: string
   /** Starts a part of the song: singers jump to these. */
   start: boolean
+  /** The first slide of a chorus. */
+  chorus?: boolean
 }
 /** A run of words to try against the sound. */
 export interface Path {
@@ -27,6 +29,8 @@ export interface Heard {
   sure: number
   /** Words of this page still to come. */
   left: number
+  /** The word of the song just sung, counted from its first. */
+  at: number
   /** The words of the song were heard in the last look. */
   singing: boolean
 }
@@ -107,7 +111,7 @@ export class WordTracker {
   }
 
   /** What to try against the next look: from around where the singers are, and from other places they may have gone. */
-  paths(): Path[] {
+  paths(most = MOST_PATHS): Path[] {
     const total = this.ids.length
     const made = new Map<string, Path>()
     const add = (from: number, loop: boolean): void => {
@@ -124,7 +128,7 @@ export class WordTracker {
       const key = ids.join()
       const old = made.get(key)
       if (!old) {
-        if (made.size < MOST_PATHS) made.set(key, { ids, ends: ends.map((e) => ({ n: e.n, words: [e.word] })) })
+        if (made.size < most) made.set(key, { ids, ends: ends.map((e) => ({ n: e.n, words: [e.word] })) })
         return
       }
       // The same words in another place cost nothing more to try.
@@ -140,7 +144,7 @@ export class WordTracker {
     for (const p of this.parts) add(p, false)
     // The rest of the song by turns, so a leader who goes somewhere unexpected is found within a few looks.
     const n = this.lines.length
-    for (let i = 0; i < n && made.size < MOST_PATHS; i++) add(this.lines[(this.turn + i) % n], false)
+    for (let i = 0; i < n && made.size < most; i++) add(this.lines[(this.turn + i) % n], false)
     this.turn = (this.turn + 8) % Math.max(1, n)
     return [...made.values()]
   }
@@ -189,7 +193,7 @@ export class WordTracker {
   }
 
   where(): Heard {
-    if (!this.score.length) return { page: -1, sure: 0, left: 0, singing: false }
+    if (!this.score.length) return { page: -1, sure: 0, left: 0, at: -1, singing: false }
     const mass = new Map<number, number>()
     let all = 0
     this.score.forEach((s, w) => {
@@ -202,6 +206,6 @@ export class WordTracker {
     this.score.forEach((s, w) => {
       if (this.pageOf[w] === page && (at < 0 || s > this.score[at])) at = w
     })
-    return { page, sure: m / all, left: this.pageOf.lastIndexOf(page) - at, singing: this.singing }
+    return { page, sure: m / all, left: this.pageOf.lastIndexOf(page) - at, at, singing: this.singing }
   }
 }

@@ -467,11 +467,12 @@ export const GUIDES: HelpGuide[] = [
             kind: 'steps',
             items: [
               'Connect the lead singer’s microphone to this computer, or a feed from the sound desk with the voice loud and clear.',
-              'Show a song in Words Only and press "Follow the singers". "Following" means Levora knows the place.',
+              'In Words Only, press "Follow the singers" and start singing. Levora finds the song, puts it on the screen and turns the slides. "Following" means it knows the place.',
               'Keep a hand near Next. Your press always wins, and nothing turns by itself for five seconds after it.'
             ]
           },
-          { kind: 'p', text: 'Levora listens for the words of the song on the screen, so type them as you sing them. When it cannot hear them, in an instrumental or a prayer, the slide stays. The first time a chorus is sung again, its words can come about three seconds late; after that Levora expects it. It does not change to another song: open the next one yourself.' },
+          { kind: 'p', text: 'Levora listens for the words, so type them as you sing them. When it cannot hear them, in an instrumental or a prayer, the slide stays. The first time a chorus is sung again, its words can come about three seconds late; after that Levora expects it.' },
+          { kind: 'p', text: 'To find a song, Levora tries the opening and the chorus of every song that has words, and every verse of the songs on today’s list. While it is not certain, it asks "Is it this song?" beside today’s songs: tap the right one to show it at once. When the singing carries on as that song does, Levora shows it by itself, usually about ten seconds after the singing starts. A line that is only quoted in a sermon should stay a guess. Songs on today’s list are found sooner.' },
           { kind: 'p', text: 'It knows English best. Try songs in other languages at rehearsal first. The sound is never saved and never leaves this computer.' }
         ]
       },

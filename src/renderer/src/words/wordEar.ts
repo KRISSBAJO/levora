@@ -26,7 +26,8 @@ export class WordEar {
     return new WordEar(ort, await ort.InferenceSession.create(ear, options), await ort.InferenceSession.create(fit, options))
   }
 
-  private async hear(sound: Float32Array): Promise<Tensor> {
+  /** What was heard, ready to be compared with any words. */
+  async hear(sound: Float32Array): Promise<Tensor> {
     const room = new Float32Array(ROOM)
     room.set(sound.subarray(-LOOK_SECONDS * EAR_RATE))
     return (await this.ear.run({ sound: new this.ort.Tensor('float32', room, [1, ROOM]) })).h as Tensor
@@ -40,17 +41,19 @@ export class WordEar {
     return runs.map((r, i) => out.slice(i * long, i * long + r.length))
   }
 
-  /** For each piece of each run of words: how much likelier the sound makes it. */
-  async look(sound: Float32Array, runs: readonly number[][]): Promise<Float32Array[]> {
-    if (!runs.length) return []
-    // What the model expects of these words before it hears anything, worked out once.
+  /** What the model expects of these words before it hears anything, worked out once. */
+  async learn(runs: readonly number[][]): Promise<void> {
     const fresh = runs.filter((r) => !this.plain.has(r.join()))
     if (fresh.length) {
       this.quiet ??= await this.hear(new Float32Array(LOOK_SECONDS * EAR_RATE))
       const z = await this.score(fresh, this.quiet)
       fresh.forEach((r, i) => this.plain.set(r.join(), z[i]))
     }
-    const h = await this.hear(sound)
+  }
+  /** For each piece of each run of words: how much likelier the sound makes it. */
+  async compare(h: Tensor, runs: readonly number[][]): Promise<Float32Array[]> {
+    if (!runs.length) return []
+    await this.learn(runs)
     const got = await this.score(runs, h)
     return got.map((g, i) => {
       const z = this.plain.get(runs[i].join())!

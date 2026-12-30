@@ -197,7 +197,7 @@ describe('following the singers', () => {
   }
   it('says so when it may not use the microphone, and can be tried again', async () => {
     microphone(() => Promise.reject(new DOMException('no', 'NotAllowedError')))
-    render(<FollowSingers song="A" pages={pages} place={null} onTurn={() => {}} />)
+    render(<FollowSingers song="A" pages={pages} place={null} songs={[]} onTurn={() => {}} onGuesses={() => {}} />)
     await userEvent.click(screen.getByRole('button', { name: 'Follow the singers' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('not allowed to use the microphone')
     expect(screen.getByRole('button', { name: 'Follow the singers' })).toHaveAttribute('aria-pressed', 'false')
@@ -206,7 +206,7 @@ describe('following the singers', () => {
     const stop = vi.fn()
     let give: (s: unknown) => void = () => {}
     microphone(() => new Promise((r) => (give = r)))
-    render(<FollowSingers song="A" pages={pages} place={null} onTurn={() => {}} />)
+    render(<FollowSingers song="A" pages={pages} place={null} songs={[]} onTurn={() => {}} onGuesses={() => {}} />)
     const button = screen.getByRole('button', { name: 'Follow the singers' })
     await userEvent.click(button)
     expect(screen.getByRole('status')).toHaveTextContent('Getting ready')

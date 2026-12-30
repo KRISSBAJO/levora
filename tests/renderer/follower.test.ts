@@ -3,7 +3,7 @@ import { HAND_SECONDS, Pace, fresh, turnTo, type Turned } from '../../src/render
 
 const pages = [{ text: 'a', start: true }, { text: 'b', start: false }, { text: 'c', start: true }]
 const free = fresh()
-const heard = (page: number, more = {}): Parameters<typeof turnTo>[0] => ({ page, sure: 0.97, left: 6, singing: true, ...more })
+const heard = (page: number, more = {}): Parameters<typeof turnTo>[0] => ({ page, sure: 0.97, left: 6, at: 0, singing: true, ...more })
 
 describe('when the slide turns by itself', () => {
   it('goes where the singers are, when it is sure', () => {

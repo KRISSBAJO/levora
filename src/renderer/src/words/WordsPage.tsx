@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { Guess } from '@shared/ai/songFinder'
 import { actionFor } from '@shared/hardware'
 import { usePerformance, useStageTransport } from '../audio/PerformanceContext'
 import { bridge } from '../bridge'
@@ -93,6 +94,14 @@ export function WordsPage({ active, onLive }: { active: boolean; onLive(on: bool
   const song = place?.title ?? open
   const songPages = sheets.get(song)?.pages
   const track = useMemo(() => (songPages ?? []).map((p) => ({ text: p.text, start: !!p.part })), [songPages])
+  const tunes = useMemo(() => [...sheets.values()].filter((s) => s.pages.length).map((s) => ({
+    title: s.title, today: today.includes(s.title), pages: s.pages.map((p) => ({ text: p.text, start: !!p.part, chorus: /chorus|refrain/i.test(p.part) }))
+  })), [sheets, today])
+  const [guesses, setGuesses] = useState<Guess[]>([])
+  /** A song brought by the singers, or by a tap on a guess, joins today's list. */
+  const bring = (p: Place, shown?: 'words'): void => setState((s) => ({
+    ...s, place: p, open: s.place?.title === p.title ? s.open : p.title, shown: shown ?? s.shown, today: s.today.includes(p.title) ? s.today : [...s.today, p.title]
+  }))
 
   /* ---------- the projector ---------- */
 
@@ -195,6 +204,16 @@ export function WordsPage({ active, onLive }: { active: boolean; onLive(on: bool
             </li>
           ))}
         </ol>
+        {guesses.length > 0 && (
+          <section className="words-heard" aria-label="Songs it may be">
+            <h2><Icon name="mic" size={15} />Is it this song?</h2>
+            {guesses.map((g) => (
+              <button key={g.title} type="button" aria-label={`Show ${g.title}`} onClick={() => { setGuesses([]); bring({ title: g.title, page: g.page }, 'words') }}>
+                <strong>{g.title}</strong><i style={{ width: `${Math.round(g.sure * 100)}%` }} />
+              </button>
+            ))}
+          </section>
+        )}
         <button type="button" className="words-add" onClick={() => setPanel('songs')}><Icon name="plus" size={20} />Add songs</button>
       </aside>
 
@@ -218,7 +237,7 @@ export function WordsPage({ active, onLive }: { active: boolean; onLive(on: bool
         </div></>}
 
         {/* Hidden words stay hidden: only the place moves on. */}
-        {track.length > 0 && <FollowSingers song={song} pages={track} place={place} onTurn={(p) => setState((s) => ({ ...s, place: p }))} />}
+        {tunes.length > 0 && <FollowSingers song={song} pages={track} place={place} songs={tunes} onTurn={bring} onGuesses={setGuesses} />}
 
         <div className="words-screen">
           {screen.state === 'off'
