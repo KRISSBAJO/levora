@@ -23,7 +23,7 @@
   <body>
     <a class="skip" href="#main">Skip to content</a>
 
-    <header class="nav" id="top">
+    <header class="nav over" id="top">
       <div class="wrap nav-row">
         <a class="brand" href="#top" aria-label="Levora home">
           <svg width="39" height="36" viewBox="0 0 39 36" fill="none" stroke="currentColor" stroke-width="4.3" stroke-linecap="round" aria-hidden="true"><path d="M3 16v5m6.5-11v16M16 4v28m6.5-21v15M29 7v15m6.5-8v5"/></svg>
@@ -40,49 +40,29 @@
     <main id="main">
 
       <section class="hero">
-        <canvas class="aurora" aria-hidden="true"></canvas>
-        <div class="wrap hero-grid">
-          <div class="soundstage">
-            <div class="rig" aria-hidden="true">
-              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-              <canvas class="stage-floor"></canvas>
-            </div>
-            <button class="record" data-feel="worship" aria-pressed="false">
-              <span class="disc"><i class="play-icon"></i></span>
-              <strong>Soft Worship</strong>
-            </button>
-            <button class="record" data-feel="fast" aria-pressed="false">
-              <span class="disc"><i class="play-icon"></i></span>
-              <strong>Nigerian Fast Praise</strong>
-            </button>
-          <figure class="instrument">
-            <img class="poster" src="assets/band-stage.jpg" alt="Levora Live Stage" />
-            <canvas id="kit" aria-label="Copper acoustic drum kit. Tap to play or use keys 1 through 9 for kick, snare, high tom, mid tom, floor tom, hi-hat, ride, splash and crash. Drag or use arrow keys to rotate." tabindex="0" hidden></canvas>
-            <figcaption hidden><span id="hit-name">Tap a drum to play</span><button id="rotate" title="Rotate kit"><svg width="24" height="18" viewBox="0 0 30 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M11 15C-4 14 0 4 15 4s19 10 4 11m-5-4 5 4-5 4"/></svg> Drag to rotate</button></figcaption>
-          </figure>
-          </div>
-          <div class="hero-copy">
-            <h1 aria-label="Your worship. Your sound."><span aria-hidden="true">Your worship. </span><em aria-hidden="true" id="phrase">Your sound.</em></h1>
-            <button id="motion" type="button" aria-label="Pause hero animations" title="Pause hero animations" hidden></button>
-            <p class="lead">You lead the choir. Levora plays the drums.</p>
-          </div>
+        <img class="poster" src="assets/prism.webp" width="1536" height="1024" alt="A sapphire drum kit with luminous cyan rims, violet light trails and bronze cymbals" fetchpriority="high" />
+        <canvas id="kit" role="application" aria-label="Drum kit. Click a drum to play it, or use keys 1 through 9 for kick, snare, high tom, mid tom, floor tom, hi-hat, ride, splash and crash." tabindex="0" hidden></canvas>
+        <button id="motion" type="button" aria-label="Pause hero animations" title="Pause hero animations" hidden></button>
+        <button class="horn" id="trumpet" type="button" aria-label="Play trumpet"><span>Trumpet</span></button>
+        <button class="horn" id="alto" type="button" aria-label="Play alto saxophone"><span>Alto sax</span></button>
+        <div class="wrap hero-copy">
+          <h1><span>Lead </span><span>your </span><span>choir. </span><em><span>Levora </span><span>plays.</span></em></h1>
+          <p class="lead">Tap the instruments or play a groove with the band.</p>
         </div>
         <div class="wrap" id="hear">
           <div class="demo" id="demo">
-            <button type="button" id="demo-play" aria-label="Play groove">Play</button>
             <div class="track">
               <label for="groove" hidden>Groove preview</label>
               <select id="groove"><option value="worship">Soft Worship</option><option value="praise">Driving Praise</option><option value="fast">Nigerian Fast Praise</option></select>
+              <span class="tempo"><strong id="speed">68</strong> BPM</span>
             </div>
-            <div id="demo-steps" aria-hidden="true"></div>
-            <span class="tempo"><strong id="speed">68</strong> BPM</span>
-            <div class="demo-intensity">
-              <button id="demo-down" aria-label="Decrease intensity">−</button>
-              <span id="demo-level" aria-live="polite">Intensity 2</span>
-              <button id="demo-up" aria-label="Increase intensity">+</button>
+            <div class="orb">
+              <div id="demo-steps" aria-hidden="true"></div>
+              <button type="button" id="demo-play" aria-label="Play groove">Play</button>
             </div>
-            <button id="demo-panic" aria-label="Stop immediately" title="Stop immediately (Esc)"><span></span></button>
+            <div class="demo-energy" id="demo-energy" role="group" aria-label="Energy"></div>
           </div>
+          <div class="prism-switch"><button type="button" id="band-mode" aria-pressed="true">Full band</button><span id="hit-name" aria-live="off">Tap a drum</span></div>
           <details class="hand-mix">
             <summary>African percussion <span id="hand-count"></span></summary>
             <div class="hand-head"><span>Choose the instruments that play with Nigerian Fast Praise.</span>
@@ -154,10 +134,10 @@
           <p>Start with drums. Add only the instruments you need. Your choir and worship leader stay live.</p>
         </div>
         <div class="players">
-          <article><div aria-hidden="true"></div><h3>Bass</h3><p>Lock a warm fingerstyle line to the kick, or bring in slap bass for praise.</p></article>
-          <article><div aria-hidden="true"></div><h3>Keys</h3><p>Move from a soft worship pad to piano chords as the choir comes in.</p></article>
-          <article><div aria-hidden="true"></div><h3>Organ</h3><p>Shape the swell with drawbars and a rotary speaker.</p></article>
-          <article><div aria-hidden="true"></div><h3>Percussion</h3><p>Layer talking drum, shekere or djembe over the groove.</p></article>
+          <a href="play.html#bass"><div aria-hidden="true"><span><i class="play-icon"></i>Play</span></div><h3>Bass</h3><p>Lock a warm fingerstyle line to the kick, or bring in slap bass for praise.</p></a>
+          <a href="play.html#keys"><div aria-hidden="true"><span><i class="play-icon"></i>Play</span></div><h3>Keys</h3><p>Move from a soft worship pad to piano chords as the choir comes in.</p></a>
+          <a href="play.html#organ"><div aria-hidden="true"><span><i class="play-icon"></i>Play</span></div><h3>Organ</h3><p>Shape the swell with drawbars and a rotary speaker.</p></a>
+          <a href="play.html#percussion"><div aria-hidden="true"><span><i class="play-icon"></i>Play</span></div><h3>Percussion</h3><p>Layer talking drum, shekere or djembe over the groove.</p></a>
         </div>
       </section>
 

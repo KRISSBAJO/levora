@@ -29,182 +29,25 @@
   var year = document.getElementById('year')
   if (year) year.textContent = String(new Date().getFullYear())
 
-  const phrase = document.getElementById('phrase')
   const motion = document.getElementById('motion')
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  const lines = ['Your sound.', 'Your rhythm.', 'Your tempo.', 'Your cue.']
-  let phraseIndex = 0, headlineTimer
-  function animateTitle() {
-    const target = lines[(phraseIndex + 1) % lines.length]
-    let deleting = true
-    function type() {
-      if (deleting) {
-        phrase.textContent = phrase.textContent.slice(0,-1)
-        if (phrase.textContent === 'Your ') deleting = false
-      } else {
-        phrase.textContent = target.slice(0,phrase.textContent.length+1)
-        if (phrase.textContent === target) {
-          phraseIndex = (phraseIndex + 1) % lines.length
-          headlineTimer = setTimeout(animateTitle,3600)
-          return
-        }
-      }
-      headlineTimer = setTimeout(type,deleting ? 46 : 92)
-    }
-    type()
-  }
-  const rig = document.querySelector('.rig')
-  const lights = Array.from(rig.querySelectorAll('i'))
-  const accents = new Map()
-  const palettes = [
-    ['#19eeff','#7760ff','#ff58c9','#ffcd73'],
-    ['#ff4f83','#ff9f34','#a374ff','#4bfaff'],
-    ['#34ffbb','#249fff','#ff6e53','#fff199'],
-    ['#bd72ff','#fc429e','#3acaff','#ff9c33']
-  ]
-  const banks = {
-    kick:[1,4,7], snare:[0,6], high:[0,2], mid:[1,5], floor:[4,6],
-    hat:[8], open:[8], ride:[7], crash:[2,5,8], splash:[1,3,7]
-  }
-  function resetLights() {
-    for (const animation of accents.values()) animation.cancel()
-    accents.clear()
-    rig.classList.remove('synced')
-    rig.style.removeProperty('--beat')
-    rig.style.removeProperty('--wash')
-    for (const light of lights) {
-      light.style.removeProperty('color')
-      light.style.removeProperty('--swing')
-    }
-  }
-  function lightBeat(number, bpm, level) {
-    if (motion.classList.contains('paused')) return
-    const palette = palettes[Math.floor(number / 4) % palettes.length]
-    rig.classList.add('synced')
-    rig.style.setProperty('--beat', (60 / bpm) + 's')
-    rig.style.setProperty('--wash', (Math.floor(number / 4) % 4 * 85) + 'deg')
-    lights.forEach((lamp,index) => {
-      const direction = index % 2 ? 1 : -1
-      const phase = (number + 1) * Math.PI / 2 + index * .73
-      const swing = Math.sin(phase) * direction * (7 + level * 1.7)
-      lamp.style.setProperty('--swing', (index === 3 ? swing * .3 : swing) + 'deg')
-      lamp.style.color = palette[(index + (number % 4 >= 2 ? 1 : 0)) % 4]
-    })
-  }
-  function accentHit(name, strength) {
-    if (motion.classList.contains('paused')) return
-    for (const index of banks[name] || []) {
-      const lamp = lights[index]
-      accents.get(lamp)?.cancel()
-      const energy = Math.min(1,strength)
-      const pulse = lamp.animate([
-        {scale:'1 1'},
-        {scale:(1 + .42*energy)+' '+(1 + .18*energy),offset:.12},
-        {scale:'1 1'}
-      ],{duration:name === 'crash' ? 700 : 330,easing:'ease-out'})
-      accents.set(lamp,pulse)
-    }
-  }
   function setMotion(paused) {
-    clearTimeout(headlineTimer)
-    phrase.textContent = lines[phraseIndex]
     motion.title = paused ? 'Play hero animations' : 'Pause hero animations'
     document.querySelector('.hero').classList.toggle('still',paused)
     motion.setAttribute('aria-label',motion.title)
     motion.classList.toggle('paused',paused)
-    if (paused) resetLights()
-    phrase.classList.toggle('typing',!paused)
-    if (!paused) headlineTimer = setTimeout(animateTitle,3600)
+    document.getElementById('kit').dispatchEvent(new CustomEvent('still',{detail:paused}))
   }
   motion.hidden = false
   motion.onclick = () => setMotion(!motion.classList.contains('paused'))
   reduced.addEventListener('change',() => setMotion(reduced.matches))
   setMotion(reduced.matches)
 
-  // Backline lamps, reflected light and the curved lip of the drum riser.
-  const floor = document.querySelector('.stage-floor')
-  function paintFloor() {
-    const c = floor.getContext('2d')
-    if (!c || !floor.clientWidth || !floor.clientHeight) return
-    floor.width = Math.min(2400, floor.clientWidth * 1.5)
-    floor.height = Math.round(floor.clientHeight * floor.width / floor.clientWidth)
-    c.scale(floor.width / 1400, floor.height / 450)
-    const deck = c.createLinearGradient(0,302,0,450)
-    ;[[0,'#12103200'],[.18,'#161331c9'],[.7,'#141022ed'],[1,'#09091100']].forEach(([y,color])=>deck.addColorStop(y,color))
-    c.fillStyle=deck
-    c.fillRect(0,302,1400,148)
-    function glow(x,y,w,h,color) {
-      c.save()
-      c.translate(x,y)
-      c.scale(w,h)
-      const light=c.createRadialGradient(0,0,0,0,0,1)
-      light.addColorStop(0,color);light.addColorStop(1,'transparent')
-      c.fillStyle=light
-      c.fillRect(-1,-1,2,2)
-      c.restore()
-    }
-    c.globalCompositeOperation='lighter'
-    for(const side of [-1,1]){
-      const colors=side<0?['#eaafff','#8272ff','#34cdff']:['#ffb55c','#ff557e','#bf4dff']
-      for(let i=0;i<3;i++){
-        const x=700+side*(285+i*65),color=colors[i]
-        glow(x,316,93,85,color+'aa')
-        glow(x,316,29,31,color)
-        glow(x,316,12,9,'white')
-        glow(x,316,54,1.8,'#ffffffbe')
-        glow(x,362,28,68,color+'77')
-      }
-      glow(700+side*194,375,204,41,colors[1]+'90')
-    }
-    glow(700,373,335,65,'#ffbd77eb')
-    const rim=c.createLinearGradient(290,0,1110,0)
-    ;['#27cfff00','#56cfff','#af85ff','#ffce92','#ff866f','#ff43a0','#953cff00'].forEach((color,i)=>rim.addColorStop(i/6,color))
-    c.strokeStyle=rim
-    for(const width of [12,5,1.5]){
-      c.globalAlpha=1/width
-      c.lineWidth=width
-      c.beginPath()
-      c.ellipse(700,365,410,43,0,0,Math.PI)
-      c.stroke()
-    }
-  }
-  new ResizeObserver(paintFloor).observe(floor)
-
-  // Paint the light trails once per size. CSS moves the layer independently of the audio clock.
-  const sky = document.querySelector('.aurora')
-  const brush = sky.getContext('2d')
-  function paintSky() {
-    const scale = Math.min(1.5,window.devicePixelRatio,2200/sky.clientWidth)
-    const w = sky.width = Math.round(sky.clientWidth*scale)
-    const h = sky.height = Math.round(sky.clientHeight*scale)
-    if (!w || !h || !brush) return
-    const spectrum = brush.createLinearGradient(0,0,w,0)
-    ;['#33efff','#749bff','#bb6dff','#ff8ce9','#ffd682','#ff724d','#ff427a'].forEach((color,i) =>
-      spectrum.addColorStop(i/6,color))
-    brush.globalCompositeOperation='lighter'
-    brush.strokeStyle=spectrum
-    for (let i=0;i<74;i++) {
-      const f=i/73
-      brush.globalAlpha=.018+.14*Math.pow(1-f,8)
-      brush.lineWidth=scale*(.75+f*1.4)
-      brush.beginPath()
-      brush.moveTo(0,h*(.13+f*.44))
-      brush.bezierCurveTo(w*.23,h*(.72-f*.3),w*.34,h*(.42+f*.38),w*.53,h*(.62+f*.02))
-      brush.bezierCurveTo(w*.73,h*(.83-f*.38),w*.83,h*(.14+f*.6),w,h*(.36-f*.31))
-      brush.stroke()
-    }
-    let seed=213
-    const random=()=> (seed=seed*16807%2147483647)/2147483647
-    for(let i=0;i<w*.27;i++){
-      const x=random()*w,y=random()*h
-      brush.fillStyle=i%3===0 ? spectrum : '#fff3df'
-      brush.globalAlpha=random()*.62
-      brush.beginPath()
-      brush.arc(x,y,scale*(.28+random()**4*1.15),0,Math.PI*2)
-      brush.fill()
-    }
-  }
-  new ResizeObserver(paintSky).observe(sky)
+  // The header is clear glass over the hero and turns solid once the page moves.
+  const header = document.querySelector('.nav')
+  const clear = () => header.classList.toggle('over', scrollY < 24)
+  addEventListener('scroll', clear, { passive: true })
+  clear()
 
   /* ---- Groove demo ------------------------------------------------------
      Two short grooves on a 16-step grid, synthesized with Web Audio and
@@ -213,16 +56,20 @@
   if (!root) return
   var stepsEl = document.getElementById('demo-steps')
   var playBtn = document.getElementById('demo-play')
-  var levelEl = document.getElementById('demo-level')
+  const title = document.querySelector('.hero h1 em')
+  // Five bars of light: touch one to lift the band or bring it down.
+  const energyBars = Array.from({ length: 5 }, (_, i) => {
+    const bar = document.createElement('button')
+    bar.type = 'button'
+    bar.setAttribute('aria-label', 'Energy ' + (i + 1) + ' of 5')
+    bar.onclick = () => setLevel(i + 1)
+    document.getElementById('demo-energy').appendChild(bar)
+    return bar
+  })
   for (var s = 0; s < 16; s++) {
     var cell = document.createElement('span')
     if (s % 4 === 0) cell.className = 'beat'
-    for (var j=0;j<9;j++){
-      var line = document.createElement('i')
-      var height = (0.3 + 0.7*Math.pow(Math.cos((s*9+j)*0.14),2)) * (1-0.65*j/9)
-      line.style.height = (10 + height * (50 + 50*Math.abs(Math.sin((s*9+j)*24))))+'%'
-      cell.appendChild(line)
-    }
+    cell.style.setProperty('--at', s / 16 + 'turn')
     stepsEl.appendChild(cell)
   }
   var cells = stepsEl.children
@@ -378,10 +225,11 @@
         tone(t, base * ratio, base * ratio, length / ratio, strength * (ride ? 0.054 : 0.021))
       }
     }
+    const when=performance.now()+1000*(t-ctx.currentTime+(ctx.outputLatency||0))
+    kit.dispatchEvent(new CustomEvent('swing',{detail:{name:name==='open'?'hat':name,when,strength}}))
     atOutput(t, () => {
-      accentHit(name, strength)
       kit.dispatchEvent(new CustomEvent('strike', {
-        detail: { name: name === 'open' ? 'hat' : name, strength }
+        detail: { name: name === 'open' ? 'hat' : name, open: name === 'open', strength, scheduled:true }
       }))
     })
   }
@@ -483,7 +331,7 @@
       handVoices.add(voice)
       voice.onEnded(()=>handVoices.delete(voice))
       atOutput(t,()=>{
-        accentHit(handLights[id],hit.velocity)
+        kit.dispatchEvent(new CustomEvent('strike',{detail:{name:handLights[id],strength:hit.velocity*.6,scheduled:true,hands:true}}))
         if(!motion.classList.contains('paused')) handRows.get(id).toggle.animate(
           [{backgroundColor:'#a06335'},{backgroundColor:'#412c20'}],{duration:220})
       })
@@ -516,23 +364,113 @@
   }
   byId('stage-build').onclick = () => setLevel(intensity+1)
   byId('stage-down').onclick = () => setLevel(intensity-1)
+  const bandMode=byId('band-mode')
+  const bandSources=new Set()
+  let fullBand=true, bank, samples, loading
+  function prepareBand(){
+    if(!loading) loading=Promise.all(['json','flac'].map(async ext=>{
+      const response=await fetch('assets/prism-band.'+ext)
+      if(!response.ok) throw Error('Unavailable sample bank')
+      return ext==='json'?response.json():new OfflineAudioContext(1,1,32000).decodeAudioData(await response.arrayBuffer())
+    })).then(([map,buffer])=>{bank=map;samples=buffer;return true}).catch(()=>{
+      loading=null;bandMode.textContent='Retry band';return false
+    })
+    return loading
+  }
+  prepareBand()
+  bandMode.onclick=()=>{
+    fullBand=!samples || !fullBand
+    bandMode.setAttribute('aria-pressed',String(fullBand))
+    bandMode.textContent=fullBand?'Full band':'Rhythm only'
+    if(fullBand) prepareBand()
+    else {
+      for(const src of bandSources)src.stop()
+      kit.dispatchEvent(new Event('releaseHorns'))
+    }
+  }
+  function note(name,midi,t,duration,level){
+    const [root,offset,len]=bank[name].reduce((a,b)=>Math.abs(a[0]-midi)<Math.abs(b[0]-midi)?a:b)
+    const src=ctx.createBufferSource(), amp=ctx.createGain()
+    src.buffer=samples
+    src.playbackRate.value=2**((midi-root)/12)
+    const end=t+Math.min(duration,(len-.01)/src.playbackRate.value)
+    amp.gain.setValueAtTime(0,t)
+    amp.gain.linearRampToValueAtTime(level,t+.01)
+    amp.gain.setValueAtTime(level,end-.055)
+    amp.gain.linearRampToValueAtTime(0,end)
+    src.connect(amp).connect(master)
+    src.start(t,offset)
+    bandSources.add(src)
+    src.addEventListener('ended',()=>bandSources.delete(src))
+    keep(src,end)
+    if((name==='trumpet'||name==='alto')&&!motion.classList.contains('paused')){
+      atOutput(t,()=>{
+        if(!fullBand&&timer)return
+        kit.dispatchEvent(new CustomEvent('horn',{detail:name}))
+        kit.dispatchEvent(new CustomEvent('blow',{detail:{name,midi,seconds:end-t}}))
+        byId(name).animate([{filter:'brightness(1.7)'},{filter:'brightness(1)'}],{duration:320})
+      })
+    }
+  }
+  const changes=[[36,55,60,64,67],[41,57,60,65,69],[33,57,60,64,72],[43,55,59,62,71]]
+  for(const name of ['alto','trumpet'])byId(name).onclick=async()=>{
+    const ac=audio()
+    if(!ac)return
+    await ac.resume()
+    if(!await prepareBand())return
+    if(!timer){master.gain.cancelScheduledValues(ac.currentTime);master.gain.value=.55}
+    note(name,changes[bar%4||0][name==='alto'?3:4],ac.currentTime+.01,.85,.46)
+  }
+  function scheduleBand(t,i){
+    if(!fullBand||!samples)return
+    const beat=60/GROOVES[feel].bpm, soft=feel==='worship'
+    const [bass,low,mid,high,lead]=changes[bar%4]
+    if((soft?[0,8]:[0,6,10,14]).includes(i))note('finger',bass+(i===10?7:0),t,beat*(soft?1.65:.47),.55)
+    if((soft?[0,8]:[2,6,12]).includes(i)){
+      ;[low,mid,high].forEach((pitch,k)=>note('piano',pitch,t+k*.008,beat*(soft?1.9:.55),.31))
+    }
+    if(i===4||(!soft&&i===10)){
+      const sax=bar%2===0
+      note(sax?'alto':'trumpet',i===4?lead:high,t,beat*(soft?1.6:.64),sax?.36:.25)
+    }
+  }
   function schedule(t, i) {
     if (i === 15 && bar === fillBar) {
       atOutput(t, () => { fillBar = -1; fill.disabled = false; fill.textContent = 'Fill' })
     }
-    if (!soloTalking) scheduleKit(t,i)
+    if (!soloTalking) {scheduleKit(t,i);scheduleBand(t,i)}
     const playingBar = bar
     if (feel==='fast') scheduleHands(t,i)
-    const bpm = GROOVES[feel].bpm, level = intensity
     atOutput(t, function () {
-      if (i % 4 === 0) lightBeat(playingBar * 4 + i / 4, bpm, level)
       if (i === 0) byId('bar-count').textContent = 'Bar ' + String(playingBar+1).padStart(2,'0')
       beats.children[i].classList.add('on')
       beats.children[(i+15)%16].classList.remove('on')
       for (var c = 0; c < cells.length; c++) cells[c].classList.toggle('on', c === i)
+      if (i % 4 === 0 && !motion.classList.contains('paused')) {
+        kit.dispatchEvent(new CustomEvent('downbeat',{detail:{beat:playingBar*4+i/4,bpm:GROOVES[feel].bpm}}))
+        const deep = i % 8 ? .55 : 1
+        playBtn.animate([{boxShadow:'0 0 '+(40+50*deep)+'px '+8*deep+'px #ffa545'},{boxShadow:'0 0 34px 0 #ff9f3f80'}],{duration:480,easing:'ease-out'})
+        title.animate([{filter:'drop-shadow(0 0 '+26*deep+'px #ff9d3fb0)'},{filter:'drop-shadow(0 0 14px #ff9d3f40)'}],{duration:620,easing:'ease-out'})
+      }
     })
   }
   function scheduleKit(t,i) {
+    for (const [name, strength] of kitHits(bar, i)) strike(name, t, strength)
+    // The sticks hear of a stroke three steps early, so there is time to lift and reach.
+    const ahead = i + 3, when = t + stepsAhead(3)
+    for (const [name, strength] of kitHits(bar + (ahead > 15 ? 1 : 0), ahead % 16)) announce(name, when, strength)
+  }
+  const stepsAhead = steps => steps * 15 / GROOVES[feel].bpm
+  function announce(name, t, strength) {
+    if (name === 'kick') return
+    const when = performance.now() + 1000 * (t - ctx.currentTime + (ctx.outputLatency || 0))
+    kit.dispatchEvent(new CustomEvent('swing', { detail: { name: name === 'open' ? 'hat' : name, when, strength } }))
+  }
+  /** What the kit plays on one step of one bar. */
+  function kitHits(bar, i) {
+    const hits = []
+    const strike = (name, _, strength) => hits.push([name, strength])
+    const t = 0
     var p = tier()
     var hit = function (row) {
       var c = row.charAt(i)
@@ -548,6 +486,7 @@
       else if (hit(p.hat)) strike(intensity >= 4 ? 'ride' : 'hat', t, hit(p.hat) * lift)
     }
     if (i === 0 && bar % 4 === 0) strike(bar % 8 ? 'splash' : 'crash', t, p.crash ? 1 : 0.53)
+    return hits
   }
 
   function tick() {
@@ -583,7 +522,6 @@
   /** Stop at once: like Levora's Panic, every sounding voice is cut. */
   function stop() {
     soloTalking=false
-    resetLights()
     for(const voice of handVoices) voice.stop(ctx.currentTime+.023)
     handVoices.clear()
     cues.forEach(id => clearTimeout(id))
@@ -612,10 +550,12 @@
     if (timer) stop()
     else start()
   })
-  document.getElementById('demo-panic').addEventListener('click', stop)
   function setLevel(n) {
     intensity = Math.max(1, Math.min(5, n))
-    levelEl.textContent = 'Intensity ' + intensity
+    energyBars.forEach((bar,i) => {
+      bar.classList.toggle('lit',i < intensity)
+      bar.setAttribute('aria-pressed',String(i + 1 === intensity))
+    })
     byId('status').textContent = timer ? 'Playing' : 'Ready'
     byId('stage-level').textContent = intensity + ' / 5'
     Array.from(byId('energy').children).forEach((cell,i)=>cell.classList.toggle('lit',i<intensity))
@@ -623,12 +563,6 @@
     byId('stage-build').disabled = intensity === 5
     byId('stage-down').disabled = intensity === 1
   }
-  document.getElementById('demo-up').addEventListener('click', function () {
-    setLevel(intensity + 1)
-  })
-  document.getElementById('demo-down').addEventListener('click', function () {
-    setLevel(intensity - 1)
-  })
   function showPlaying(on) {
     refreshMix()
     root.classList.toggle('playing',on)

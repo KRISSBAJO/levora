@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Play · Levora</title>
+    <meta name="description" content="Play Levora's bass, grand piano, organ and African percussion in your browser." />
+    <meta name="theme-color" content="#080708" />
+    <link rel="icon" href="assets/favicon.png" />
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="play.css" />
+    <script type="module" src="play.js"></script>
+  </head>
+  <body class="room">
+    <div class="wash" aria-hidden="true"></div>
+    <header class="top">
+      <a class="home" href="./#band" aria-label="Back to Levora"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Levora</span></a>
+      <nav class="picker" aria-label="Instruments"></nav>
+      <button class="along" type="button" aria-pressed="false"><i aria-hidden="true"></i><span>Play with the band</span></button>
+    </header>
+    <main>
+      <div class="shot" aria-hidden="true"><i></i></div>
+      <div class="name">
+        <h1></h1>
+        <p id="now" aria-live="off"></p>
+      </div>
+      <div class="sounds" role="group" aria-label="Sound"></div>
+      <div class="extras"></div>
+      <a class="credit" href="credits.html">Sound credits</a>
+    </main>
+    <section class="surface" aria-label="Instrument"></section>
+    <canvas class="embers" aria-hidden="true"></canvas>
+  </body>
+</html>
