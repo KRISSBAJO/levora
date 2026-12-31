@@ -186,11 +186,13 @@ describe('the stage show',()=>{
     try{
       let hit!:(id:string|null,delay:number,strength:number)=>void
       const strike=vi.fn(),silence=vi.fn(),off=vi.fn()
-      const stop=followKit({onDrumHit:((l:typeof hit)=>{hit=l;return off}) as never},strike,silence)
+      const ahead=vi.fn()
+      const stop=followKit({onDrumHit:((l:typeof hit)=>{hit=l;return off}) as never},strike,silence,ahead)
       hit('kick',100,.8);hit('hatOpen',100,.5);hit('clickHigh',0,1)
       expect(strike).not.toHaveBeenCalled()
+      expect(ahead.mock.calls).toEqual([['kick',100],['hat',100]])
       vi.advanceTimersByTime(100)
-      expect(strike.mock.calls).toEqual([['kick',.8],['hat',.5]])
+      expect(strike.mock.calls).toEqual([['kick',.8,false],['hat',.5,true]])
       hit('snare',100,1);hit(null,0,0)
       vi.advanceTimersByTime(500)
       expect(strike).toHaveBeenCalledTimes(2);expect(silence).toHaveBeenCalledOnce()
@@ -199,8 +201,8 @@ describe('the stage show',()=>{
   })
 
   it('never builds the kit on the main thread, where it would cost the band beats',()=>{
-    expect(readFileSync('src/renderer/src/live/StageShow.tsx','utf8')).not.toMatch(/kitScene/)
-    expect(readFileSync('src/renderer/src/live/kit.worker.ts','utf8')).toMatch(/kitScene/)
+    expect(readFileSync('src/renderer/src/live/StageShow.tsx','utf8')).not.toMatch(/kitScene|prismStage/)
+    expect(readFileSync('src/renderer/src/live/kit.worker.ts','utf8')).toMatch(/prismStage/)
   })
 
   it('follows the feel, and can be changed or switched off for good without stopping the band',async()=>{

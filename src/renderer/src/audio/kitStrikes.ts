@@ -14,8 +14,12 @@ const pieces: Record<string,string> = {
 /** The 3D piece a drum belongs to, if the kit shows it. */
 export const pieceOf = (id: InstrumentId): string | undefined => pieces[id]
 
-/** Reports each drum the moment it is heard, not when it was scheduled. Panic and Stop cancel what is waiting. */
-export function followKit(engine: Pick<AudioEngine,'onDrumHit'>, strike: (piece: string, strength: number) => void, silence: () => void): () => void {
+/**
+ * Reports each drum the moment it is heard, not when it was scheduled. Panic and Stop cancel
+ * what is waiting. `ahead` hears of it early, so a stick can be on its way.
+ */
+export function followKit(engine: Pick<AudioEngine,'onDrumHit'>, strike: (piece: string, strength: number, open: boolean) => void, silence: () => void,
+  ahead?: (piece: string, delay: number) => void): () => void {
   const pending = new Set<number>()
   const clear = () => {
     pending.forEach(id => window.clearTimeout(id))
@@ -26,7 +30,8 @@ export function followKit(engine: Pick<AudioEngine,'onDrumHit'>, strike: (piece:
     if (!id) return clear()
     const piece = pieces[id]
     if (!piece) return
-    const timer = window.setTimeout(() => { pending.delete(timer); strike(piece, strength) }, delay)
+    ahead?.(piece, delay)
+    const timer = window.setTimeout(() => { pending.delete(timer); strike(piece, strength, id === 'hatOpen') }, delay)
     pending.add(timer)
   })
   return () => { release(); clear() }

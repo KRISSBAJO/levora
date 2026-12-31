@@ -17,6 +17,12 @@ export const CHANNELS = [
   { id: 'keys', name: 'Keys', instruments: [] },
   /** The virtual organist, after its rotary speaker. */
   { id: 'organ', name: 'Organ', instruments: [] },
+  /** The guitar played in the Guitar Studio. */
+  { id: 'guitar', name: 'Guitar', instruments: [] },
+  /** The saxophones of the Sax Studio. */
+  { id: 'sax', name: 'Sax', instruments: [] },
+  /** The trumpets of the Trumpet Studio. */
+  { id: 'trumpet', name: 'Trumpet', instruments: [] },
   /** The virtual percussionist's hand drums (the kit's own shaker and tambourine stay on Percussion). */
   { id: 'hand', name: 'Hand drums', instruments: [] }
 ] as const satisfies ReadonlyArray<{ id: string; name: string; instruments: readonly InstrumentId[] }>
@@ -187,6 +193,9 @@ export function defaultMixer(): MixerSettings {
       bass: ch({ volume: -2, eq: { low: 2, mid: -1, midFreq: 700, high: 0 }, comp: { on: true, threshold: -20, ratio: 4 }, reverb: 0.02 }),
       keys: ch({ volume: -4, pan: -0.1, eq: { low: -3, mid: 0, midFreq: 1000, high: 1 }, reverb: 0.3 }),
       organ: ch({ volume: -5, pan: 0.15, eq: { low: -2, mid: 1, midFreq: 900, high: 0 }, reverb: 0.22 }),
+      guitar: ch({ volume: -3, eq: { low: -1, mid: 0, midFreq: 1000, high: 0 }, reverb: 0.1 }),
+      sax: ch({ volume: -4, eq: { low: -1, mid: 0, midFreq: 1000, high: 0 }, reverb: 0.1 }),
+      trumpet: ch({ volume: -4, eq: { low: -1, mid: 0, midFreq: 1200, high: 0 }, reverb: 0.1 }),
       hand: ch({ volume: -4, eq: { low: -1, mid: 0, midFreq: 1000, high: 1 }, reverb: 0.15 })
     },
     reverb: { size: 1.8, tone: 6000, level: 0.6 },

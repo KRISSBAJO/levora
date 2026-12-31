@@ -22,3 +22,6 @@ src/renderer/public/models/*.wasm
 
 # Built by scripts/listening-model/build.py
 src/renderer/public/models/listen-tokens.json
+
+# Songs a church fills in: their words are not ours to share.
+my-songs/

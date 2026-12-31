@@ -8,6 +8,7 @@ import { SettingsProvider } from '../../src/renderer/src/settings/SettingsContex
 import { PerformanceProvider } from '../../src/renderer/src/audio/PerformanceContext'
 import { NAV_ITEMS } from '../../src/renderer/src/navigation'
 
+const ORDER = ['drum-studio', 'keys-studio', 'guitar-studio', 'sax-studio', 'trumpet-studio', 'ai-studio']
 const navButton = async (name: string) =>
   within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name })
 
@@ -33,10 +34,25 @@ describe('App shell', () => {
   it('shows every navigation destination from the roadmap', async () => {
     renderApp()
     const nav = await screen.findByRole('navigation', { name: 'Main' })
-    for (const item of NAV_ITEMS) {
+    for (const item of NAV_ITEMS.filter((n) => !n.inside)) {
       expect(within(nav).getByRole('button', { name: item.label })).toBeInTheDocument()
     }
     expect(screen.getByRole('heading', { name: 'Welcome to Levora' })).toBeInTheDocument()
+  })
+
+  it('keeps every studio on one page, one tap away', async () => {
+    renderApp()
+    await userEvent.click(await navButton('Studios'))
+    expect(window.location.hash).toBe('#/studios')
+    const page = within(screen.getByRole('navigation', { name: 'Studios' }))
+    expect(page.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(NAV_ITEMS.filter((n) => n.inside === 'studios').sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id)).map((n) => n.label))
+    await userEvent.click(page.getByRole('button', { name: 'Drum Studio' }))
+    expect(window.location.hash).toBe('#/drum-studio')
+    // The menu still shows where you are, and leads back.
+    const menu = await navButton('Studios')
+    expect(menu).toHaveAttribute('aria-current', 'page')
+    await userEvent.click(menu)
+    expect(screen.getByRole('heading', { name: 'Studios', level: 1 })).toBeInTheDocument()
   })
 
   it('opens the Marketplace', async () => {
@@ -47,9 +63,9 @@ describe('App shell', () => {
     expect(window.location.hash).toBe('#/marketplace')
   })
 
-  it('opens Studio, cues a section and keeps the transport on Home', async () => {
+  it('opens Rehearse, cues a section and keeps the transport on Home', async () => {
     renderApp()
-    await userEvent.click(await navButton('Studio'))
+    await userEvent.click(await navButton('Rehearse'))
     const bridge = await screen.findByRole('button', { name: /^Bridge/ })
     await userEvent.click(bridge)
     expect(bridge).toHaveAttribute('aria-current', 'step')
@@ -61,13 +77,10 @@ describe('App shell', () => {
     expect(tempo()).toBeInTheDocument()
   })
 
-  it('keeps the drum kit in view and picks a groove and a player in the Studio', async () => {
+  it('keeps the drum kit in view and picks a groove and a player in Rehearse', async () => {
     renderApp()
-    await userEvent.click(await navButton('Studio'))
-    const kit = await screen.findByRole('button', {name:'Show the drum kit'})
-    expect(kit).toHaveAttribute('aria-pressed', 'true')
-    await userEvent.click(kit)
-    expect(kit).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(await navButton('Rehearse'))
+    expect(await screen.findByLabelText('Play drums with keys 1 to 9, rotate with arrow keys')).toBeInTheDocument()
     const list = () => within(screen.getByRole('list', {name:'Free play groove'}))
     const other = list().getAllByRole('button', {pressed:false}).find(b => /BPM/.test(b.textContent!))!
     const name = other.textContent!

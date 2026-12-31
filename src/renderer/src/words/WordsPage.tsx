@@ -43,6 +43,9 @@ export function WordsPage({ active, onLive }: { active: boolean; onLive(on: bool
   })
   const [panel, setPanel] = useState<'songs' | 'look' | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
+  const [praise, setPraise] = useState(false)
+  /** The words being added are for the list of songs, not for today: go back there after. */
+  const [filling, setFilling] = useState(false)
   const [look, setLook] = useState<Look>(readLook)
   const [screen, setScreen] = useState<{ state: ProjectorState; note: string }>({ state: 'off', note: '' })
   const [monitors, setMonitors] = useState<{ id: number; name: string; operator: boolean }[]>([])
@@ -171,9 +174,14 @@ export function WordsPage({ active, onLive }: { active: boolean; onLive(on: bool
   }, [place, open, active])
 
   if (editing !== null) {
+    const done = (): void => {
+      setEditing(null)
+      setFilling(false)
+      if (filling) setPanel('songs')
+    }
     return (
-      <SheetEditor sheet={sheets.get(editing) ?? null} title={editing} look={look} onClose={() => setEditing(null)}
-        onSaved={(title) => { setVersion((v) => v + 1); renamed(editing || title, title); setEditing(null) }}
+      <SheetEditor sheet={sheets.get(editing) ?? null} title={editing} look={look} onClose={done}
+        onSaved={(title) => { setVersion((v) => v + 1); if (!filling) renamed(editing || title, title); done() }}
         onRemoved={() => { setVersion((v) => v + 1); if (!lib.songs.some((s) => s.title === editing)) drop(editing); setEditing(null) }} />
     )
   }
@@ -276,8 +284,8 @@ export function WordsPage({ active, onLive }: { active: boolean; onLive(on: bool
       </section>
 
       {panel === 'songs' && (
-        <SheetPicker sheets={[...sheets.values()]} today={today} setlists={lib.setlists} songs={lib.songs} onAdd={add} onDrop={drop}
-          onNew={(title) => { setPanel(null); setEditing(title) }} onChanged={() => setVersion((v) => v + 1)} onClose={() => setPanel(null)} />
+        <SheetPicker sheets={[...sheets.values()]} today={today} setlists={lib.setlists} songs={lib.songs} praise={praise} onPraise={setPraise} onAdd={add} onDrop={drop}
+          onNew={(title) => { setPanel(null); setEditing(title) }} onFill={(title) => { setPanel(null); setFilling(true); setEditing(title) }} onChanged={() => setVersion((v) => v + 1)} onSong={(s) => lib.save('song', s)} onClose={() => setPanel(null)} />
       )}
       {panel === 'look' && (
         <aside className="screen-dock words-look" aria-label="Look"><div className="projection-panel">

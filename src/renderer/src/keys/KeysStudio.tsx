@@ -14,6 +14,7 @@ import { beatMs, beatsPerBar } from '../live/stageLogic'
 import { useLiveState, usePerformance } from '../audio/PerformanceContext'
 import { BandIcon } from '../band/BandIcon'
 import { Icon } from '../components/Icon'
+import { Loader } from '../components/Loader'
 import { bridge } from '../bridge'
 import { useHardware } from '../hardware/HardwareContext'
 import type { RouteId } from '../navigation'
@@ -59,7 +60,7 @@ const SCENE_KEYS = ['c', 'v', 'b', 'n']
 
 export function KeysStudio({ onNavigate }: { onNavigate(id: RouteId): void }) {
   const perf = usePerformance()
-  return perf ? <Room perf={perf} onNavigate={onNavigate} /> : <p className="p-8">Opening Keys Studio…</p>
+  return perf ? <Room perf={perf} onNavigate={onNavigate} /> : <Loader what="Keys Studio" />
 }
 
 function Room({ perf, onNavigate }: { perf: NonNullable<ReturnType<typeof usePerformance>>; onNavigate(id: RouteId): void }) {
@@ -293,7 +294,8 @@ function Room({ perf, onNavigate }: { perf: NonNullable<ReturnType<typeof usePer
   flatsRef.current = flats
 
   // What Levora plays, lit as it is heard.
-  useEffect(() => {
+  // In place before the first key can be pressed, so Panic lets go of every one.
+  useLayoutEffect(() => {
     const timers = new Set<number>()
     const later = (ms: number, act: () => void): void => {
       const t = window.setTimeout(() => { timers.delete(t); act() }, ms)
@@ -628,7 +630,7 @@ function Room({ perf, onNavigate }: { perf: NonNullable<ReturnType<typeof usePer
   )
 }
 
-function Pad({ id, number, symbol, on, now, song, title, onPress, onLift }: {
+export function Pad({ id, number, symbol, on, now, song, title, onPress, onLift }: {
   id: string; number: string; symbol: string; on: boolean; now: boolean; song?: boolean; title: string; onPress(): void; onLift(): void
 }) {
   return (

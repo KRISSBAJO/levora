@@ -37,6 +37,8 @@ interface Strip {
   gate: GainNode
   reverbSend: GainNode
   delaySend: GainNode
+  /** A player's own share of the room, on top of what the mixer sends. */
+  room: GainNode
   meter: AnalyserNode
 }
 
@@ -81,6 +83,14 @@ export function reverbImpulse(ctx: BaseAudioContext, seconds: number): AudioBuff
   return buffer
 }
 
+const halls = new WeakMap<BaseAudioContext, AudioBuffer>()
+/** The hall the hand-played instruments bring along, worked out once. */
+export function hallImpulse(ctx: BaseAudioContext): AudioBuffer {
+  let hall = halls.get(ctx)
+  if (!hall) halls.set(ctx, (hall = reverbImpulse(ctx, 3.2)))
+  return hall
+}
+
 /**
  * The mixer inside the audio context.
  *
@@ -99,6 +109,8 @@ export class MixerGraph {
   private clickMeter: AnalyserNode
   private clickToMain: GainNode
   readonly master: GainNode
+  /** What the house hears, for recording: it stays joined however the outputs are set. */
+  readonly tape: GainNode
   private limiter: DynamicsCompressorNode
   private main: GainNode
   private mainMeters: [AnalyserNode, AnalyserNode]
@@ -175,6 +187,8 @@ export class MixerGraph {
       return x-Math.sign(x)*excess*excess/.3
     })
     this.master.connect(this.limiter).connect(safety).connect(this.main)
+    this.tape = gain(dbToGain(-3))
+    safety.connect(this.tape)
     this.mainMeters = [analyser(), analyser()]
 
     // Effects.
@@ -211,6 +225,7 @@ export class MixerGraph {
         gate: gain(),
         reverbSend: gain(0),
         delaySend: gain(0),
+        room: gain(0),
         meter: analyser()
       }
       s.comp.attack.value = 0.005
@@ -226,6 +241,7 @@ export class MixerGraph {
       s.gate.connect(s.meter)
       s.reverbSend.connect(this.reverbIn)
       s.delaySend.connect(this.delayIn)
+      s.room.connect(this.reverbIn)
       strips[id] = s
     }
     this.strips = strips
@@ -367,6 +383,13 @@ export class MixerGraph {
     set(this.delayReturn.gain, m.delay.level)
     this.limiter.threshold.setValueAtTime(m.ceiling, t)
     set(this.clickGate.gain, m.clickMute ? 0 : 1)
+  }
+
+  /** How much of a channel a player puts in the room the whole band shares. */
+  shareRoom(id: ChannelId, amount: number): void {
+    const s = this.strips[id]
+    this.use(s.gate, s.room, amount > 0)
+    s.room.gain.setTargetAtTime(amount, this.ctx.currentTime, SMOOTH)
   }
 
   setTempo(bpm: number): void {

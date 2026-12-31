@@ -16,6 +16,7 @@ import { StatusBar } from './components/StatusBar'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { findRoute, type RouteId } from './navigation'
 import { Home } from './pages/Home'
+import { Studios } from './pages/Studios'
 import { Planned } from './pages/Planned'
 import { Settings } from './pages/Settings'
 import { LiveStage, type StageAsk } from './live/LiveStage'
@@ -28,6 +29,10 @@ import { useStageTransport } from './audio/PerformanceContext'
 import { WordsPage } from './words/WordsPage'
 import { DrumStudio } from './drum/DrumStudio'
 import { KeysStudio } from './keys/KeysStudio'
+import { GuitarStudio } from './guitar/GuitarStudio'
+import { usePerformance } from './audio/PerformanceContext'
+import { SaxStudio } from './sax/SaxStudio'
+import { TrumpetStudio } from './sax/TrumpetStudio'
 import { GrooveLibrary } from './groove/GrooveLibrary'
 import { PatternEditor } from './groove/PatternEditor'
 import { MarketPage } from './market/MarketPage'
@@ -49,6 +54,8 @@ export function App() {
   // the screen stays up and the lyrics keep following the band.
   const [screenLive, setScreenLive] = useState(false)
   const onStage = route === 'live-stage'
+  const guests = usePerformance()?.guests
+  useEffect(() => guests?.enter(route), [guests, route])
   // Words Only holds the projector the same way.
   const [wordsLive, setWordsLive] = useState(false)
   const onWords = route === 'words'
@@ -133,6 +140,8 @@ export function App() {
         <ErrorBoundary area={item.label} resetKey={route}>
           {route === 'account'? <Account/> : route === 'home' ? (
             <Home onNavigate={navigate} onCheck={() => setChecking(true)} />
+          ) : route === 'studios' ? (
+            <Studios onNavigate={navigate} />
           ) : route === 'studio' ? (
             <Studio onNavigate={navigate} />
           ) : route === 'ai-assistant' ? (
@@ -159,6 +168,12 @@ export function App() {
             <DrumStudio />
           ) : route === 'keys-studio' ? (
             <KeysStudio onNavigate={navigate} />
+          ) : route === 'guitar-studio' ? (
+            <GuitarStudio onNavigate={navigate} />
+          ) : route === 'sax-studio' ? (
+            <SaxStudio onNavigate={navigate} />
+          ) : route === 'trumpet-studio' ? (
+            <TrumpetStudio onNavigate={navigate} />
           ) : route === 'my-library' ? (
             <MyLibrary onNavigate={navigate} />
           ) : route === 'settings' ? (

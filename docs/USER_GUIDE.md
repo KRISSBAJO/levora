@@ -15,8 +15,11 @@ Levora is a virtual worship drummer and band. This guide is also in the app: pre
 - [Songs and services](#songs-and-services)
 - [Grooves and patterns](#grooves-and-patterns)
 - [The Marketplace](#the-marketplace)
-- [Studio](#studio)
+- [Rehearse](#rehearse)
 - [Playing the keys](#playing-the-keys)
+- [Playing guitar](#playing-guitar)
+- [Playing saxophone](#playing-saxophone)
+- [Playing trumpet](#playing-trumpet)
 - [Drum kits and sounds](#drum-kits-and-sounds)
 - [AI Studio](#ai-studio)
 - [Beat & Band](#beat-band)
@@ -230,7 +233,11 @@ It knows English best. Try songs in other languages at rehearsal first. The soun
 
 ### Add a song
 
-Add songs › New song. Paste the words: two lines make a slide, and an empty line starts a new one. Put names such as [Verse 1] and [Chorus] on their own line. To sing the chorus again, type [Chorus] with nothing under it. "Text files" adds many songs at once, one song in each .txt file.
+Add songs › New song. Paste the words: two lines make a slide, and an empty line starts a new one. Put names such as [Verse 1] and [Chorus] on their own line. To sing the chorus again, type [Chorus] with nothing under it. "Upload songs" reads a Word document (.docx) with one song or many: Levora takes the lines in colour, bold, larger or capital letters as titles, writes out lines marked (x2), and shows you the songs before it saves them. It also takes text files: one song in each .txt file, or many in one file with a line such as === Song title === above each. Titles with nothing under them are skipped, so you can fill the file in over time and upload it again.
+
+Chord books: "Upload songs" also reads a PDF with chords written above the words, even a whole book in two columns. Tick the songs you sing, check them and save. The words come to Words Only; the chords go to the band as songs in Setlists, and to the stage's screen with the words. Each song is set up with its own speed, drums and band: Levora knows how about 200 well-loved songs usually go, and guesses for the others from their words. Change it with "Sound" and the tempo, set how long each chord lasts, and open "Bars for the band" to correct single bars. The chorus comes back after each verse, and the band grows through the song. A chord book has no tune in it: the band plays under your singers, not the melody. Verses without chords of their own borrow them from the first verse. Rehearse a song before you play it in a service. A PDF that is only pictures of pages cannot be read.
+
+Add songs › Praise songs lists 40 African praise songs by title. They come without words, because the words belong to their writers. Tap one and paste the words your church may use. They stay on this computer, and Levora can then show the song and listen for it.
 
 > **Tip:** Words are kept on this computer and work without internet. They are part of a full backup (Settings), which is also how to move them to another computer.
 
@@ -331,20 +338,35 @@ Remove takes a pack away. Any kit or groove you have changed stays. The packs ar
 
 Recordings in your kits and keys sounds go with the pack; a sound with a microphone on it holds one. Only share recordings you made or have permission to pass on.
 
-## Studio
+## Rehearse
 
-_Rehearse with the drummer and the band, with the whole song in view._
+_Play with the whole band on one stage, record it and listen back._
 
-### Rehearse
+### Play with the band
 
 1. Choose Free play, a song or a service at the top.
-2. In free play, tap Worship or Praise, then tap a groove. The star keeps a groove at the top of the list.
-3. Press the big Play button at the foot of the screen, or Count in for a bar of clicks first.
-4. Tap a part of the song to go there. Tap a player to add them or rest them.
+2. In free play, tap Worship or Praise, then tap a groove. The star keeps a groove at the front of the row.
+3. If the stage says "Give the band chords", tap it, then tap a key and a set of chords. Bass, keys, organ and guitar have nothing to play until they have chords.
+4. Press the big Play button at the foot of the screen, or Count in for a bar of clicks first.
+5. Tap an instrument on the stage to add it or rest it. Those in the light are in the band.
 
-The arrows beside the bars build the music up or bring it down. Fill and Ending come in at the next good moment. A song or service brings its own grooves and chords; choose Play freely to pick your own.
+Each instrument moves with the notes you hear. The large letter at the top is the chord being played now, and the lines of lights at the foot of the stage show the drums in this bar. Tap a drum to hear it, or drag the kit to turn it.
 
-Tap a drum to hear it, or drag the kit to turn it. The drum button at the top of the picture hides the kit, and the gear changes its sounds. The four lines of lights show the cymbals, snare, kick and other drums in the bar you are hearing.
+Tap a part of the song to go there. The arrows beside the bars build the music up or bring it down. Fill and Ending come in at the next good moment. A song or service brings its own grooves.
+
+### Guitar, sax and trumpet
+
+These three join the band here, with the sound you last chose in their own studios. The guitar keeps the rhythm. The horns leave the verses to the singers, take turns answering, and come together for a big chorus. Sax solo and Trumpet solo put one of them in front; tap again to go back. Horn hit makes them shout on the next beat.
+
+> **Tip:** They are for rehearsal only. When you open the Live Stage they leave, so they never play in a service.
+
+### Record and listen back
+
+1. Press Record on the stage. It records what the house hears, without the click and without any microphone.
+2. Press it again to stop, or stop the band and the recording ends by itself after the last chord.
+3. Tap the headphones to listen back. Tap the picture of the sound to jump to a place, tap the name to change it, or save the recording as a file for a phone.
+
+Recordings stay on this computer, up to 20 minutes each. They are not part of a backup, so save the ones you want to keep as files. Recordings longer than 12 minutes are saved as WebM files, which some phones cannot play.
 
 ## Playing the keys
 
@@ -435,13 +457,97 @@ Press Play and the keys light up in green as the band plays them. Your own notes
 
 Plug in a MIDI keyboard and tap "Connect a keyboard". While Keys Studio is open it plays the keys, with its wheels, sustain pedal and expression pedal, and its first four program buttons change the scene; on other screens it goes back to playing the drums. Its drum pads stay drums all the time, as long as they send on another channel than the keys: Drum Studio › Pads finds out for you. Controls you mapped still work, and Panic silences your playing too. When the keyboard's name tells its size, as with an MPK mini, an amber line under the piano shows which keys it is on. Press its octave buttons, play a note, and the line moves there.
 
+## Playing guitar
+
+_Play electric, acoustic and nylon guitar, with pedals, a capo and strumming._
+
+### Guitar Studio
+
+1. Choose Electric, Acoustic or Nylon, then one of its sounds under the neck.
+2. Tap a chord (keys 1 to 8). Levora puts the fingers on the neck, the way a guitarist holds it.
+3. Swipe across the strings on the body to strum it yourself, or press ↓ and ↑. Near the bridge the strings are muted.
+4. Or choose a strumming, such as Worship, Finger picking or Highlife. Tap a chord and Levora strums it, in time with the band or at the stage tempo.
+
+Follow appears when the song has chords for the band: tap it once and your chords change with the song. With Hold on, a chord goes on until you tap the next one. Space silences the guitar.
+
+### Solos
+
+1. Tap a string on the neck to play that note. Slide along the string to slide the note, or push it up or down to bend it.
+2. Turn on Safe notes to see the notes that always fit the key. The orange ones are home.
+3. The letters A to L play safe notes from the computer keyboard.
+
+A MIDI keyboard plays the guitar too while this screen is open, with its bend wheel and sustain pedal.
+
+### Pedals, knobs and capo
+
+1. Press the switch on a pedal to turn it on, and drag its knob for more or less. Echo keeps time with the song.
+2. Swell makes every note fade in, for soft moments.
+3. On the electric, drag Gain and Tone on the body itself, and tap the pickup switch: warm, both, or bright.
+4. Press + beside No capo to move the capo up. When another place makes the chords of your key easier, an Easy button shows it.
+
+The guitar has its own Guitar channel in the Mixer. The guitar played by the band itself is separate, and guitar parts cannot be recorded yet.
+
+## Playing saxophone
+
+_Play alto, tenor and soprano, ask Levora for a phrase, or let it take a solo._
+
+### Sax Studio
+
+1. Choose Alto, Tenor or Soprano, then one of its sounds under the horn.
+2. Touch the horn above one of the dots to play that note. The orange dots are home.
+3. Slide sideways to join the notes, as a player does in one breath. Move your finger up to blow harder, down for softer.
+4. The letters A to L play too. Hold Shift for a strong note, and press ↑ or ↓ while a note sounds for more or less breath. Space silences the saxophone.
+
+Safe notes shows only the notes that fit your key, and the key follows the song. Turn it off to have every note. A MIDI keyboard plays the saxophone too, with its bend and vibrato wheels; a breath controller or expression pedal is your breath.
+
+### Levora plays
+
+1. Tap Answer, Rise, Fall, Swell, Run, Riff, Shout or Ending (keys 1 to 8). Levora plays that phrase in your key, in time with the band.
+2. Choose a style for it: Worship, Smooth, Gospel, Highlife or Praise.
+3. Tap Solo (key 0) and Levora goes on by itself, following the chords of the song, until you tap it again or play a note yourself.
+
+With two or three saxophones, the others join in harmony under every note, yours and Levora's.
+
+### Pedals and knobs
+
+Press the switch on Vibrato, Growl, Echo or Reverb to turn it on, and drag its knob for more or less. Tone goes from warm to bright. The saxophone has its own Sax channel in the Mixer. Its parts cannot be recorded yet.
+
+## Playing trumpet
+
+_Play it open or muted, ask Levora for a phrase, or let it take a solo._
+
+### Trumpet Studio
+
+1. Choose Open, Straight mute or Harmon mute, or tap the bell to change it. Then choose one of its sounds under the trumpet.
+2. Touch the trumpet above one of the dots to play that note. The orange dots are home, and the valves go down as a player presses them.
+3. Slide sideways to join the notes in one breath. Move your finger up to blow harder, down for softer.
+4. The letters A to L play too. Hold Shift for a strong note, and press ↑ or ↓ while a note sounds for more or less breath. Space silences the trumpet.
+
+Safe notes shows only the notes that fit your key, and the key follows the song. A MIDI keyboard plays the trumpet too, with its bend and vibrato wheels; a breath controller or expression pedal is your breath.
+
+### Levora plays
+
+1. Tap Answer, Rise, Fall, Swell, Fanfare, Riff, Shout or Ending (keys 1 to 8). Levora plays that phrase in your key, in time with the band.
+2. Choose a style for it: Worship, Smooth, Gospel, Highlife or Praise.
+3. Tap Solo (key 0) and Levora goes on by itself, following the chords of the song, until you tap it again or play a note yourself.
+
+With two or three trumpets, the others join in harmony under every note, yours and Levora's.
+
+### Pedals and knobs
+
+Wah moves a rubber cup over the bell with every note, so it opens like a voice. Vibrato, Echo and Reverb have a switch and a knob too, and Tone goes from warm to bright. The trumpet has its own Trumpet channel in the Mixer. Its parts cannot be recorded yet.
+
 ## Drum kits and sounds
 
 _Play and tune the kit, load your own WAV samples, and share kits._
 
+### Finding the studios
+
+Press Studios in the menu, then a picture: Drum Studio, Keys Studio, Guitar Studio, Sax Studio, Trumpet Studio or AI Studio. Press Studios again to go back and choose another.
+
 ### Drum Studio
 
-Tap a drum on the kit, or one of the 16 pictures under it, to hear it and choose it. The letter on each picture plays it from the keyboard. Soft, Medium and Hard let you hear the drum at each strength. Under Shape, set its pitch, loudness, side (left or right) and ring. The arrow beside a setting puts it back. The kit you choose here is the one your band plays.
+Tap a drum on the kit, or one of the 16 pictures under it, to hear it and choose it. The letter on each picture plays it from the keyboard. Soft, Medium and Hard let you hear the drum at each strength. Under Shape, set its pitch, loudness, side (left or right) and ring. The arrow beside a setting puts it back. The kit you choose here is the one your band plays. "Wooden kit" and "Glass kit", in the corner of the picture, change how it looks, not how it sounds.
 
 ### Real drum pads
 

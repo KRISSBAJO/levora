@@ -15,6 +15,7 @@ import type { OutputDevice } from '../audio/engine'
 import { BandIcon } from '../band/BandIcon'
 import { bridge } from '../bridge'
 import { Icon, type IconName } from '../components/Icon'
+import { Loader } from '../components/Loader'
 import { errorMessage } from '../ipcError'
 import { coverArt } from '../market/coverArt'
 import { useRemote } from '../remote/RemoteContext'
@@ -49,7 +50,7 @@ export function Settings() {
     return bridge.onUpdateStatus(setUpdate)
   }, [])
 
-  if (!settings) return <p className="p-10 text-muted">Loading settings…</p>
+  if (!settings) return <Loader what="Settings" />
 
   const connected = phones?.devices.filter((d) => d.connected).length ?? 0
   const line: Record<Tab, string> = {

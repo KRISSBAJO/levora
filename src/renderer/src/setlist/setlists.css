@@ -23,6 +23,7 @@
 .sl-cards b,.sl-cards em{position:absolute;top:13px;right:14px;padding:3px 11px;border-radius:99px;background:#0009;font:700 13px/1.5 inherit;font-style:normal;font-size:13px;font-weight:750}
 .sl-cards em{right:auto;left:14px;background:var(--ok);color:#04140d}
 .sl-cards [data-stage]{box-shadow:0 0 0 3px var(--ok)}.sl-cards [aria-current]{box-shadow:0 0 0 3px var(--accent)}
+.cb-tile{position:relative;cursor:pointer}.cb-tile input{position:absolute;inset:0;opacity:0;cursor:pointer}.cb-tile:focus-within{outline:3px solid var(--accent)}
 .sl-cards [data-new]{flex-direction:column;align-items:flex-start;justify-content:space-between;color:var(--accent);border:2px dashed var(--line-strong)}.sl-cards [data-new]::before{display:none}.sl-cards [data-new] strong{color:var(--text)}
 
 .sl-hero{position:relative;isolation:isolate;overflow:hidden;min-height:236px;border-radius:26px;padding:22px clamp(18px,2.6vw,34px);display:flex;flex-direction:column;justify-content:flex-end;color:#fff}

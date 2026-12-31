@@ -27,6 +27,7 @@ interface Props {
 
 export function Sidebar({ active, expanded, onNavigate, onToggle }: Props) {
   const perf = usePerformance()
+  const lit = NAV_ITEMS.find((n) => n.id === active)?.inside ?? active
   const groups = Object.keys(NAV_GROUPS) as NavItem['group'][]
   return (
     <nav
@@ -59,12 +60,12 @@ export function Sidebar({ active, expanded, onNavigate, onToggle }: Props) {
               <div className="mx-2 mb-2 border-t border-line" />
             )}
             <div className="flex flex-col gap-px">
-              {NAV_ITEMS.filter((n) => n.group === group).map((item) => (
+              {NAV_ITEMS.filter((n) => n.group === group && !n.inside).map((item) => (
                 <NavButton
                   key={item.id}
                   icon={item.icon}
                   label={item.label}
-                  active={item.id === active}
+                  active={item.id === lit}
                   expanded={expanded}
                   onClick={() => onNavigate(item.id)}
                 >

@@ -273,7 +273,7 @@ describe('Keys Studio', () => {
     await open({ ...plain, tune: 20 })
     const tuning = screen.getByRole('slider', { name: 'Tuning' })
     expect(tuning).toHaveAttribute('aria-valuetext', 'A 445')
-    expect(bend).toHaveBeenLastCalledWith(0.2)
+    await waitFor(() => expect(bend).toHaveBeenLastCalledWith(0.2))
     fireEvent.keyDown(tuning, { key: 'ArrowUp' })
     expect(bend).toHaveBeenLastCalledWith(0.21)
     fireEvent.doubleClick(tuning)
@@ -340,6 +340,8 @@ describe('Keys Studio', () => {
     await open()
     expect(screen.queryByRole('switch', { name: /^Scenes just for/ })).toBeNull()
     const { controller } = (window as unknown as { __levora: { controller: PerformanceController } }).__levora
+    // The app sets out its own (empty) service first; a song put on before that would be taken off.
+    await waitFor(() => expect(controller.getState().onward).not.toBeNull())
     const put = (title: string) => act(() => controller.dispatch({ type: 'load-song', song: { title, bpm: 100, timeSignature: '4/4', feel: 'worship', intensity: 3, autoEnding: false, sections: [{ name: 'Verse', bars: 4 }] } } as never))
     put('Song A')
     await userEvent.click(await screen.findByRole('switch', { name: 'Scenes just for Song A' }))

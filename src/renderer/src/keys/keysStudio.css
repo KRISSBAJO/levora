@@ -166,6 +166,7 @@
 .ks-stage{background:#0b0807}.ks-stage::before{display:none}
 .kb-plane{display:contents}
 .kb[data-view=waiting],.kb[data-view='3d']{display:block;padding:0!important}
+.kb[data-view=waiting] .kb-keys button{color:transparent!important}
 .kb-scene{position:absolute;inset:0;width:100%!important;height:100%!important;opacity:0;transition:opacity .5s}.kb[data-view='3d'] .kb-scene{opacity:1}
 .kb:not([data-view=flat])::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(#0b0807b8,#0b080752 17%,#0b080700 34%)}
 .kb:not([data-view=flat]) .kb-plane{display:block;position:absolute;left:0;top:0;transform-origin:0 0}

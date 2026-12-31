@@ -11,6 +11,11 @@ import { playBassNote, type BassNoteSpec } from './bassVoice'
 import { playKeysNote, type KeysNoteSpec, type KeysVoiceHandle } from './keysVoice'
 import { barsOf, madeStops } from '@shared/band/stops'
 import { playOrganNote, RotarySpeaker, type OrganNoteSpec } from './organVoice'
+import { GuitarRig, loadGuitar, type GuitarBank, type GuitarNote } from './guitarRig'
+import { SaxRig, loadSax, type SaxBank, type SaxNote } from './saxRig'
+import { SOUNDS as SAX_SOUNDS, isTrumpet, type SaxSetup, type WindId } from '@shared/band/sax'
+import { TRUMPET_SOUNDS } from '@shared/band/trumpet'
+import { SOUNDS as GUITAR_SOUNDS, type GuitarId, type GuitarSetup } from '@shared/band/guitar'
 import { HandRig, type HandBeat, type HandSettings, type LayerSetup } from './handRig'
 import { loadConcert, type ConcertBank } from './concertGrand'
 import { readyTake, type OwnSound, type ReadyTake } from './ownSound'
@@ -101,6 +106,16 @@ interface Voice {
 type SinkContext = AudioContext & { setSinkId?(id: string): Promise<void>; sinkId?: string }
 
 /** A full, warm registration that suits both hands. */
+
+/** A note as a picture of the band needs it: times in milliseconds, from now to when it is heard. */
+export interface BandNote { who: 'bass' | 'keys' | 'organ' | 'percussion' | 'guitar' | 'sax' | 'trumpet'; midi: number; velocity: number; delay: number; length: number }
+
+/** The horns played by hand, each on its own channel. */
+export type WindName = 'sax' | 'trumpet'
+/** `shared`: it plays in the band, in the band's room, rather than alone in its own. */
+interface WindSet { setup: SaxSetup; level: number; echo: number; shared?: boolean }
+/** The mixer's room comes back quieter than an instrument's own hall. */
+const inRoom = (reverb: { on: boolean; amount: number }, shared?: boolean): number => (shared && reverb.on ? Math.min(1, reverb.amount ** 1.4 * 1.3) : 0)
 
 /**
  * Levora's audio output.
@@ -306,7 +321,10 @@ export class AudioEngine {
   }
 
   private build(): void {
-    const ctx = new AudioContext({ latencyHint: this.latencyMode }) as SinkContext
+    // Twice the usual step: the same delay at the speakers, for about half the work of getting there.
+    // A full band is hundreds of small parts, and visiting each one is most of what it costs.
+    const wanted: AudioContextOptions & { renderSizeHint: number } = { latencyHint: this.latencyMode, renderSizeHint: 256 }
+    const ctx = new AudioContext(wanted) as SinkContext
     const graph = new MixerGraph(ctx, { master: this.masterVolume, click: this.clickVolume })
     graph.applyMixer(this.mixer)
     graph.applyRouting(this.routing)
@@ -322,6 +340,8 @@ export class AudioEngine {
     this.rotary = null
     this.pad = null
     this.rigs = {}
+    this.guitar = null
+    this.winds = {}
     this.lastClock = { audio: -1, wall: performance.now() }
 
     if (!this.bank.has(synthKey('kick'))) {
@@ -401,6 +421,12 @@ export class AudioEngine {
     }, 500)
   }
 
+  private strainWatchers = new Set<() => void>()
+  /** Called when the computer could not keep up with the sound, so pictures can give way. */
+  onStrain(listener: () => void): () => void {
+    this.strainWatchers.add(listener)
+    return () => this.strainWatchers.delete(listener)
+  }
   private gaps = { ctx: null as AudioContext | null, seen: 0, calm: 0, rest: 0 }
   /** When the sound card had to wait for sound, notes played by hand make room before it is heard again. */
   private watchSound(ctx: AudioContext): void {
@@ -411,6 +437,7 @@ export class AudioEngine {
     if (seen === undefined) return
     const g = this.gaps
     if (g.ctx === ctx && seen > g.seen) {
+      for (const l of this.strainWatchers) l()
       this.room.tighten()
       g.calm = 0
     } else if (++g.calm > 20) this.room.ease()
@@ -461,7 +488,55 @@ export class AudioEngine {
     const delay = Math.max(0, (time - this.ctx.currentTime + (this.ctx.outputLatency || 0)) * 1000)
     for (const l of this.keyWatchers) l({ midi, delay, length: duration * 1000, melody })
   }
+  private bandWatchers = new Set<(note: BandNote | null) => void>()
+  /** Reports each note of the band and its guests, for pictures that move with them; null when everything stops. */
+  onBandNote(listener: (note: BandNote | null) => void): () => void {
+    this.bandWatchers.add(listener)
+    return () => this.bandWatchers.delete(listener)
+  }
+  private showBand(who: BandNote['who'], midi: number, velocity: number, delay: number, length: number): void {
+    if (!this.ctx || !this.bandWatchers.size) return
+    const wait = Math.max(0, delay + (this.ctx.outputLatency || 0)) * 1000
+    for (const l of this.bandWatchers) l({ who, midi, velocity, delay: wait, length: length * 1000 })
+  }
+  private files = new Set<HTMLAudioElement>()
+  /** A recording ready to play into the house. Stop and Panic pause it. */
+  async hearFile(data: Blob): Promise<HTMLAudioElement | null> {
+    await this.ensureRunning(false)
+    const { ctx, graph } = this
+    if (!ctx || !graph || ctx.state === 'closed') return null
+    const el = new Audio(URL.createObjectURL(data))
+    // A fresh recording does not say how long it is until it has been read to its end.
+    await new Promise<void>((done, fail) => {
+      el.onerror = () => fail(Error('unreadable'))
+      el.onloadedmetadata = () => {
+        if (Number.isFinite(el.duration)) return done()
+        el.onseeked = () => { el.onseeked = () => { el.onseeked = null; done() }; el.currentTime = 0 }
+        el.currentTime = 1e7
+      }
+    })
+    ctx.createMediaElementSource(el).connect(graph.master)
+    for (const old of this.files) if (old.ended || !old.src) this.files.delete(old)
+    this.files.add(el)
+    return el
+  }
+  /** The finished sound as a line to record from. */
+  tape(): { stream: MediaStream; level(): number; alive(): boolean; close(): void } | null {
+    const { ctx, graph } = this
+    if (!ctx || !graph || ctx.state === 'closed') return null
+    const out = ctx.createMediaStreamDestination(), meter = ctx.createAnalyser(), heard = new Float32Array(2048)
+    graph.tape.connect(out)
+    graph.tape.connect(meter)
+    return {
+      stream: out.stream,
+      level: () => { meter.getFloatTimeDomainData(heard); return heard.reduce((m, v) => Math.max(m, Math.abs(v)), 0) },
+      alive: () => this.ctx === ctx,
+      close: () => { try { graph.tape.disconnect(out); graph.tape.disconnect(meter) } catch { /* the device has changed */ } }
+    }
+  }
   private keysStopped(): void {
+    for (const l of this.bandWatchers) l(null)
+    for (const el of this.files) el.pause()
     // Keys let go by Stop or Panic make no sound of their own.
     this.hushed = true
     for (const l of this.keyWatchers) l(null)
@@ -482,6 +557,10 @@ export class AudioEngine {
   }
   /** Ends the reverb and echoes with the notes. The next key builds them again. */
   private endHand(fade?: number): void {
+    this.guitar?.close(fade)
+    this.guitar = null
+    for (const rig of Object.values(this.winds)) rig.close(fade)
+    this.winds = {}
     this.endRig('hand', fade)
     this.endRig('part', fade)
   }
@@ -599,6 +678,106 @@ export class AudioEngine {
     if (key) (this.pad ??= new HoldPad(this.ctx, this.graph.strips.keys.input)).hold(key, at, fade)
     else this.pad?.release(at, fade)
   }
+
+  /* ---------- the guitar ---------- */
+
+  private guitar: GuitarRig | null = null
+  private guitarBank: GuitarBank = {}
+  private guitarReady: Partial<Record<GuitarId, Promise<boolean>>> = {}
+  private guitarSet: { setup: GuitarSetup; level: number; echo: number; shared?: boolean } = { setup: GUITAR_SOUNDS[0].setup, level: 1, echo: 0.4 }
+  /** Fetches one guitar's recordings, once. False when they could not be read; asking again tries again. */
+  async prepareGuitar(id: GuitarId): Promise<boolean> {
+    await this.ensureRunning(false)
+    this.guitarRig()
+    return (this.guitarReady[id] ??= loadGuitar(id).then(
+      (buffer) => { this.guitarBank[id] = buffer; return true },
+      () => { delete this.guitarReady[id]; return false }
+    ))
+  }
+  private guitarRig(): GuitarRig | null {
+    if (!this.ctx || !this.graph || this.ctx.state === 'closed') return null
+    if (this.guitar) return this.guitar
+    const { setup, level, echo, shared } = this.guitarSet
+    this.graph.shareRoom('guitar', inRoom(setup.pedals.reverb, shared))
+    return (this.guitar = new GuitarRig(this.ctx, this.graph.strips.guitar.input, this.guitarBank, setup, level, echo, shared))
+  }
+  setGuitar(patch: Partial<{ setup: GuitarSetup; level: number; echo: number; shared: boolean }>): void {
+    Object.assign(this.guitarSet, patch)
+    if (patch.setup) {
+      this.guitarSet.shared = !!patch.shared
+      this.graph?.shareRoom('guitar', inRoom(patch.setup.pedals.reverb, patch.shared))
+      this.guitar?.share(!!patch.shared)
+      this.guitar?.apply(patch.setup)
+    }
+    if (patch.level !== undefined) this.guitar?.setLevel(patch.level)
+    if (patch.echo !== undefined) this.guitar?.setEcho(patch.echo)
+  }
+  /** Plucks a string of the guitar. Panic and Stop silence it like the rest. */
+  pluckGuitar(note: GuitarNote): void {
+    this.showBand('guitar', note.midi, note.velocity, note.delay ?? 0, 0.6)
+    if (this.ctx?.state === 'running') this.guitarRig()?.pluck(note)
+    else void this.ensureRunning(false).then(() => { if (this.ctx?.state === 'running') this.guitarRig()?.pluck(note) })
+  }
+  slideGuitar(string: number, midi: number): void { this.guitar?.slide(string, midi) }
+  bendGuitar(string: number, semitones: number): void { this.guitar?.bend(string, semitones) }
+  /** Lets one string go quiet, or all of them. */
+  hushGuitar(string?: number, delay = 0): void {
+    if (string === undefined) this.guitar?.hush()
+    else this.guitar?.stop(string, delay)
+  }
+
+  /* ---------- the saxophone and the trumpet ---------- */
+
+  private winds: Partial<Record<WindName, SaxRig>> = {}
+  private windBank: SaxBank = {}
+  private windReady: Partial<Record<WindId, Promise<boolean>>> = {}
+  private windSet: Record<WindName, WindSet> = {
+    sax: { setup: SAX_SOUNDS[0].setup, level: 1, echo: 0.4 },
+    trumpet: { setup: TRUMPET_SOUNDS[0].setup, level: 1, echo: 0.4 }
+  }
+  /** Fetches one horn's recordings, once. False when they could not be read; asking again tries again. */
+  async prepareSax(id: WindId): Promise<boolean> {
+    await this.ensureRunning(false)
+    this.wind(isTrumpet(id) ? 'trumpet' : 'sax')
+    return (this.windReady[id] ??= loadSax(id).then(
+      (buffer) => { this.windBank[id] = buffer; return true },
+      () => { delete this.windReady[id]; return false }
+    ))
+  }
+  private wind(who: WindName): SaxRig | null {
+    if (!this.ctx || !this.graph || this.ctx.state === 'closed') return null
+    const here = this.winds[who]
+    if (here) return here
+    const { setup, level, echo, shared } = this.windSet[who]
+    this.graph.shareRoom(who, inRoom(setup.effects.reverb, shared))
+    return (this.winds[who] = new SaxRig(this.ctx, this.graph.strips[who].input, this.windBank, setup, level, echo, shared))
+  }
+  setSax(patch: Partial<WindSet>, who: WindName = 'sax'): void {
+    Object.assign(this.windSet[who], patch)
+    const rig = this.winds[who]
+    if (patch.setup) {
+      this.windSet[who].shared = !!patch.shared
+      this.graph?.shareRoom(who, inRoom(patch.setup.effects.reverb, patch.shared))
+      rig?.share(!!patch.shared)
+      rig?.apply(patch.setup)
+    }
+    if (patch.level !== undefined) rig?.setLevel(patch.level)
+    if (patch.echo !== undefined) rig?.setEcho(patch.echo)
+  }
+  /** Blows a note. Panic and Stop silence it like the rest. */
+  playSax(note: SaxNote, who: WindName = 'sax'): void {
+    this.showBand(who, note.midi, note.velocity, note.delay ?? 0, note.seconds ?? 0.5)
+    if (this.ctx?.state === 'running') this.wind(who)?.play(note)
+    else void this.ensureRunning(false).then(() => { if (this.ctx?.state === 'running') this.wind(who)?.play(note) })
+  }
+  /** While a note sounds: how hard it is blown, the lip, and more vibrato. */
+  shapeSax(to: { breath?: number; bend?: number; vibrato?: number }, who: WindName = 'sax'): void {
+    const rig = this.winds[who]
+    if (to.breath !== undefined) rig?.blow(to.breath)
+    if (to.bend !== undefined) rig?.bend(to.bend)
+    if (to.vibrato !== undefined) rig?.vibrato(to.vibrato)
+  }
+  restSax(delay = 0, fall = false, who: WindName = 'sax'): void { this.winds[who]?.rest(delay, fall) }
 
   private concert: ConcertBank = []
   private concertReady: Promise<boolean> | null = null
@@ -952,6 +1131,7 @@ export class AudioEngine {
     const graph = this.graph
     if (!ctx || ctx.state === 'closed' || !graph) return
     const start = Math.max(time, ctx.currentTime)
+    this.showBand('bass', note.midi, note.velocity, start - ctx.currentTime, note.duration)
     for (const v of this.voices) {
       if (v.group === 'bass' && v.end > start) {
         v.gain.gain.cancelScheduledValues(start)
@@ -977,6 +1157,7 @@ export class AudioEngine {
     const graph = this.graph
     if (!graph) return
     this.showKey(note.midi, time, note.duration, note.hymnLead)
+    if (this.ctx) this.showBand('keys', note.midi, note.velocity, time - this.ctx.currentTime, note.duration)
     const keyboard=this.sessionMix.input(note.hymnLead?'melody':'keys',graph.strips.keys.input)
     if((note.voice==='piano'||note.voice==='epiano')&&this.sampled(keyboard,'keys',note.voice,note.midi,note.velocity,time,note.duration))return
     const sustained = note.voice === 'pad' || note.voice === 'strings'
@@ -996,6 +1177,7 @@ export class AudioEngine {
     const ctx = this.ctx
     if (!graph || !ctx) return
     this.showKey(note.midi, time, note.duration)
+    this.showBand('organ', note.midi, note.velocity, time - ctx.currentTime, note.duration)
     if (!this.rotary) {
       this.rotary = new RotarySpeaker(ctx, this.sessionMix.input('organ',graph.strips.organ.input))
       this.rotary.set(this.rotarySpeed, ctx.currentTime)
@@ -1011,6 +1193,7 @@ export class AudioEngine {
     const ctx = this.ctx
     const graph = this.graph
     if (!ctx || ctx.state === 'closed' || !graph) return
+    this.showBand('percussion', 0, hit.velocity, time - ctx.currentTime, 0.2)
     const h = playPercHit(ctx, this.sessionMix.input(drumFor(hit.sound),graph.strips.hand.input), hit, Math.max(time, ctx.currentTime),this.studio)
     const voice: Voice = { src: h, gain: h.gain, group: 'hand', end: h.end }
     h.onEnded(() => this.voices.delete(voice))

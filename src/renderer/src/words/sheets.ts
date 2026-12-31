@@ -101,6 +101,21 @@ export function removeSheet(title: string): void {
   localStorage.removeItem(NAMES + title)
 }
 
+/** One file with many songs, each under a line "=== Its title ===". Null when it is not such a file. */
+export function readBook(raw: string): { songs: { title: string; text: string }[]; bare: number } | null {
+  const rows = raw.replace(/\r\n?/g, '\n').split('\n')
+  const all: { title: string; lines: string[] }[] = []
+  for (const row of rows) {
+    const title = /^\s*={2,}\s*([^=\s].*?)\s*={2,}\s*$/.exec(row)?.[1]
+    if (title) all.push({ title: title.slice(0, MOST_TITLE), lines: [] })
+    // What stands before the first title is a note to the reader.
+    else all.at(-1)?.lines.push(row)
+  }
+  if (!all.length) return null
+  const songs = all.map((s) => ({ title: s.title, text: s.lines.join('\n').trim() })).filter((s) => readSheet(s.text).length)
+  return { songs, bare: all.length - songs.length }
+}
+
 /* ---------- every song with words ---------- */
 
 export interface Shape {

@@ -6,8 +6,12 @@ export type RouteId =
   | 'studio'
   | 'live-stage'
   | 'words'
+  | 'studios'
   | 'drum-studio'
   | 'keys-studio'
+  | 'guitar-studio'
+  | 'sax-studio'
+  | 'trumpet-studio'
   | 'beat-band'
   | 'ai-studio'
   | 'groove-library'
@@ -33,12 +37,14 @@ export interface NavItem {
   /** Planned capabilities, shown until the screen is built. */
   planned: string[]
   group: 'perform' | 'create' | 'band' | 'system'
+  /** Reached from this page instead of from the menu, which stays lit on it. */
+  inside?: RouteId
 }
 
 export const NAV_ITEMS: NavItem[] = [
   { id: 'home', label: 'Home', icon: 'home', group: 'perform', phase: 1, purpose: 'Overview and quick access', planned: [] },
   {id:'account',label:'Account',icon:'lock',group:'system',phase:9,purpose:'Operator profiles and cloud sign-in',planned:[]},
-  { id: 'studio', label: 'Studio', icon: 'wave', group: 'perform', phase: 8, purpose: 'Arrange and rehearse', planned: [] },
+  { id: 'studio', label: 'Rehearse', icon: 'wave', group: 'perform', phase: 8, purpose: 'Play with the whole band', planned: [] },
   {
     id: 'live-stage',
     label: 'Live Stage',
@@ -55,10 +61,12 @@ export const NAV_ITEMS: NavItem[] = [
     ]
   },
   { id: 'words', label: 'Words Only', icon: 'message', group: 'perform', phase: 9, purpose: 'Show the words while the church’s own band plays.', planned: [] },
-  { id:'ai-studio',label:'AI Studio',icon:'spark',group:'create',phase:3,purpose:'Generate instrumental audio locally.',planned:[] },
+  { id: 'studios', label: 'Studios', icon: 'keys', group: 'create', phase: 11, purpose: 'Drums, keys, guitar, saxophone, trumpet and AI: pick one and play.', planned: [] },
+  { id:'ai-studio',inside:'studios',label:'AI Studio',icon:'spark',group:'create',phase:3,purpose:'Generate instrumental audio locally.',planned:[] },
   { id:'beat-band',label:'Beat & Band',icon:'spark',group:'create',phase:3,purpose:'Arrange instruments, analyze recordings and mix a live band.',planned:[] },
   {
     id: 'drum-studio',
+    inside: 'studios',
     label: 'Drum Studio',
     icon: 'drum',
     group: 'create',
@@ -72,7 +80,10 @@ export const NAV_ITEMS: NavItem[] = [
       'Custom kits with import and export'
     ]
   },
-  { id: 'keys-studio', label: 'Keys Studio', icon: 'keys', group: 'create', phase: 11, purpose: 'Play piano, organ and strings by hand, or with one finger.', planned: [] },
+  { id: 'keys-studio', inside: 'studios', label: 'Keys Studio', icon: 'keys', group: 'create', phase: 11, purpose: 'Play piano, organ and strings by hand, or with one finger.', planned: [] },
+  { id: 'guitar-studio', inside: 'studios', label: 'Guitar Studio', icon: 'guitar', group: 'create', phase: 11, purpose: 'Play electric, acoustic and nylon guitar, with pedals and strumming.', planned: [] },
+  { id: 'sax-studio', inside: 'studios', label: 'Sax Studio', icon: 'sax', group: 'create', phase: 11, purpose: 'Play alto, tenor and soprano saxophone, or let Levora take a solo.', planned: [] },
+  { id: 'trumpet-studio', inside: 'studios', label: 'Trumpet Studio', icon: 'trumpet', group: 'create', phase: 11, purpose: 'Play the trumpet, open or muted, or let Levora sound the fanfare.', planned: [] },
   {
     id: 'groove-library',
     label: 'Groove Library',

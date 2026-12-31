@@ -479,7 +479,9 @@ export const GUIDES: HelpGuide[] = [
       {
         heading: 'Add a song',
         blocks: [
-          { kind: 'p', text: 'Add songs › New song. Paste the words: two lines make a slide, and an empty line starts a new one. Put names such as [Verse 1] and [Chorus] on their own line. To sing the chorus again, type [Chorus] with nothing under it. "Text files" adds many songs at once, one song in each .txt file.' },
+          { kind: 'p', text: 'Add songs › New song. Paste the words: two lines make a slide, and an empty line starts a new one. Put names such as [Verse 1] and [Chorus] on their own line. To sing the chorus again, type [Chorus] with nothing under it. "Upload songs" reads a Word document (.docx) with one song or many: Levora takes the lines in colour, bold, larger or capital letters as titles, writes out lines marked (x2), and shows you the songs before it saves them. It also takes text files: one song in each .txt file, or many in one file with a line such as === Song title === above each. Titles with nothing under them are skipped, so you can fill the file in over time and upload it again.' },
+          { kind: 'p', text: 'Chord books: "Upload songs" also reads a PDF with chords written above the words, even a whole book in two columns. Tick the songs you sing, check them and save. The words come to Words Only; the chords go to the band as songs in Setlists, and to the stage\'s screen with the words. Each song is set up with its own speed, drums and band: Levora knows how about 200 well-loved songs usually go, and guesses for the others from their words. Change it with "Sound" and the tempo, set how long each chord lasts, and open "Bars for the band" to correct single bars. The chorus comes back after each verse, and the band grows through the song. A chord book has no tune in it: the band plays under your singers, not the melody. Verses without chords of their own borrow them from the first verse. Rehearse a song before you play it in a service. A PDF that is only pictures of pages cannot be read.' },
+          { kind: 'p', text: 'Add songs › Praise songs lists 40 African praise songs by title. They come without words, because the words belong to their writers. Tap one and paste the words your church may use. They stay on this computer, and Levora can then show the song and listen for it.' },
           { kind: 'tip', text: 'Words are kept on this computer and work without internet. They are part of a full backup (Settings), which is also how to move them to another computer.' }
         ]
       },
@@ -790,6 +792,174 @@ export const GUIDES: HelpGuide[] = [
     ]
   },
   {
+    id: 'guitar-studio',
+    title: 'Playing guitar',
+    summary: 'Play electric, acoustic and nylon guitar, with pedals, a capo and strumming.',
+    category: 'sound',
+    screen: 'guitar-studio',
+    sections: [
+      {
+        heading: 'Guitar Studio',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              'Choose Electric, Acoustic or Nylon, then one of its sounds under the neck.',
+              'Tap a chord (keys 1 to 8). Levora puts the fingers on the neck, the way a guitarist holds it.',
+              'Swipe across the strings on the body to strum it yourself, or press ↓ and ↑. Near the bridge the strings are muted.',
+              'Or choose a strumming, such as Worship, Finger picking or Highlife. Tap a chord and Levora strums it, in time with the band or at the stage tempo.'
+            ]
+          },
+          {
+            kind: 'p',
+            text: 'Follow appears when the song has chords for the band: tap it once and your chords change with the song. With Hold on, a chord goes on until you tap the next one. Space silences the guitar.'
+          }
+        ]
+      },
+      {
+        heading: 'Solos',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              'Tap a string on the neck to play that note. Slide along the string to slide the note, or push it up or down to bend it.',
+              'Turn on Safe notes to see the notes that always fit the key. The orange ones are home.',
+              'The letters A to L play safe notes from the computer keyboard.'
+            ]
+          },
+          {
+            kind: 'p',
+            text: 'A MIDI keyboard plays the guitar too while this screen is open, with its bend wheel and sustain pedal.'
+          }
+        ]
+      },
+      {
+        heading: 'Pedals, knobs and capo',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              'Press the switch on a pedal to turn it on, and drag its knob for more or less. Echo keeps time with the song.',
+              'Swell makes every note fade in, for soft moments.',
+              'On the electric, drag Gain and Tone on the body itself, and tap the pickup switch: warm, both, or bright.',
+              'Press + beside No capo to move the capo up. When another place makes the chords of your key easier, an Easy button shows it.'
+            ]
+          },
+          {
+            kind: 'p',
+            text: 'The guitar has its own Guitar channel in the Mixer. The guitar played by the band itself is separate, and guitar parts cannot be recorded yet.'
+          }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'sax-studio',
+    title: 'Playing saxophone',
+    summary: 'Play alto, tenor and soprano, ask Levora for a phrase, or let it take a solo.',
+    category: 'sound',
+    screen: 'sax-studio',
+    sections: [
+      {
+        heading: 'Sax Studio',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              'Choose Alto, Tenor or Soprano, then one of its sounds under the horn.',
+              'Touch the horn above one of the dots to play that note. The orange dots are home.',
+              'Slide sideways to join the notes, as a player does in one breath. Move your finger up to blow harder, down for softer.',
+              'The letters A to L play too. Hold Shift for a strong note, and press ↑ or ↓ while a note sounds for more or less breath. Space silences the saxophone.'
+            ]
+          },
+          {
+            kind: 'p',
+            text: 'Safe notes shows only the notes that fit your key, and the key follows the song. Turn it off to have every note. A MIDI keyboard plays the saxophone too, with its bend and vibrato wheels; a breath controller or expression pedal is your breath.'
+          }
+        ]
+      },
+      {
+        heading: 'Levora plays',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              'Tap Answer, Rise, Fall, Swell, Run, Riff, Shout or Ending (keys 1 to 8). Levora plays that phrase in your key, in time with the band.',
+              'Choose a style for it: Worship, Smooth, Gospel, Highlife or Praise.',
+              'Tap Solo (key 0) and Levora goes on by itself, following the chords of the song, until you tap it again or play a note yourself.'
+            ]
+          },
+          {
+            kind: 'p',
+            text: 'With two or three saxophones, the others join in harmony under every note, yours and Levora\'s.'
+          }
+        ]
+      },
+      {
+        heading: 'Pedals and knobs',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'Press the switch on Vibrato, Growl, Echo or Reverb to turn it on, and drag its knob for more or less. Tone goes from warm to bright. The saxophone has its own Sax channel in the Mixer. Its parts cannot be recorded yet.'
+          }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'trumpet-studio',
+    title: 'Playing trumpet',
+    summary: 'Play it open or muted, ask Levora for a phrase, or let it take a solo.',
+    category: 'sound',
+    screen: 'trumpet-studio',
+    sections: [
+      {
+        heading: 'Trumpet Studio',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              'Choose Open, Straight mute or Harmon mute, or tap the bell to change it. Then choose one of its sounds under the trumpet.',
+              'Touch the trumpet above one of the dots to play that note. The orange dots are home, and the valves go down as a player presses them.',
+              'Slide sideways to join the notes in one breath. Move your finger up to blow harder, down for softer.',
+              'The letters A to L play too. Hold Shift for a strong note, and press ↑ or ↓ while a note sounds for more or less breath. Space silences the trumpet.'
+            ]
+          },
+          {
+            kind: 'p',
+            text: 'Safe notes shows only the notes that fit your key, and the key follows the song. A MIDI keyboard plays the trumpet too, with its bend and vibrato wheels; a breath controller or expression pedal is your breath.'
+          }
+        ]
+      },
+      {
+        heading: 'Levora plays',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              'Tap Answer, Rise, Fall, Swell, Fanfare, Riff, Shout or Ending (keys 1 to 8). Levora plays that phrase in your key, in time with the band.',
+              'Choose a style for it: Worship, Smooth, Gospel, Highlife or Praise.',
+              'Tap Solo (key 0) and Levora goes on by itself, following the chords of the song, until you tap it again or play a note yourself.'
+            ]
+          },
+          {
+            kind: 'p',
+            text: 'With two or three trumpets, the others join in harmony under every note, yours and Levora\'s.'
+          }
+        ]
+      },
+      {
+        heading: 'Pedals and knobs',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'Wah moves a rubber cup over the bell with every note, so it opens like a voice. Vibrato, Echo and Reverb have a switch and a knob too, and Tone goes from warm to bright. The trumpet has its own Trumpet channel in the Mixer. Its parts cannot be recorded yet.'
+          }
+        ]
+      }
+    ]
+  },
+  {
     id: 'drum-kits',
     title: 'Drum kits and sounds',
     summary: 'Play and tune the kit, load your own WAV samples, and share kits.',
@@ -797,11 +967,20 @@ export const GUIDES: HelpGuide[] = [
     screen: 'drum-studio',
     sections: [
       {
+        heading: 'Finding the studios',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'Press Studios in the menu, then a picture: Drum Studio, Keys Studio, Guitar Studio, Sax Studio, Trumpet Studio or AI Studio. Press Studios again to go back and choose another.'
+          }
+        ]
+      },
+      {
         heading: 'Drum Studio',
         blocks: [
           {
             kind: 'p',
-            text: 'Tap a drum on the kit, or one of the 16 pictures under it, to hear it and choose it. The letter on each picture plays it from the keyboard. Soft, Medium and Hard let you hear the drum at each strength. Under Shape, set its pitch, loudness, side (left or right) and ring. The arrow beside a setting puts it back. The kit you choose here is the one your band plays.'
+            text: 'Tap a drum on the kit, or one of the 16 pictures under it, to hear it and choose it. The letter on each picture plays it from the keyboard. Soft, Medium and Hard let you hear the drum at each strength. Under Shape, set its pitch, loudness, side (left or right) and ring. The arrow beside a setting puts it back. The kit you choose here is the one your band plays. "Wooden kit" and "Glass kit", in the corner of the picture, change how it looks, not how it sounds.'
           }
         ]
       },
@@ -868,25 +1047,47 @@ export const GUIDES: HelpGuide[] = [
   },
   {
     id: 'studio',
-    title: 'Studio',
-    summary: 'Rehearse with the drummer and the band, with the whole song in view.',
+    title: 'Rehearse',
+    summary: 'Play with the whole band on one stage, record it and listen back.',
     category: 'prepare',
     screen: 'studio',
     sections: [
       {
-        heading: 'Rehearse',
+        heading: 'Play with the band',
         blocks: [
           {
             kind: 'steps',
             items: [
               'Choose Free play, a song or a service at the top.',
-              'In free play, tap Worship or Praise, then tap a groove. The star keeps a groove at the top of the list.',
+              'In free play, tap Worship or Praise, then tap a groove. The star keeps a groove at the front of the row.',
+              'If the stage says "Give the band chords", tap it, then tap a key and a set of chords. Bass, keys, organ and guitar have nothing to play until they have chords.',
               'Press the big Play button at the foot of the screen, or Count in for a bar of clicks first.',
-              'Tap a part of the song to go there. Tap a player to add them or rest them.'
+              'Tap an instrument on the stage to add it or rest it. Those in the light are in the band.'
             ]
           },
-          { kind: 'p', text: 'The arrows beside the bars build the music up or bring it down. Fill and Ending come in at the next good moment. A song or service brings its own grooves and chords; choose Play freely to pick your own.' },
-          { kind: 'p', text: 'Tap a drum to hear it, or drag the kit to turn it. The drum button at the top of the picture hides the kit, and the gear changes its sounds. The four lines of lights show the cymbals, snare, kick and other drums in the bar you are hearing.' }
+          { kind: 'p', text: 'Each instrument moves with the notes you hear. The large letter at the top is the chord being played now, and the lines of lights at the foot of the stage show the drums in this bar. Tap a drum to hear it, or drag the kit to turn it.' },
+          { kind: 'p', text: 'Tap a part of the song to go there. The arrows beside the bars build the music up or bring it down. Fill and Ending come in at the next good moment. A song or service brings its own grooves.' }
+        ]
+      },
+      {
+        heading: 'Guitar, sax and trumpet',
+        blocks: [
+          { kind: 'p', text: 'These three join the band here, with the sound you last chose in their own studios. The guitar keeps the rhythm. The horns leave the verses to the singers, take turns answering, and come together for a big chorus. Sax solo and Trumpet solo put one of them in front; tap again to go back. Horn hit makes them shout on the next beat.' },
+          { kind: 'tip', text: 'They are for rehearsal only. When you open the Live Stage they leave, so they never play in a service.' }
+        ]
+      },
+      {
+        heading: 'Record and listen back',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              'Press Record on the stage. It records what the house hears, without the click and without any microphone.',
+              'Press it again to stop, or stop the band and the recording ends by itself after the last chord.',
+              'Tap the headphones to listen back. Tap the picture of the sound to jump to a place, tap the name to change it, or save the recording as a file for a phone.'
+            ]
+          },
+          { kind: 'p', text: 'Recordings stay on this computer, up to 20 minutes each. They are not part of a backup, so save the ones you want to keep as files. Recordings longer than 12 minutes are saved as WebM files, which some phones cannot play.' }
         ]
       }
     ]

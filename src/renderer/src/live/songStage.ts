@@ -1,10 +1,11 @@
 import type { Feel } from '@shared/groove'
 import type { Setlist, SetlistItem, Song } from '@shared/setlist'
 import type { After } from '@shared/band/flow'
+import type { StyleId } from '@shared/band/styles'
 import type { Section, StageSong } from './stageLogic'
 
 /** Grooves a song asks for, by feel ('' = the stage's choice for the time signature). */
-export type SongGrooves = { worship: string; praise: string }
+export type SongGrooves = { worship: string; praise: string; style?: StyleId }
 
 export interface StageSlot {
   /** What the stage plays, or null for an empty placeholder. */
@@ -85,6 +86,6 @@ export function setlistSlots(setlist: Setlist, songs: Song[]): StageSlot[] {
     }
     const song = byId.get(item.songId)
     if (!song) return { song: null, grooves: { worship: '', praise: '' }, songId: '', label: item.label || 'Empty slot', after: item.after ?? 'stop' }
-    return { song: songToStage(song, item.bpm), grooves: song.grooves, songId: song.id, label: song.title, after: item.after ?? 'stop' }
+    return { song: songToStage(song, item.bpm), grooves: song.style ? { ...song.grooves, style: song.style } : song.grooves, songId: song.id, label: song.title, after: item.after ?? 'stop' }
   })
 }

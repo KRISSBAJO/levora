@@ -1,4 +1,4 @@
-.instrument-view canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.instrument-view canvas{transition:opacity .5s;position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}.instrument-view[data-ready=false] :is(canvas,.kit-caption){opacity:0}
 .kit-caption{position:absolute;bottom:2px;right:20px;display:flex;font-size:12px;color:#ffffffa8}
 .kit-caption[hidden]{display:none}
 .kit-caption button{margin-left:12px;padding-left:12px;border-left:1px solid #ffffff33}

@@ -69,8 +69,8 @@ const Kit = memo(function Kit({ engine, playing }: { engine: AudioEngine; playin
     }
     const flash = (name: string, frames: Keyframe[], duration: number) =>
       box.querySelector<HTMLElement>('.show-' + name)?.animate?.(frames, { duration, easing: 'cubic-bezier(.1,.7,.3,1)' })
-    const release = followKit(engine, (strike, strength) => {
-      send({ strike, strength })
+    const release = followKit(engine, (strike, strength, open) => {
+      send({ strike, strength, open })
       if (calm) return
       if (strike === 'kick') flash('ring', [{ transform: 'scale(.35)', opacity: 0.85 * strength }, { transform: 'scale(1.25)', opacity: 0 }], 900)
       else if (strike === 'snare') flash('flare', [{ opacity: 0.6 * strength }, { opacity: 0 }], 420)
@@ -78,7 +78,7 @@ const Kit = memo(function Kit({ engine, playing }: { engine: AudioEngine; playin
     }, () => {
       send({ silence: true })
       box.getAnimations?.({ subtree: true }).forEach(a => a.cancel())
-    })
+    }, (swing, delay) => send({ swing, delay }))
     return () => {
       release()
       observer?.disconnect()

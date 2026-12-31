@@ -1,6 +1,7 @@
 import { detectKey } from '@shared/band/coordination'
 import { badChords, keyDistance, parseChordLine, transposeKey, transposeLine } from '@shared/band/harmony'
 import { useState, type CSSProperties } from 'react'
+import { ChordBookTile } from '../chords/ChordBookTile'
 import { Icon } from '../components/Icon'
 import { cover } from './covers'
 import {
@@ -21,6 +22,7 @@ import { MAX_TEMPO, MIN_TEMPO, TIME_SIGNATURES, type TimeSignature } from '@shar
 import type { Feel } from '@shared/groove'
 import { useGrooves } from '../audio/PerformanceContext'
 import { builtInGrooveId } from '@shared/builtinGrooves'
+import { SONG_STYLES, styleFeel, styleMeter, type StyleId } from '@shared/band/styles'
 import { useLibrary } from './LibraryContext'
 import { exampleSongs } from './examples'
 import { Field, Hero, ReorderList, inputClass, moveItem, smallInput, useAutosave } from './ui'
@@ -58,6 +60,7 @@ export function SongsTab({ selected, onSelect, onRehearse }: { selected: string;
       )}
       <ul className="sl-cards" data-small aria-label="Songs">
         <li><button type="button" data-new onClick={() => void create()}><Icon name="plus" size={34} /><span><strong>New song</strong></span></button></li>
+        <ChordBookTile songs={lib.songs} save={(s) => lib.save('song', s)} />
         {all.length === 0 && <li><button type="button" data-new onClick={() => void addExamples()}><Icon name="wave" size={34} /><span><strong>Add the example songs</strong></span></button></li>}
         {shown.map((s) => (
           <li key={s.id}>
@@ -101,6 +104,16 @@ function SongEditor({ song, art, onBack, onRehearse }: { song: Song; art: CSSPro
           <input type="number" aria-label="Tempo" min={MIN_TEMPO} max={MAX_TEMPO} value={draft.bpm}
             onChange={(e) => set({ bpm: Math.min(MAX_TEMPO, Math.max(MIN_TEMPO, Number(e.target.value) || draft.bpm)) })} />
           BPM
+        </label>
+        <label>
+          <select aria-label="Sound" value={draft.style ?? ''} onChange={(e) => {
+            const style = (e.target.value || undefined) as StyleId | undefined
+            set(style ? { style, timeSignature: styleMeter(style), feel: styleFeel(style), grooves: { worship: '', praise: '' } } : { style })
+          }}>
+            <option value="">Stage band</option>
+            {SONG_STYLES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+          Sound
         </label>
         <label>
           <select aria-label="Song time signature" value={draft.timeSignature} onChange={(e) => set({ timeSignature: e.target.value as TimeSignature, grooves: { worship: '', praise: '' } })}>

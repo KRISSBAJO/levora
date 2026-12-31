@@ -8,6 +8,7 @@ import { BandIcon } from '../band/BandIcon'
 import { Choices, More } from '../band/parts'
 import { bridge } from '../bridge'
 import { Icon, type IconName } from '../components/Icon'
+import { Loader } from '../components/Loader'
 import { Congregation } from '../display/Congregation'
 import { locate } from '../display/frame'
 import { setEditGroove } from '../groove/selection'
@@ -55,7 +56,7 @@ let working:(Omit<Draft,'songId'|'home'>&{saved?:string;seed:number;style:number
 let opened:File|undefined
 export function BandPage(){
   const perf=usePerformance()
-  return perf?<Arranger perf={perf}/>:<p className="p-8">Preparing instruments…</p>
+  return perf?<Arranger perf={perf}/>:<Loader what="Instruments" />
 }
 function Arranger({perf}:{perf:Session}){
   const {controller,preview}=perf

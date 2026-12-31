@@ -1,5 +1,6 @@
 import {useMemo} from 'react'
 import {stageBands,stageScores} from '../live/repertoire'
+import {styleBand,type StyleId} from '@shared/band/styles'
 import type {BandSettings} from '@shared/band/settings'
 import {upgradeCarol} from '../drum/christmas'
 import { AiProvider } from '../ai/AiContext'
@@ -18,6 +19,8 @@ import { bridge } from '../bridge'
 import { PerformanceController } from './performance'
 import { PatternPreview } from './patternPreview'
 import { PartDesk } from './partDesk'
+import { Guests } from './guests'
+import { Tape } from './tape'
 import { loadOwnSounds } from '../keys/ownSounds'
 import { libraryStore } from '../drum/libraryStore'
 import type { HandPart } from '@shared/band/handPart'
@@ -37,6 +40,9 @@ interface PerformanceValue {
   preview: PatternPreview
   /** Parts recorded in the Keys Studio, and the one the band plays. */
   parts: PartDesk
+  /** Guitar, sax and trumpet, in the rehearsal room. */
+  guests: Guests
+  tape: Tape
 }
 
 interface GrooveValue {
@@ -81,7 +87,7 @@ export function PerformanceProvider({ children }: { children: ReactNode }) {
       }
     })
     void loadOwnSounds(engine)
-    setValue({ engine, controller, loadKit, preview, parts: new PartDesk(engine, controller, libraryStore<HandPart>('parts')) })
+    setValue({ engine, controller, loadKit, preview, parts: new PartDesk(engine, controller, libraryStore<HandPart>('parts')), guests: new Guests(engine, controller), tape: new Tape(engine, controller) })
     // Development builds only: lets the engine be inspected from devtools.
     if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__levora = { engine, controller }
   }, [settings, value])
@@ -102,6 +108,8 @@ export function PerformanceProvider({ children }: { children: ReactNode }) {
     () => () => {
       value?.preview.dispose()
       value?.parts.dispose()
+      value?.guests.dispose()
+      value?.tape.dispose()
       value?.controller.dispose()
     },
     [value]
@@ -154,10 +162,22 @@ export function PerformanceProvider({ children }: { children: ReactNode }) {
   // Rehearsal presets never overwrite the saved free-play lineup.
   const stageId=settings?.stageSetlistId??''
   const [overrides,setOverrides]=useState<Record<string,BandSettings>>({})
-  const stageBand=overrides[stageId]??stageBands.get(stageId)
+  // A song with a style brings its own band, also when it follows on in a service.
+  const [style,setStyle]=useState<StyleId|null>(null)
+  const ownBand=settings?.band
+  const bandKey=style?stageId+'|'+style:stageId
+  const stageBand=useMemo(()=>overrides[bandKey]??(style&&ownBand?styleBand(style,ownBand):stageBands.get(stageId)),[overrides,bandKey,style,ownBand,stageId])
+  const live=useRef({overrides,stageId,ownBand})
+  live.current={overrides,stageId,ownBand}
+  const onStyle=useCallback((next:StyleId|null)=>{
+    setStyle(next)
+    // The next bar may be played before the screen has caught up.
+    const {overrides:mine,stageId:at,ownBand:own}=live.current
+    if(value&&own)value.controller.band.settings=(next?mine[at+'|'+next]??styleBand(next,own):mine[at]??stageBands.get(at))??own
+  },[value])
   const context=useMemo(()=>value&&stageBand?{...value,stageBand,
-    adjustStageBand:(band:BandSettings)=>setOverrides(prev=>({...prev,[stageId]:band}))
-  }:value,[stageBand,stageId,value])
+    adjustStageBand:(band:BandSettings)=>setOverrides(prev=>({...prev,[bandKey]:band}))
+  }:value,[stageBand,bandKey,value])
   useEffect(() => {
     if (!value || !settings) return
     // Master, click and mixer levels are applied by MixerProvider.
@@ -206,7 +226,7 @@ export function PerformanceProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={context}>
       <GrooveCtx.Provider value={{ grooves, refreshGrooves }}>
-        <LibraryProvider controller={value?.controller ?? null} songGroovesRef={songGroovesRef}>
+        <LibraryProvider controller={value?.controller ?? null} songGroovesRef={songGroovesRef} onStyle={onStyle}>
           <MixerProvider engine={value?.engine ?? null}>
             <HardwareProvider>
               <RemoteProvider>

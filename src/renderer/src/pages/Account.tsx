@@ -52,7 +52,7 @@ export function Account(){
     <header><LevoraMark size={36}/>Levora</header>
     <section>
       {user?<><h1>{user.name}</h1><p>{user.email} · {user.local?'Local profile':'Cloud account'}</p>
-        <p>{user.church} · {user.role}</p><a className="auth-main" href="#/studio">Open Studio</a>
+        <p>{user.church} · {user.role}</p><a className="auth-main" href="#/studio">Rehearse</a>
         <button onClick={async()=>{setUser(undefined);start('login');try{await signOut()}catch{say('Signed out locally. Could not revoke the cloud session.')}}}>Sign out</button></>:
       backup?<><h1>Save your recovery code</h1><p>Store this privately. You’ll need it to reset this local password. Previous codes no longer work.</p>
         <code>{backup}</code><button className="auth-main" onClick={()=>start('login')}>I saved my code</button></>:
@@ -79,6 +79,6 @@ export function Account(){
       {message&&<p role="status">{message}</p>}
     </section>
     <footer>{!user&&!backup&&<div>{login?'New here? ':'Already have an account? '}<button disabled={busy} onClick={()=>start(login?'register':'login')}>{login?local?'Create a local profile':'Create a workspace':'Sign in'}</button></div>}
-    <a href="#/studio">Return to Studio</a></footer>
+    <a href="#/studio">Back to the band</a></footer>
   </div>
 }

@@ -2,7 +2,11 @@ import type { CSSProperties } from 'react'
 import { useEngineStatus, usePerformance, useStageTransport } from '../audio/PerformanceContext'
 import { Icon } from '../components/Icon'
 import players from '../assets/players.webp'
-import stage from '../assets/stage.webp'
+import drums from '../assets/drums.webp'
+import keys from '../assets/keys.webp'
+import guitar from '../assets/guitar.webp'
+import sax from '../assets/sax.webp'
+import trumpet from '../assets/trumpet.webp'
 import { styleArt } from '../groove/styleArt'
 import { readiness } from '../live/readiness'
 import { NAV_ITEMS, type RouteId } from '../navigation'
@@ -16,8 +20,11 @@ const at = (art: string, i: number, across: number): CSSProperties => ({
   backgroundPosition: `${((i % across) * 100) / (across - 1)}% ${(Math.floor(i / across) * 100) / (across - 1)}%`
 })
 const PLACES: [RouteId, CSSProperties][] = [
-  ['drum-studio', { backgroundImage: `url(${stage})`, backgroundSize: '190%', backgroundPosition: '72% 30%' }],
-  ['keys-studio', at(players, 1, 2)],
+  ['drum-studio', { backgroundImage: `url(${drums})`, backgroundSize: 'cover', backgroundPosition: '50% 40%' }],
+  ['keys-studio', { backgroundImage: `url(${keys})`, backgroundSize: 'cover', backgroundPosition: '50%' }],
+  ['guitar-studio', { backgroundImage: `url(${guitar})`, backgroundSize: 'cover', backgroundPosition: '50%' }],
+  ['sax-studio', { backgroundImage: `url(${sax})`, backgroundSize: 'cover', backgroundPosition: '6% 45%' }],
+  ['trumpet-studio', { backgroundImage: `url(${trumpet})`, backgroundSize: 'cover', backgroundPosition: '50%' }],
   ['musicians', at(players, 0, 2)],
   ['groove-library', at(players, 3, 2)],
   ['beat-band', at(players, 2, 2)],

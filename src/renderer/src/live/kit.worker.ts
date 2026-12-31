@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { mountKit } from '../../../../website/kitScene.js'
+import { mountKit } from '../../../../website/prismStage.js'
 import manrope from '../assets/manrope.woff2?url'
 
 /**
@@ -11,7 +11,8 @@ import manrope from '../assets/manrope.woff2?url'
 export type KitMessage =
   | { canvas: OffscreenCanvas; w: number; h: number; ratio: number; calm: boolean }
   | { w: number; h: number }
-  | { strike: string; strength: number }
+  | { strike: string; strength: number; open: boolean }
+  | { swing: string; delay: number }
   | { silence: true }
   | { playing: boolean }
 
@@ -55,7 +56,7 @@ onmessage = async ({ data }: MessageEvent<KitMessage>) => {
     const font = new FontFace('Manrope', `url(${manrope})`, { weight: '200 800' })
     await font.load().then(f => (self as unknown as { fonts: FontFaceSet }).fonts.add(f)).catch(() => undefined)
     const canvas = Object.assign(data.canvas, { clientWidth: size.w || data.w, clientHeight: size.h || data.h, id: 'kit' }) as Stage
-    const made = mountKit(canvas as unknown as HTMLCanvasElement, {} as HTMLElement, {} as HTMLButtonElement, () => postMessage('lost'))
+    const made = mountKit(canvas as unknown as HTMLCanvasElement, {} as HTMLElement, {} as HTMLButtonElement, () => postMessage('lost'), { smoke: false })
     if (!made) return postMessage('lost')
     stage = canvas
     postMessage('ready')
@@ -64,7 +65,10 @@ onmessage = async ({ data }: MessageEvent<KitMessage>) => {
     size = data
     if (stage) { Object.assign(stage, { clientWidth: data.w, clientHeight: data.h }); resized() }
   } else if ('strike' in data) {
-    stage?.dispatchEvent(new CustomEvent('strike', { detail: { name: data.strike, strength: data.strength } }))
+    stage?.dispatchEvent(new CustomEvent('strike', { detail: { name: data.strike, strength: data.strength, open: data.open } }))
+  } else if ('swing' in data) {
+    // A worker's clock starts later than the page's, so the time left is what is sent.
+    stage?.dispatchEvent(new CustomEvent('swing', { detail: { name: data.swing, when: performance.now() + data.delay } }))
   } else if ('silence' in data) {
     stage?.dispatchEvent(new Event('silence'))
   } else {

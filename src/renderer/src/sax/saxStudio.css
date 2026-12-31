@@ -1,0 +1,15 @@
+/* Sax Studio: one horn across the room; beside it, what Levora plays when you ask. */
+.ss .ss-stage{background:#060509}
+.ss-stage .ks-title{position:absolute;top:0;left:50%;padding-left:0;max-width:none}.ss-stage .ks-title h2{text-shadow:0 0 34px var(--c),0 2px 20px #000}
+.ss-stage .ks-title small{color:var(--c)}
+.ss-sax svg{overflow:visible}.ss-tube{fill:#122a7a;stroke:#e6a84f;stroke-width:.09}.ss-neck{fill:none;stroke:#e6a84f;stroke-linecap:round}.ss-dot{fill:#ffffffa8}.ss-dot[data-root=true]{fill:#ffb648}.ss-dot[data-on=true]{fill:var(--tint);stroke:#fff;stroke-width:3}
+.ss .ss-solo{font-weight:700}.ss .ss-solo[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);box-shadow:0 0 20px var(--glow)}
+.ss-phrases button{display:grid;place-content:center;justify-items:center;gap:6px}.ss-phrases span{font-size:14.5px;font-weight:700}
+.ss-phrases svg,.ss .ss-feels svg{width:min(84px,90%);height:26px;fill:none;stroke:currentColor;stroke-linecap:round;color:var(--accent)}.ss-phrases [aria-pressed=true]{background:var(--accent)!important;color:var(--accent-ink)!important}.ss-phrases [aria-pressed=true] svg,.ss-feels [aria-checked=true] svg{color:inherit}
+.ss .ss-feels{grid-template-columns:repeat(5,1fr)}.ss .ss-feels button:first-child{grid-column:auto}
+.ss-players{display:grid;gap:5px;flex:none;width:92px}.ss-players button{display:flex;align-items:center;justify-content:center;border-radius:10px;border:1px solid #ffffff1c;background:#ffffff0a;color:#ffffff9c;min-height:30px}.ss-players button:hover{color:#fff}.ss-players svg+svg{margin-left:-6px}.ss-players [aria-checked=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.ss-stage .ks-pedal{margin-left:0}
+@container(max-width:880px){.ss-stage .ks-title{left:44%}}
+@container(max-width:680px){.ss-stage .ks-title{left:auto;right:16px;top:58px;text-align:right}.ss-stage .ks-tools{top:14px!important;bottom:auto!important;left:auto!important;right:14px!important}.ss-phrases{grid-template-columns:repeat(4,1fr)!important}.ss .ss-feels{grid-template-columns:repeat(3,1fr)}}
+@media(max-height:900px){.ss-players button{min-height:27px}}
+@media(max-width:560px){.ss.gs .ks-scenes{max-width:100%}.ss.gs .ks-scenes button{flex:1 1 auto;padding-inline:9px;font-size:13px}}

@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointer } from 'react'
+import { Loader } from '../components/Loader'
 import { noteName } from '@shared/hardware'
 import { TYPING } from '@shared/band/handKeys'
 import { MOST_TUNE } from '@shared/band/handPanel'
@@ -302,6 +303,7 @@ export const Piano = forwardRef<PianoHandle, Props>(function Piano({ home, split
   let white = -1
   return (
     <div className="kb" ref={box} data-view={view}>
+      {view === 'waiting' && <Loader what="Keys" fill />}
       {!wants3d && <canvas ref={sky} aria-hidden="true" />}
       {grand && <div className="kb-inside" data-over={over} aria-hidden="true" onPointerDown={reachIn} onPointerMove={moveIn} onPointerUp={() => { hand.current = null }} onPointerCancel={() => { hand.current = null }} onPointerLeave={() => setOver(null)} onDoubleClick={(e) => { if (find(e)?.part === 'pins') onTune(0) }} />}
       {(pin || tune !== 0) && <div className="kb-tune" role="slider" tabIndex={0} aria-label="Tuning" aria-valuemin={-MOST_TUNE} aria-valuemax={MOST_TUNE} aria-valuenow={tune} aria-valuetext={`A ${hz(tune)}`} data-off={tune !== 0} title="Drag the pins to tune. Double-click for A 440" style={pin ? { left: pin.x, top: Math.max(pin.y, 78) } : undefined}

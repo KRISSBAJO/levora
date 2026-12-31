@@ -9,6 +9,7 @@
  */
 import { BUILT_IN_PREFIX, type Feel } from './groove'
 import { isAfter, type After } from './band/flow'
+import { isStyle, type StyleId } from './band/styles'
 import { MAX_TEMPO, MIN_TEMPO, TIME_SIGNATURES, type TimeSignature } from './types'
 
 export type Transition = 'none' | 'fill' | 'fillLong' | 'break'
@@ -51,6 +52,8 @@ export interface Song {
   intensity: number
   /** Groove per feel for this song; '' uses the stage's groove for the time signature. */
   grooves: { worship: string; praise: string }
+  /** Drums and band of its own (see styles.ts). Absent: the stage's band plays it. */
+  style?: StyleId
   sections: SongSection[]
   /** After the last section: play an ending and stop, or loop the last section. */
   end: SongEnd
@@ -223,6 +226,7 @@ export function sanitizeSong(input: unknown): Song {
     feel: feelOf(s.feel),
     intensity: Math.round(clamp(s.intensity, 1, 5, 2)),
     grooves: { worship: str(grooves.worship, 100), praise: str(grooves.praise, 100) },
+    ...(isStyle(s.style) ? { style: s.style } : {}),
     sections: sections.length ? sections : [newSection('Verse', 8)],
     end: s.end === 'loop' ? 'loop' : 'ending',
     notes: str(s.notes, 2000),

@@ -5,6 +5,7 @@ import { songItem, type LibraryItem, type LibraryKind, type PerformanceRecord, t
 import { bridge } from '../bridge'
 import { useSettings } from '../settings/SettingsContext'
 import type { After } from '@shared/band/flow'
+import { styleGroove, type StyleId } from '@shared/band/styles'
 import { isFresh, type Moment } from '@shared/moment'
 import { momentOf, placeKey } from '../live/moment'
 import type { PerformanceController } from '../audio/performance'
@@ -74,11 +75,14 @@ const MIN_SECONDS = 5
 export function LibraryProvider({
   controller,
   songGroovesRef,
+  onStyle,
   children
 }: {
   controller: PerformanceController | null
   /** Read by the groove source on every downbeat. */
   songGroovesRef: { current: SongGrooves | null }
+  /** Told whenever a song takes the stage: the style its band plays, or null for the stage's own band. */
+  onStyle?: (style: StyleId | null) => void
   children: ReactNode
 }) {
   const { settings, update } = useSettings()
@@ -167,8 +171,9 @@ export function LibraryProvider({
     if (appliedKey.current === w.key) return
     appliedKey.current = w.key
     songGroovesRef.current = w.grooves
+    onStyle?.(w.grooves?.style ?? null)
     controller.dispatch({ type: 'load-song', song: w.song })
-  }, [controller, songGroovesRef])
+  }, [controller, songGroovesRef, onStyle])
 
   useEffect(() => {
     if (loaded) apply()
@@ -198,6 +203,7 @@ export function LibraryProvider({
     if (when === 'ready') {
       // Its grooves are needed for the very next bar.
       songGroovesRef.current = f.following.grooves
+      onStyle?.(f.following.grooves?.style ?? null)
       appliedKey.current = f.following.key
     } else {
       moving.current = { index: f.nextIndex, wanted: f.following }
@@ -205,7 +211,7 @@ export function LibraryProvider({
       meta.current = { ...meta.current, songId: f.nextSlot.songId, title: f.nextSlot.song?.title ?? '' }
       f.setStage(f.id, f.nextIndex)
     }
-  }), [controller, songGroovesRef])
+  }), [controller, songGroovesRef, onStyle])
 
   // History, and anything changed while a song was playing, once the stage stops.
   const meta = useRef({ songId: '', title: '', setlistId: '', setlistName: '', rehearsal: false })
@@ -356,6 +362,6 @@ export function songGroove(
   all: Map<string, Groove>
 ): Groove | null {
   const id = grooves?.[feel]
-  const g = id ? all.get(id) : undefined
-  return g && g.timeSignature === sig ? g : null
+  const g = id ? all.get(id) : grooves?.style ? styleGroove(grooves.style) : undefined
+  return g && g.feel === (id ? g.feel : feel) && g.timeSignature === sig ? g : null
 }

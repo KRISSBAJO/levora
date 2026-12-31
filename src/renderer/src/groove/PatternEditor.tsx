@@ -25,6 +25,7 @@ import {
 import { parseMidi, midiToPattern } from '@shared/midi'
 import { TIME_SIGNATURES, type TimeSignature } from '@shared/types'
 import { Icon } from '../components/Icon'
+import { Loader } from '../components/Loader'
 import { usePerformance, usePreviewPlaying, useStageTransport } from '../audio/PerformanceContext'
 import { More } from '../band/parts'
 import { DrumPicture, NAME, PictureColours } from '../drum/KitPads'
@@ -51,7 +52,7 @@ export function PatternEditor() {
     if (groove && !groove.parts[part]) setPart('mainA')
   }, [groove, part])
 
-  if (!groove) return <div className="p-8 text-muted">Loading grooves…</div>
+  if (!groove) return <Loader what="Pattern Editor" />
   const pattern = groove.parts[part] ?? groove.parts.mainA!
 
   return (

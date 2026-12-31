@@ -14,7 +14,7 @@ import { Meter, ReductionMeter } from './meters'
 const FACE: Record<ChannelId, { icon: BandIconName; group: 'kit' | 'band' }> = {
   kick: { icon: 'kick', group: 'kit' }, snare: { icon: 'snare', group: 'kit' }, hihat: { icon: 'cymbal', group: 'kit' },
   toms: { icon: 'bongos', group: 'kit' }, cymbals: { icon: 'cymbal', group: 'kit' }, percussion: { icon: 'shekere', group: 'kit' },
-  bass: { icon: 'guitar', group: 'band' }, keys: { icon: 'piano', group: 'band' }, organ: { icon: 'organ', group: 'band' }, hand: { icon: 'djembe', group: 'band' }
+  bass: { icon: 'finger', group: 'band' }, keys: { icon: 'piano', group: 'band' }, organ: { icon: 'organ', group: 'band' }, guitar: { icon: 'guitar', group: 'band' }, sax: { icon: 'sax', group: 'band' }, trumpet: { icon: 'trumpet', group: 'band' }, hand: { icon: 'djembe', group: 'band' }
 }
 const SHORT: Partial<Record<ChannelId, string>> = { percussion: 'Shakers', hand: 'Hands' }
 type Open = ChannelId | 'room' | 'master'
