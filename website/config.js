@@ -11,6 +11,10 @@ window.LEVORA_SITE = {
   downloadMac: 'https://github.com/KRISSBAJO/levora/releases/latest',
   downloadLinux: 'https://github.com/KRISSBAJO/levora/releases/latest',
 
+  /* On the download buttons. Once the first release is out: 'Download' and ''. */
+  downloadLabel: 'Coming soon',
+  releaseNote: 'The installers are on the way.',
+
   /* Shown as "Early access" badges until general release. '' hides them. */
   stage: 'Early access',
 

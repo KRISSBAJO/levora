@@ -504,6 +504,7 @@
       playBtn.textContent = 'Not supported'
       return
     }
+    document.dispatchEvent(new Event('groove'))
     ctx.resume()
     master.gain.cancelScheduledValues(ctx.currentTime)
     master.gain.setValueAtTime(soloTalking ? 1.25 : 0.55, ctx.currentTime)
@@ -615,6 +616,8 @@
   }
   menu.onclick=function(){toggleMenu(this.getAttribute('aria-expanded')!=='true')}
   document.querySelector('.nav').addEventListener('click',function(e){if(e.target.closest('a'))toggleMenu(false)})
+  // The film further down has a band of its own.
+  document.addEventListener('film',function(){if(timer)stop()})
   document.addEventListener('keydown',function(e){if(e.key==='Escape'){stop();toggleMenu(false)}})
   // Leaving the page stops the sound.
   document.addEventListener('visibilitychange', function () {

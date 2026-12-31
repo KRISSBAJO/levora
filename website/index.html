@@ -19,6 +19,7 @@
     <script src="assets/percussion.js" defer></script>
     <script src="site.js" defer></script>
     <script type="module" src="kit.js"></script>
+    <script type="module" src="film.js"></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
@@ -193,27 +194,31 @@
 
       <!-- CTA -->
       <section class="section cta" id="download">
+        <div class="beams" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <div class="wrap cta-box">
-          <h2>Ready for<br><em>rehearsal?</em></h2>
-          <p class="release-intro">Try Levora in your browser while we prepare the desktop installers. <a href="#stage">Play the demo ↗</a></p>
+          <h2>Ready for <em>rehearsal?</em></h2>
+          <div class="film">
+            <video id="film" src="assets/rehearsal.mp4" poster="assets/rehearsal.webp" width="1280" height="780" muted loop playsinline preload="none" aria-label="Levora’s Rehearse screen while the band plays Fast Praise: drums, organ, keys, bass, guitar, saxophone, trumpet and percussion"></video>
+            <button id="film-hear" type="button" aria-label="Hear the band"><i aria-hidden="true"><s></s><s></s><s></s><s></s><s></s></i><span>Hear the band</span></button>
+          </div>
           <div class="platforms">
-            <a data-link="downloadWindows" href="#" class="platform">
-              <strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 1h10v10H1zm12 0h10v10H13zM1 13h10v10H1zm12 0h10v10H13z"/></svg>Windows</strong>
-              <span>64-bit · EXE</span>
-              <b>Check releases ↗</b>
+            <a data-link="downloadWindows" data-os="windows" href="#" class="platform">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 1h10v10H1zm12 0h10v10H13zM1 13h10v10H1zm12 0h10v10H13z"/></svg>
+              <span><strong>Windows</strong><small>64-bit</small></span>
+              <b data-text="downloadLabel">Coming soon</b>
             </a>
-            <a data-link="downloadMac" href="#" class="platform">
-              <strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.2.4c.2 2.6-2 5.4-4.9 5.5-.2-2.5 2-5.1 4.9-5.5ZM20.9 8.3c-3.9 2.5-3.5 7.2.8 9.1-1 2.4-3 6.1-5.3 6.1-1.4 0-2.2-.9-4-.9s-2.8.9-4.1.9C5.5 23.5 2 17 2 12.7 2 8.5 4.9 6 8 6c1.6 0 3.2 1.1 4.2 1.1S15 6 16.7 6c1.5 0 3.2.8 4.2 2.3Z"/></svg>macOS</strong>
-              <span>Apple silicon and Intel · DMG</span>
-              <b>Check releases ↗</b>
+            <a data-link="downloadMac" data-os="mac" href="#" class="platform">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.2.4c.2 2.6-2 5.4-4.9 5.5-.2-2.5 2-5.1 4.9-5.5ZM20.9 8.3c-3.9 2.5-3.5 7.2.8 9.1-1 2.4-3 6.1-5.3 6.1-1.4 0-2.2-.9-4-.9s-2.8.9-4.1.9C5.5 23.5 2 17 2 12.7 2 8.5 4.9 6 8 6c1.6 0 3.2 1.1 4.2 1.1S15 6 16.7 6c1.5 0 3.2.8 4.2 2.3Z"/></svg>
+              <span><strong>macOS</strong><small>Apple silicon and Intel</small></span>
+              <b data-text="downloadLabel">Coming soon</b>
             </a>
-            <a data-link="downloadLinux" href="#" class="platform">
-              <strong><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="3" width="22" height="18" rx="4"/><path d="m5 8 4 4-4 4m6 0h7"/></svg>Linux</strong>
-              <span>AppImage or DEB</span>
-              <b>Check releases ↗</b>
+            <a data-link="downloadLinux" data-os="linux" href="#" class="platform">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="3" width="22" height="18" rx="4"/><path d="m5 8 4 4-4 4m6 0h7"/></svg>
+              <span><strong>Linux</strong><small>AppImage or DEB</small></span>
+              <b data-text="downloadLabel">Coming soon</b>
             </a>
           </div>
-          <p data-text="pricingNote">Pricing will be announced before general release.</p>
+          <p><span data-text="releaseNote">The installers are on the way.</span> <span data-text="pricingNote">Pricing will be announced before general release.</span></p>
           <p class="small" data-needs="pilot">
             Planning a pilot for your church? <a data-link="pilot" href="#">Talk to us</a>.
           </p>
