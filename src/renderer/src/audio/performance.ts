@@ -258,6 +258,7 @@ export class PerformanceController {
 
     switch (action.type) {
       case 'play':
+      case 'join':
       case 'count-in':
         if (before.transport === 'stopped') {
           this.lastStop = null
@@ -296,7 +297,23 @@ export class PerformanceController {
     }
   }
 
+  private entrance: (() => number) | null = null
+  /** Brings the band in at a bar, its first beat at the engine time `when` gives. A moment already gone is caught up in silence. */
+  join(action: Extract<LiveAction, { type: 'join' }>, when: () => number): void {
+    this.entrance = when
+    this.dispatchAsAi(action)
+    this.entrance = null
+  }
+
+  private owed = 0
+  /** Lets the next beats come this much later (or sooner) in all, a little each, to stay with a singer. */
+  lean(seconds: number): void {
+    this.owed = seconds
+  }
+
   private start(): void {
+    const when = this.entrance
+    this.owed = 0
     const token = ++this.startToken
     this.firstBeat = true
     this.prevBeatState = null
@@ -306,7 +323,7 @@ export class PerformanceController {
     void this.output.ensureRunning().then(() => {
       // Stopped again while the device was starting.
       if (token !== this.startToken || this.state.transport === 'stopped') return
-      this.scheduler.start(this.output.now() + START_DELAY)
+      this.scheduler.start(when ? when() : this.output.now() + START_DELAY)
     })
   }
 
@@ -396,7 +413,11 @@ export class PerformanceController {
     }
     this.prevBeatState = shown
     this.showAt(time, shown, followed)
-    return beatMs(state) / 1000
+    const length = beatMs(state) / 1000
+    // Never more than anyone would feel as a stumble.
+    const give = Math.max(-0.04 * length, Math.min(0.04 * length, this.owed))
+    this.owed -= give
+    return length + give
   }
 
   /** Shows `state` when the beat at `time` reaches the speakers. */

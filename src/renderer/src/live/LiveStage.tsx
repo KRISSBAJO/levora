@@ -1,3 +1,4 @@
+import { SingerStrip } from '../singer/SingerStrip'
 import {writtenMeters} from './repertoire'
 import {carols} from '../drum/christmas'
 import {Congregation} from '../display/Congregation'
@@ -121,6 +122,7 @@ function LiveStageView({
   // scrolls under the monitor; in the Performance view it waits in the Tools drawer.
   const setup = <>
         <AiStrip/>
+        <SingerStrip/>
         <StageBand state={state} dispatch={dispatch} following={controller.band.settings.followLive&&!!controller.band.liveChord} strings={controller.displayedPattern()?.groove.description?.startsWith('Hymn / ')}/>
   </>
   return (

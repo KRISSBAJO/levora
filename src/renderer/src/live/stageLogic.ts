@@ -202,6 +202,8 @@ export type LiveAction =
   /** After a crash: stand ready at a section, as the song was being played. */
   | { type: 'resume'; index: number; bpm: number; shift: number; feel?: Feel; intensity?: number; repeat?: boolean }
   | { type: 'jump-section'; index: number }
+  /** The band comes in under a singer who is already at this bar. */
+  | { type: 'join'; index: number; bar: number; bpm: number }
   /**
    * The leader calls a section by its kind ("chorus"), this one ("again") or
    * its last line ("tag"). Once: when this section ends. Twice: on the next
@@ -401,6 +403,18 @@ export function liveReducer(state: LiveState, action: LiveAction): LiveState {
         targetIntensity: action.intensity ?? at.targetIntensity,
         repeat: action.repeat ?? at.repeat,
         ...(action.shift ? { director: { shift: action.shift } } : {})
+      }
+    }
+
+    case 'join': {
+      if (state.transport !== 'stopped' || !state.sections[action.index]) return state
+      const at = cueSection(state, action.index)
+      const barInSection = Math.min(Math.max(1, action.bar), at.sections[action.index].bars)
+      return {
+        ...at, transport: 'playing', activeEvent: null, pad: null, bpm: clampBpm(action.bpm), beat: 1, barInSection,
+        bar: at.sections.slice(0, action.index).reduce((n, s) => n + s.bars, 0) + barInSection,
+        // Already under way, as after a song before it: no drummer's intro.
+        songNo: 1
       }
     }
 

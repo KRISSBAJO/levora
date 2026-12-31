@@ -431,6 +431,49 @@ export const GUIDES: HelpGuide[] = [
     ]
   },
   {
+    id: 'singer',
+    title: 'Follow the Singer',
+    summary: 'Sing, and the band finds the song, the key and the beat, and joins in.',
+    category: 'perform',
+    screen: 'singer',
+    sections: [
+      {
+        heading: 'Sing, and let the band come in',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              'Give the singer a microphone of their own, close to the mouth. In Follow the Singer, choose it at the top.',
+              'Press the big microphone button and start to sing. The lights come up as Levora finds the key, the speed and the song.',
+              'The band comes in on a first beat, usually after 8 to 15 seconds, and stays with the singer.',
+              'To finish, press "Ending" for an ending, or "Stop the band" to stop at once.'
+            ]
+          },
+          { kind: 'p', text: 'Levora knows the tunes of the hymns and praise songs on its own shelf, and hymns you imported with their melody. For those it brings the right song, in the singer’s key, at the place being sung. The hollow notes ahead of the voice are the ones it expects next.' },
+          { kind: 'p', text: 'For a song it does not know, it plays the drums in your time with one deep home note under the voice, because it cannot know the chords. Choose 4/4, 3/4 or 6/8 first. When you put a song with chords on the stage, it moves those chords to the singer’s key.' },
+          { kind: 'p', text: '"Knows the words" listens for the words of your own songs as well, and puts a song from Setlists on the stage when it hears it.' }
+        ]
+      },
+      {
+        heading: 'You stay in charge',
+        blocks: [
+          { kind: 'p', text: 'Stop and Panic work as always, and after them the band does not come back until you press "Listen again". Your own tempo change is kept, and Levora leaves the speed alone for a while after it. Nothing happens while the stage is locked.' },
+          { kind: 'p', text: 'Turn off "Joins by itself" and the band waits for "Bring the band in". "Keeps your time" slows down and speeds up with the singer. "Soft and strong" plays softer or bigger with the voice.' },
+          { kind: 'p', text: 'When the singer goes up a key, Levora asks before it moves the band. While a service is on the stage, the band joins the songs of that service by itself, and other songs only when you tap.' },
+          { kind: 'p', text: 'It goes on listening when you open another page. The Live Stage shows a line with what it hears.' }
+        ]
+      },
+      {
+        heading: 'What helps it',
+        blocks: [
+          { kind: 'p', text: 'It listens to one voice. A choir, a room microphone, or loud speakers close to the singer make it slower and less sure. Very free, slow singing has no beat to find: bring the band in yourself.' },
+          { kind: 'p', text: 'It does not change or tune the voice. The sound is not saved and never leaves this computer.' },
+          { kind: 'tip', text: 'Try it with your own singer at rehearsal before you use it in a service.' }
+        ]
+      }
+    ]
+  },
+  {
     id: 'words',
     title: 'Words Only: lyrics without sound',
     summary: 'Show the words on the church screen while your own band plays. Levora stays silent.',

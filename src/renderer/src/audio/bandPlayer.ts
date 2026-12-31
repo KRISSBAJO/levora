@@ -49,6 +49,19 @@ export class BandPlayer {
   private barLiveChord: string | null = null
   /** The chord the live input is playing (Phase 11E), when the band follows it. */
   liveChord: Chord | null = null
+  private home: Chord | null = null
+  /** One chord held under a singer whose chords nobody knows, or null. */
+  get pedal(): Chord | null {
+    return this.home
+  }
+  set pedal(chord: Chord | null) {
+    if (chord?.symbol === this.home?.symbol) return
+    this.home = chord
+    this.barKey = ''
+  }
+  private get live(): Chord | null {
+    return this.home ?? (this.settings.followLive ? this.liveChord : null)
+  }
   /** Called when the operator mutes a musician, to silence what is still ringing. */
   onSilence: ((m: Musician | 'signature') => void) | null = null
 
@@ -114,7 +127,7 @@ export class BandPlayer {
   }
 
   private following(): boolean {
-    return this.settings.followLive && this.liveChord !== null
+    return this.live !== null
   }
 
   /** The chord line for a section: its own, or the free-play vamp when no section has chords; transposed. */
@@ -128,7 +141,7 @@ export class BandPlayer {
 
   /** The chord sounding now (for the stage display): the live one when following. */
   chordNow(state: LiveState): Chord | null {
-    if (this.following()) return this.liveChord
+    if (this.following()) return this.live
     const bars = this.chordsFor(state)
     if (!bars.length) return null
     const bar = bars[(state.barInSection - 1) % bars.length]
@@ -140,7 +153,7 @@ export class BandPlayer {
     const { bass, keys, organ, percussion } = this.settings
     if ((!bass.on && !keys.on && !organ.on && !percussion.on) || state.transport !== 'playing' || !current) return []
     const key = `${this.liveShift}:${state.bar}:${state.sectionIndex}:${state.barInSection}`
-    const live = this.following() ? this.liveChord!.symbol : null
+    const live = this.live?.symbol ?? null
     if (state.beat === 1 || key !== this.barKey) {
       // A new bar (or a new line-up): remember where the voice leading stood.
       if (key !== this.barKey) this.barStart = { keysVoicing: this.keysVoicing, keysPushed: this.keysPushed, organVoicing: this.organVoicing }
@@ -164,7 +177,7 @@ export class BandPlayer {
     const from = state.beat - 1
     return signatureBar({
       sound,
-      chords: following ? [[this.liveChord!]] : this.chordsFor(state),
+      chords: following ? [[this.live!]] : this.chordsFor(state),
       live: following,
       barIndex: state.barInSection - 1,
       beatsPerBar: beatsInBar(state.timeSignature),
@@ -183,9 +196,9 @@ export class BandPlayer {
     const { groove, part, startBar } = current
     const spb = groove.stepsPerBeat
     const following = this.following()
-    this.barLiveChord = following ? this.liveChord!.symbol : null
+    this.barLiveChord = this.live?.symbol ?? null
     // Following a live player, the band plays what it hears; there is no "next chord" to run into.
-    const chords = following ? [[this.liveChord!]] : this.chordsFor(state)
+    const chords = following ? [[this.live!]] : this.chordsFor(state)
     let nextChord: Chord | null = null
     if (!following) {
       const next = nextBarState(state)

@@ -4,6 +4,7 @@ import {styleBand,type StyleId} from '@shared/band/styles'
 import type {BandSettings} from '@shared/band/settings'
 import {upgradeCarol} from '../drum/christmas'
 import { AiProvider } from '../ai/AiContext'
+import { SingerProvider } from '../singer/SingerContext'
 import { RemoteProvider } from '../remote/RemoteContext'
 import { MixerProvider } from '../mixer/MixerContext'
 import { HardwareProvider } from '../hardware/HardwareContext'
@@ -230,7 +231,7 @@ export function PerformanceProvider({ children }: { children: ReactNode }) {
           <MixerProvider engine={value?.engine ?? null}>
             <HardwareProvider>
               <RemoteProvider>
-                <AiProvider>{children}</AiProvider>
+                <AiProvider><SingerProvider>{children}</SingerProvider></AiProvider>
               </RemoteProvider>
             </HardwareProvider>
           </MixerProvider>

@@ -27,6 +27,7 @@ import { useLibrary } from './setlist/LibraryContext'
 import { useEmergencyStop } from './live/useEmergencyStop'
 import { useStageTransport } from './audio/PerformanceContext'
 import { WordsPage } from './words/WordsPage'
+import { SingerPage } from './singer/SingerPage'
 import { DrumStudio } from './drum/DrumStudio'
 import { KeysStudio } from './keys/KeysStudio'
 import { GuitarStudio } from './guitar/GuitarStudio'
@@ -144,6 +145,8 @@ export function App() {
             <Studios onNavigate={navigate} />
           ) : route === 'studio' ? (
             <Studio onNavigate={navigate} />
+          ) : route === 'singer' ? (
+            <SingerPage onNavigate={navigate} />
           ) : route === 'ai-assistant' ? (
             <AiPage />
           ) : route === 'musicians' ? (
